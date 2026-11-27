@@ -54,6 +54,8 @@ TOOLS = {
     "next_job": "   (Channel Studio: the oldest queued job {job_id, text}, or null)",
     "job_done": "job_id",
     "has_work": "   (Channel Studio: {work, jobs, cards}; also a heartbeat)",
+    "render_place": "episode_id   (Channel Studio: where the next chunk renders, computer or cloud)",
+    "agent_job_cancel": "job_id",
     "list_channels": "",
     "get_channel": "channel_id",
     "list_competitors": "channel_id",

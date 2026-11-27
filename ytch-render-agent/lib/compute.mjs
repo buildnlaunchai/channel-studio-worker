@@ -6,10 +6,14 @@
 //   transcribe  Whisper (base.en) through transformers.js → text + word times (needs an ffmpeg to read the file)
 //   clap_text   CLAP text embeddings (laion/larger_clap_general, ONNX) → 512 numbers per text
 //   clap_audio  CLAP audio embedding of a sound → 512 numbers (needs an ffmpeg)
+//   render      a chunk of a video (021): the worker's Remotion bundle + a frame range → an MP4 (bin/agent.mjs render)
 // The packages and models are downloaded into <agent home>/compute the first time a job needs them.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { npmCommand } from './remotion.mjs';
 import { run } from './util.mjs';
 
@@ -117,14 +121,50 @@ const norm = (v) => { let s = 0; for (const x of v) s += x * x; s = Math.sqrt(s)
  * The compute side of the agent. runOnce() claims one job of the kinds this computer can do, does it and reports.
  * → null when there was nothing to do.
  */
+const AGENT_BIN = fileURLToPath(new URL('../bin/agent.mjs', import.meta.url));
+
+/** Render a bundle folder with this agent's own renderer (bin/agent.mjs render … --json-progress). */
+export async function renderChunk({ bundleDir, out, signal, onProgress = async () => {}, runFn = run }) {
+  const stop = new AbortController();
+  const onOuter = () => stop.abort(signal.reason);
+  signal?.addEventListener('abort', onOuter, { once: true });
+  let pending = Promise.resolve();
+  let failed = null;
+  let r;
+  try {
+    r = await runFn(process.execPath, [AGENT_BIN, 'render', bundleDir, '--out', out, '--json-progress'], {
+      signal: stop.signal,
+      onLine: (line) => {
+        let o = null;
+        try { o = JSON.parse(line); } catch { return; }
+        if (typeof o?.percent === 'number') {
+          pending = pending.then(() => onProgress(o.percent, String(o.detail ?? o.phase ?? '')))
+            .catch((e) => { failed = e; stop.abort(e); });       // cancelled by the worker: stop rendering
+        }
+      },
+    });
+  } catch (e) {
+    if (failed) throw failed;
+    throw e;
+  } finally {
+    signal?.removeEventListener('abort', onOuter);
+  }
+  await pending;
+  if (failed) throw failed;
+  if (r?.code !== 0 || !existsSync(out)) throw new Error(`render failed (exit ${r?.code}): ${String(r?.tail ?? '').slice(-400)}`);
+  return out;
+}
+
 export function createCompute({ hub, root, ffmpeg = null, log = () => {}, deps = {} }) {
   const d = {
     loadLibs: deps.loadLibs ?? ((o) => loadLibs(o)),
     upload: deps.upload ?? null,
     decode: deps.decode ?? ((o) => decodeAudio(o)),
+    render: deps.render ?? ((o) => renderChunk(o)),
+    fetchFn: deps.fetchFn ?? fetch,
   };
   let libs = null, tts = null, asr = null, clap = null;
-  const kinds = () => (ffmpeg ? ['tts', 'transcribe', 'clap_text', 'clap_audio'] : ['tts', 'clap_text']);
+  const kinds = () => (ffmpeg ? ['render', 'tts', 'transcribe', 'clap_text', 'clap_audio'] : ['render', 'tts', 'clap_text']);
 
   async function lib(signal) { return (libs ??= await d.loadLibs({ root, log, signal })); }
   async function whisper(signal) {
@@ -191,7 +231,61 @@ export function createCompute({ hub, root, ffmpeg = null, log = () => {}, deps =
     return { dim: audio_embeds.dims[1], embedding: norm(audio_embeds.data) };
   }
 
-  const DO = { tts: doTts, transcribe: doTranscribe, clap_text: doClapText, clap_audio: doClapAudio };
+  // A chunk of a video: the bundle (downloaded once per bundle URL and kept for the next chunks), its frames, an MP4.
+  let lastBundle = null;   // { url, dir }
+  async function doRender(job, signal) {
+    const url = String(job.input?.bundle_url ?? '');
+    const frames = job.input?.frames;
+    if (!/^https:\/\//.test(url)) throw new Error('render: an https bundle_url');
+    if (!Array.isArray(frames) || frames.length !== 2 || !frames.every(Number.isInteger) || frames[0] < 0 || frames[1] < frames[0]) {
+      throw new Error('render: frames [first, last]');
+    }
+    const base = join(root, 'bundles');
+    mkdirSync(base, { recursive: true });
+    if (!lastBundle || lastBundle.url !== url || !existsSync(join(lastBundle.dir, 'render.json'))) {
+      if (lastBundle) rmSync(lastBundle.dir, { recursive: true, force: true });
+      const dir = mkdtempSync(join(base, 'b-'));
+      const tgz = join(dir, 'bundle.tgz');
+      const res = await d.fetchFn(url, { signal });
+      if (!res.ok || !res.body) throw new Error(`render: the bundle could not be downloaded (HTTP ${res.status})`);
+      await pipeline(Readable.fromWeb(res.body), createWriteStream(tgz));
+      const x = await run('tar', ['-xzf', tgz, '-C', dir], { signal });
+      if (x.code !== 0) throw new Error(`render: the bundle could not be unpacked: ${String(x.tail).slice(-200)}`);
+      rmSync(tgz, { force: true });
+      lastBundle = { url, dir };
+    }
+    // this chunk's frames (the bundle's own render.json names the whole video)
+    const specFile = join(lastBundle.dir, 'render.json');
+    const spec = JSON.parse(readFileSync(specFile, 'utf8'));
+    spec.frames = frames;
+    writeFileSync(specFile, JSON.stringify(spec, null, 1));
+    const work = mkdtempSync(join(tmpdir(), 'cs-chunk-'));
+    const out = join(work, `chunk-${frames[0]}-${frames[1]}.mp4`);
+    try {
+      let last = 0;
+      await d.render({
+        bundleDir: lastBundle.dir, out, signal,
+        onProgress: async (percent, detail) => {
+          if (Date.now() - last < 15000) return;     // also the computer's heartbeat while it renders
+          last = Date.now();
+          const r = await hub.call('agent_job_progress', { job_id: job.job_id, percent, detail }).catch(() => null);
+          if (r?.stop) throw new Error('cancelled: the video moved to the cloud');
+        },
+      });
+      const up = await hub.call('agent_job_upload_url', { job_id: job.job_id, file_name: `render-${job.job_id}.mp4` });
+      const bytes = readFileSync(out);
+      if (d.upload) await d.upload(up, bytes);
+      else {
+        const res = await d.fetchFn(up.signedUrl, { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: bytes, signal });
+        if (!res.ok) throw new Error(`upload refused: HTTP ${res.status}`);
+      }
+      return { key: up.key, url: up.publicUrl, frames, bytes: statSync(out).size };
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }
+
+  const DO = { tts: doTts, transcribe: doTranscribe, clap_text: doClapText, clap_audio: doClapAudio, render: doRender };
 
   async function runOnce(signal) {
     const job = await hub.call('agent_job_claim', { kinds: kinds() });

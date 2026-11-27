@@ -1694,9 +1694,16 @@ needed) and put the stills contact sheet (`kind=frame`) URL in `--note`.
   `npm install`, `npx remotion bundle`. If it is gone (404), rebuild it from
   the script, the VO cue sheet and the look (the Animation stage's steps) in
   this run and upload it again, then render.
-- Render **video only** in chunks of about 1,500 frames
-  (`--frames=<start>-<end>`, see `pipeline/film/render_all.sh` for the
-  pattern). Sound is mixed and muxed at the end. After each chunk: upload it
+- Render **video only** in chunks of about 1,500 frames. Sound is mixed and muxed at the end. Channel Studio:
+  every chunk goes through `tools/chunk_render.py`, which sends it to the person's computer when it is online
+  and renders it here when it is not (or when the computer goes away mid-chunk); never `npx remotion render`
+  for a chunk. Once per source: `python3 tools/chunk_render.py bundle --project <the animation source>
+  --composition <id> --frames 0-<last frame> --episode-id <id> --quality <final|best>` (instead of
+  `npx remotion bundle`); then per chunk `python3 tools/chunk_render.py chunk --episode-id <id>
+  --frames <start>-<end> --out work/render/<episode>-chunk-NN.mp4`. Its answer says `where` (computer or
+  cloud); say it in the chunk note (`… where=computer`). A video that moved to the cloud stays there until
+  the person asks for their computer again in the Hub; chunk_render follows the Hub, never decide it yourself.
+  The 40-minute rule below counts only the time this run spends rendering here. After each chunk: upload it
   as `<episode>-chunk-NN.mp4` (`kind=render_chunk`, `episode_id=<id>`) and add a note
   `Render chunk NN/MM frames A-B src=<first 12 hex of the sha256 of the animation source tar>: <publicUrl>`.
 - **Reuse chunks** (resuming, or a later round): a chunk with the same frame
