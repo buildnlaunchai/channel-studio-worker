@@ -398,12 +398,13 @@ class Filler:
         key = sem.key(cue)
         if key in self.made:
             m = self.made[key]
-            return {"source": "elevenlabs", "raw": m["file"], "how": "made with ElevenLabs earlier in this stage",
+            return {"source": "elevenlabs", "raw": m["file"], "how": f"made with {m.get('maker', 'ElevenLabs')} earlier in this stage",
                     "sound": {"sound_id": None, "name": cue["name"], "prompt": m["prompt"], "model": m["model"]},
                     "new_key": key, "credits": 0}
         m = self.make_fn(cue)
         self.made[key] = dict(m, name=cue["name"], description=cue.get("description"), category=cue.get("category"))
-        return {"source": "elevenlabs", "raw": m["file"], "how": "made with ElevenLabs",
+        how = f"made with {m.get('maker', 'ElevenLabs')}" + (f" ({m['note']})" if m.get("note") else "")
+        return {"source": "elevenlabs", "raw": m["file"], "how": how,
                 "sound": {"sound_id": None, "name": cue["name"], "prompt": m["prompt"], "model": m["model"]},
                 "new_key": key, "credits": m.get("credits", 0)}
 
@@ -682,7 +683,10 @@ def library_search(hub_fn=None):
     def fn(cue, min_similarity=MIN_SIMILARITY):
         q = cue.get("query") or cue.get("name") or cue.get("cue")
         if q not in cache:
-            emb = [float(v) for v in si.embed_text([q])[0]]
+            try:
+                emb = [float(v) for v in si.embed_text([q])[0]]
+            except Exception as e:  # noqa: BLE001 — Channel Studio
+                return None, f"library search not available ({str(e)[:80]})"
             res = hub_fn("search_sounds", {"query_embedding": emb, "kind": "sfx", "source": "elevenlabs", "limit": 10}) or []
             cache[q] = res.get("results", res) if isinstance(res, dict) else res
         return choose_sfx(cache[q], cue.get("min_s"), cue.get("max_s"), min_similarity, cue=cue)
@@ -694,6 +698,42 @@ def eleven_make(workdir, feel=None):
 
     def fn(cue):
         return el.make(cue, os.path.join(workdir, "raw", "eleven"), feel, state=state)
+    return fn
+
+
+def sfx_maker(hub_fn=None):
+    """Settings › Sound effects (Channel Studio): "claude" (free, made in code) or "elevenlabs"."""
+    try:
+        return ((hub_fn or hub)("has_work", {}) or {}).get("sfx_maker") or "claude"
+    except Exception:  # noqa: BLE001
+        return "claude"
+
+
+FALLBACK_REASONS = {"not enough credits", "the ElevenLabs key was refused",
+                    "the ElevenLabs plan does not allow sound effects"}
+
+
+def make_for(workdir, feel=None, maker=None, eleven_fn=None):
+    """The new-sound maker the person chose. ElevenLabs that cannot make sounds for this account (key, credits,
+    plan) → Claude makes them, with a note on each, so a video never stops for it."""
+    import sfx_claude
+
+    def here(cue):
+        return sfx_claude.make(cue, os.path.join(workdir, "raw", "claude"), feel)
+    if (maker or sfx_maker()) != "elevenlabs":
+        return here
+    eleven, state = eleven_fn or eleven_make(workdir, feel), {}
+
+    def fn(cue):
+        if state.get("note"):
+            return dict(here(cue), note=state["note"])
+        try:
+            return eleven(cue)
+        except el.ElevenError as e:
+            if e.reason not in FALLBACK_REASONS:
+                raise
+            state["note"] = f"ElevenLabs: {e.reason}"
+            return dict(here(cue), note=state["note"])
     return fn
 
 
@@ -714,11 +754,11 @@ def upload(path, name, episode_id, hub_fn=None):
     return u["key"], u["publicUrl"]
 
 
-def index_sound(path):
+def index_sound(path, url=None):
     """sound_index: measure + CLAP embedding + suggested tags (for save_sound_index)."""
     import sound_index as si
     m, audio = si.measure(path, "sfx")
-    emb = si.embed_audio(audio)
+    emb = si.embed_audio(audio, url=url)
     m["embedding"] = [round(float(x), 6) for x in emb]
     m["embedding_model"] = si.MODEL_ID
     m["tags"] = [t for t, _ in si.suggest_tags(emb, "sfx", 8)]
@@ -747,8 +787,14 @@ def log(fill_report, episode_id, hub_fn=None, upload_fn=None, index_fn=None, lib
                 item_ids[norm_name(row.get("name"))] = row["item_id"]
     saved = {}
     for s in fill_report.get("new_sounds", []):
-        m = index_fn(s["file"])
-        key, url = upload_fn(s["file"], s["name"], episode_id)
+        key, url = upload_fn(s["file"], s["name"], episode_id)  # Channel Studio: first, so the computer can embed it
+        try:
+            m = index_fn(s["file"], url)
+        except TypeError:
+            m = index_fn(s["file"])
+        except ImportError:  # no CLAP anywhere: the sound is kept, only not searchable yet
+            import sound_index as si
+            m = dict(si.measure(s["file"], "sfx")[0], embedding=None, embedding_model=None, tags=[])
         args = {"r2_key": key, "r2_url": url, "name": s["name"], "description": s["description"],
                 "prompt": s["prompt"], "model": s["model"], "duration_s": round(float(m["duration_s"]), 3),
                 "tags": sorted(set((s.get("tags") or []) + (m.get("tags") or [])))[:40]}
@@ -764,7 +810,8 @@ def log(fill_report, episode_id, hub_fn=None, upload_fn=None, index_fn=None, lib
             args.pop("to_add_id")                         # a person dismissed the item: add the sound without it
             ans = hub_fn("add_elevenlabs_sound", args)
         sid = ans["id"]
-        hub_fn("save_sound_index", {"sound_id": sid, "name": s["name"], "tags": args["tags"], "description": s["description"],
+        if m.get("embedding") is not None:
+            hub_fn("save_sound_index", {"sound_id": sid, "name": s["name"], "tags": args["tags"], "description": s["description"],
                                     "duration_s": args["duration_s"], "loudness_lufs": m.get("loudness_lufs"),
                                     "extra": {"onset_s": m.get("onset_s"), "prompt": s["prompt"], "model": s["model"]},
                                     "embedding": m["embedding"], "embedding_model": m["embedding_model"]})
@@ -1039,7 +1086,7 @@ def main(argv=None):
     if a.cmd == "fill":
         filler = Filler(ep, a.workdir, items=_items(a.items), feel=a.feel, limit=a.limit)
         filler.library_fn = library_search()
-        filler.make_fn = eleven_make(a.workdir, filler.feel)
+        filler.make_fn = make_for(a.workdir, filler.feel)  # Channel Studio: Settings › Sound effects
         try:
             rep = filler.fill(_load(a.cues))
         except StageFailed as e:

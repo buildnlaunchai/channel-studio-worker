@@ -2047,7 +2047,14 @@ train and a phone like two glasses clinking.
    shared), CLAP ≥ 0.08, not much shorter than the cue, **and its name,
    description, prompt and tags are the same object and action** (CLAP
    alone never decides). Its `to_add_name` names the need. `reused`.
-4. **Make it with ElevenLabs** (`tools/sfx_eleven.py`), `elevenlabs`:
+4. **Make it.** Channel Studio: Settings › Sound effects decides who (`bin/hub has_work` → `sfx_maker`).
+   `claude` (the default, free): `tools/sfx_claude.py` makes it in code (a recipe per sound type and per
+   cue words). When a made sound does not fit its cue (the cue is unusual: a robot beep, a cat purr, a
+   squeaky toy), write your own recipe `work/sfx/recipes/<slug>.py` with `def render(sr, length_s, np, rng)`
+   returning the samples (numpy only; `python3 tools/sfx_claude.py slug "<name>"` gives the file name) and
+   run `tools/sfx.py fill` again. `elevenlabs`: as below; a refused key, no credits or a plan without sound
+   effects → Claude makes the rest of this video's sounds, and the `Sound:` note says why.
+   With ElevenLabs (`tools/sfx_eleven.py`), `elevenlabs`:
    - model `eleven_text_to_sound_v3` (the newest; never the deprecated
      `eleven_text_to_sound_v2`), `POST /v1/sound-generation`; WAV when the
      plan offers it (`wav_48000`, `wav_44100`), else the best MP3

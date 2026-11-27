@@ -143,8 +143,11 @@ def clap():
     if _model is None:
         import torch  # noqa: F401
         from transformers import ClapModel, ClapProcessor
-        proc = ClapProcessor.from_pretrained(MODEL_ID)
-        model = ClapModel.from_pretrained(MODEL_ID)
+        try:
+            proc = ClapProcessor.from_pretrained(MODEL_ID)
+            model = ClapModel.from_pretrained(MODEL_ID)
+        except Exception as e:  # noqa: BLE001 — Channel Studio: no model here (network): CLAP is skipped
+            raise ImportError(f"CLAP model not available here: {str(e)[:120]}")
         model.eval()
         _model = (proc, model)
     return _model
@@ -177,6 +180,17 @@ def _norm(v):
 
 
 def embed_text(texts):
+    import computer  # Channel Studio: the person's computer first (017 agent jobs)
+    texts = list(texts)
+    out = []
+    for i in range(0, len(texts), 64):
+        got = computer.run("clap_text", {"texts": texts[i:i + 64]})
+        if got is None:
+            out = None
+            break
+        out.extend(_norm(e) for e in got["embeddings"])
+    if out is not None:
+        return out
     import torch
     proc, model = clap()
     inputs = proc(text=texts, return_tensors="pt", padding=True)
@@ -185,8 +199,13 @@ def embed_text(texts):
     return [_norm(f) for f in _vectors(feats)]
 
 
-def embed_audio(audio):
+def embed_audio(audio, url=None):
     """Average of up to MAX_WINDOWS 10-second windows spread over the file."""
+    if url:  # Channel Studio: the person's computer embeds the uploaded file
+        import computer
+        got = computer.run("clap_audio", {"url": url})
+        if got is not None:
+            return _norm(got["embedding"])
     import torch
     proc, model = clap()
     win = int(CLAP_WINDOW_S * SR)

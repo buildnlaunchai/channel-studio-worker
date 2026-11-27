@@ -521,7 +521,7 @@ class Cli(unittest.TestCase):
             def boom(cue):
                 raise el.explain(402, b"quota_exceeded")
             with mock.patch.object(sfx, "library_search", lambda: (lambda cue, min_similarity=0.08: (None, "none"))), \
-                    mock.patch.object(sfx, "eleven_make", lambda w, f: boom), \
+                    mock.patch.object(sfx, "make_for", lambda w, f: boom), \
                     mock.patch("sys.stdout", new=io.StringIO()):
                 code = sfx.main(["fill", cues, "--episode", ep, "--workdir", d, "--out", out,
                                  "--cues-out", os.path.join(d, "c.json")])
