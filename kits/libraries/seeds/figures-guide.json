@@ -1,0 +1,17 @@
+{
+ "about": "A made-up Guide snapshot for the Look figures preview (kits/libraries/preview, FiguresPreview) and tests. Rebuild figures.json: python3 tools/look_figures.py figures kits/libraries/seeds/figures-guide.json --out kits/libraries/seeds/figures.json",
+ "guide_version": 1,
+ "aspects": {"hook": null, "pacing": null, "motion": null, "look": null, "text": null, "sound": null},
+ "style": {"Palette": "#26344F, #E9C74A, #C2413A, #F2F0EA, #2E7C7A, #6E4B33", "Line": "bold black outlines, flat colour, no gradients"},
+ "basics": {"Format": "Animated explainer"},
+ "cast": [
+  {"key": "rosa", "name": "Rosa", "age": "30s", "role": "store clerk, she runs the till", "look": "Curly dark hair in a bun, mustard cardigan over a white shirt, navy trousers, name badge, holds a clipboard."},
+  {"key": "frank", "name": "Frank", "age": "70", "role": "grandfather, retired mechanic", "look": "Bald with grey hair at the sides, grey beard, round glasses, olive work jacket, jeans, brown boots, holds a wrench."},
+  {"key": "kyle", "name": "Kyle", "age": "16", "role": "her son", "look": "Messy short blonde hair, red hoodie, black joggers, white sneakers, phone in hand."},
+  {"key": "dr_lee", "name": "Dr. Lee", "age": "40s", "role": "doctor (she)", "look": "Long black hair, light blue scrubs, stethoscope, white lab coat."},
+  {"key": "dale", "name": "Dale", "age": "50s", "role": "bank manager, a man", "look": "Heavyset, short brown hair, stubble, navy suit, red tie, carries a briefcase."},
+  {"key": "mia", "name": "Mia", "age": "7", "role": "daughter", "look": "Little girl with braids, yellow dress, holds a book."},
+  {"key": "narrator", "name": "Narrator", "age": "40s", "role": "narrator", "look": "Voice only — never on screen."},
+  {"key": "sam", "name": "Sam", "age": "25", "role": "barista", "look": "Grey beanie, green bomber jacket over a grey t-shirt, khaki shorts, coffee cup."}
+ ]
+}

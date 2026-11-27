@@ -1,0 +1,651 @@
+{
+ "schema": "ytch.shots/1",
+ "chapter_id": "C2",
+ "fps": 30,
+ "shots": [
+  {
+   "id": "C2-01",
+   "scene_id": "S9",
+   "start_s": 92.0,
+   "end_s": 98.25,
+   "camera": {
+    "move": "pull back",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "camera_travel",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [
+    {
+     "name": "clock",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": []
+  },
+  {
+   "id": "C2-02",
+   "scene_id": "S9",
+   "start_s": 98.25,
+   "end_s": 104.5,
+   "camera": {
+    "move": "pull back",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-03",
+   "scene_id": "S10",
+   "start_s": 104.5,
+   "end_s": 121.4,
+   "camera": {
+    "move": "crane down",
+    "speed_curve": "ease_in"
+   },
+   "transition_in": {
+    "type": "camera_travel",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "Gas: turn a valve",
+     "at_s": 105.1,
+     "end_s": 121.4,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    },
+    {
+     "text": "More lamps per man",
+     "at_s": 115.2,
+     "end_s": 121.4,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "gas line",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": [
+    {
+     "cue": "soft gas hiss",
+     "at_s": 110.0,
+     "sound": "Library: soft gas hiss",
+     "source": "reused"
+    }
+   ]
+  },
+  {
+   "id": "C2-04",
+   "scene_id": "S11",
+   "start_s": 121.4,
+   "end_s": 123.4,
+   "camera": {
+    "move": "pull back",
+    "speed_curve": "ease_out"
+   },
+   "transition_in": {
+    "type": "hard_cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "One switch",
+     "at_s": 122.0,
+     "end_s": 129.4,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "electric street light",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": [
+    {
+     "cue": "switch clunk",
+     "at_s": 121.6,
+     "sound": "Library: switch clunk",
+     "source": "reused"
+    },
+    {
+     "cue": "soft whoosh as the lights come on",
+     "at_s": 124.5,
+     "sound": "Library: soft whoosh as the lights come on",
+     "source": "reused"
+    }
+   ]
+  },
+  {
+   "id": "C2-05",
+   "scene_id": "S11",
+   "start_s": 123.4,
+   "end_s": 125.4,
+   "camera": {
+    "move": "pull back",
+    "speed_curve": "ease_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-06",
+   "scene_id": "S11",
+   "start_s": 125.4,
+   "end_s": 127.4,
+   "camera": {
+    "move": "pull back",
+    "speed_curve": "ease_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-07",
+   "scene_id": "S11",
+   "start_s": 127.4,
+   "end_s": 129.4,
+   "camera": {
+    "move": "pull back",
+    "speed_curve": "ease_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-08",
+   "scene_id": "S12",
+   "start_s": 129.4,
+   "end_s": 130.85,
+   "camera": {
+    "move": "track left",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "camera_travel",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "Let go",
+     "at_s": 135.0,
+     "end_s": 138.1,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "let go notice",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": []
+  },
+  {
+   "id": "C2-09",
+   "scene_id": "S12",
+   "start_s": 130.85,
+   "end_s": 132.3,
+   "camera": {
+    "move": "track left",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-10",
+   "scene_id": "S12",
+   "start_s": 132.3,
+   "end_s": 133.75,
+   "camera": {
+    "move": "track left",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-11",
+   "scene_id": "S12",
+   "start_s": 133.75,
+   "end_s": 135.2,
+   "camera": {
+    "move": "track left",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-12",
+   "scene_id": "S12",
+   "start_s": 135.2,
+   "end_s": 136.65,
+   "camera": {
+    "move": "track left",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-13",
+   "scene_id": "S12",
+   "start_s": 136.65,
+   "end_s": 138.1,
+   "camera": {
+    "move": "track left",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-14",
+   "scene_id": "S13",
+   "start_s": 138.1,
+   "end_s": 142.1,
+   "camera": {
+    "move": "push in",
+    "speed_curve": "ease_in"
+   },
+   "transition_in": {
+    "type": "morph",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "Gone within a few years",
+     "at_s": 143.5,
+     "end_s": 150.1,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "gone",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": []
+  },
+  {
+   "id": "C2-15",
+   "scene_id": "S13",
+   "start_s": 142.1,
+   "end_s": 146.1,
+   "camera": {
+    "move": "push in",
+    "speed_curve": "ease_in"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-16",
+   "scene_id": "S13",
+   "start_s": 146.1,
+   "end_s": 150.1,
+   "camera": {
+    "move": "push in",
+    "speed_curve": "ease_in"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C2-17",
+   "scene_id": "S14",
+   "start_s": 150.1,
+   "end_s": 171.8,
+   "camera": {
+    "move": "orbit right",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "match_cut",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "Who: working men",
+     "at_s": 150.7,
+     "end_s": 171.8,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    },
+    {
+     "text": "Pay: a modest wage",
+     "at_s": 157.8,
+     "end_s": 171.8,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    },
+    {
+     "text": "Why: one switch",
+     "at_s": 164.5,
+     "end_s": 171.8,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "modest wage",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    },
+    {
+     "name": "one switch",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": [
+    {
+     "cue": "soft tick on each answer",
+     "at_s": 151.0,
+     "sound": "Library: soft tick on each answer",
+     "source": "reused"
+    }
+   ]
+  },
+  {
+   "id": "C2-18",
+   "scene_id": "S15",
+   "start_s": 171.8,
+   "end_s": 177.9,
+   "camera": {
+    "move": "slow push in",
+    "speed_curve": "ease_out"
+   },
+   "transition_in": {
+    "type": "camera_travel",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "Remember the man with the ladder",
+     "at_s": 172.4,
+     "end_s": 184.0,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "ladder",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": []
+  },
+  {
+   "id": "C2-19",
+   "scene_id": "S15",
+   "start_s": 177.9,
+   "end_s": 184.0,
+   "camera": {
+    "move": "slow push in",
+    "speed_curve": "ease_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  }
+ ]
+}

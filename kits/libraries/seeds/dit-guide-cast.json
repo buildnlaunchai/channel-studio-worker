@@ -1,0 +1,12 @@
+{
+ "about": "A stand-in for the Department of Impossible Things Guide's cast cards of Desmond and Gus (contract 28 checks: Desmond via Upload rig from kits/libraries/samples/desmond-parts-sheet.png, Gus via Freestyle from samples/gus-freestyle.json). The live cards are in the Hub; these Looks were written for the checks. Gus has no Look on purpose: a Freestyle design decides one and writes it back (bin/hub guide_cast_set_look).",
+ "guide_version": 1,
+ "style": {"Palette": "#2A2420, #3B3E45, #2E3B5E, #7A5532, #BFD7EA, #E2B33C", "Line": "dark outlines about 5 px, flat colour with one shade band"},
+ "cast": [
+  {"key": "desmond", "name": "Desmond", "age": "60s", "role": "senior records keeper",
+   "look": "Tall and thin. Short grey hair at the sides, bald on top, a bushy grey moustache. Pale blue shirt, brown tweed waistcoat, dark green bow tie, charcoal trousers, brown shoes.",
+   "personality": "Precise, dry humour, has seen every impossible file twice."},
+  {"key": "gus", "name": "Gus", "age": "40s", "role": "night-shift security guard", "look": "",
+   "personality": "Gruff but kind; takes the rules very seriously."}
+ ]
+}

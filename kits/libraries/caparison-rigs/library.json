@@ -1,0 +1,31 @@
+{
+ "schema": "caparison.library/1",
+ "kind": "rig",
+ "id": "caparison-rigs",
+ "name": "Caparison Rigs",
+ "license": {"name": "Caparison's own art (all rights held by Caparison)", "url": "https://caparisonstudio.com/",
+             "file": "LICENSE.md", "commercial_use": true, "attribution_required": false},
+ "credit": "Characters: Caparison's own cut-out rigs",
+ "art_style": "Hand-made cut-out characters with dark ink outlines and flat cel shading, rigged at the neck, shoulders, elbows, wrists, hips and knees: a real walk (legs swing, knees bend, feet planted), gestures, blinks, expressions and lip sync. Front and three-quarter views.",
+ "source": "Our own art (made with ChatGPT for Caparison, no license limits), from ~/Projects/dit-assets/<character>/: the art sheets copied unchanged into <character>/source/, the pieces cut out of them by tools/rig_cutout.py (pieces/, transparent PNGs at full resolution, skin matched to the reference sheet), the rig in <character>/rig.json.",
+ "views": ["front"],
+ "facing": "right",
+ "characters": {
+  "mira-hale": {"label": "Mira Hale", "rig": "mira-hale/rig.json", "default_view": "three-quarter",
+                "thumbs": {"front": "mira-hale/thumbs/front.png", "three-quarter": "mira-hale/thumbs/three-quarter.png"}}
+ },
+ "actions": {
+  "idle": {"label": "Idle"},
+  "walk": {"label": "Walk", "gait": "walk"},
+  "run": {"label": "Run", "gait": "run"},
+  "point": {"label": "Point", "pose": "point"},
+  "open_palm": {"label": "Open palm", "pose": "open_palm"},
+  "fist": {"label": "Fist", "pose": "fist"},
+  "write": {"label": "Write on the clipboard", "pose": "write", "loop": true},
+  "hand_on_hip": {"label": "Hand on hip", "pose": "hand_on_hip"}
+ },
+ "roles": {"idle": "idle", "walk": "walk", "run": "run"},
+ "tint": {"label": "Color wash", "mode": "wash", "strength": 0.25, "presets": ["#7FB2E5", "#F2C46D", "#E58F7F", "#8FD19E"]},
+ "defaults": {"character": "mira-hale", "view": "three-quarter"},
+ "silhouette": {"character": "mira-hale", "view": "three-quarter"}
+}

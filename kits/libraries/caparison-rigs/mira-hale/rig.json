@@ -1,0 +1,822 @@
+{
+ "schema": "caparison.rig/1",
+ "about": "Mira Hale's cut-out rig. Units: pixels of the reference figure (source/full-look.png, front, about 1000 tall). Piece points (pivot, at, contacts, clip) are in the piece's own pixels (pieces/<piece>.png). Angles are degrees, clockwise on screen (y down). The three-quarter view is drawn facing right; 'r' = her right side (screen left in both views; the near side in three-quarter).",
+ "pieces": {
+  "hips-front": {
+   "scale": 0.8,
+   "clip": [0, 60, 261, 172]
+  },
+  "thigh-front-1": {
+   "scale": 0.8,
+   "clip": [0, 0, 139, 265]
+  },
+  "thigh-front-2": {
+   "scale": 0.8,
+   "clip": [0, 0, 137, 265]
+  },
+  "shin-front-1": {
+   "scale": 0.8,
+   "contacts": [[16, 398], [94, 398]]
+  },
+  "shin-front-2": {
+   "scale": 0.8,
+   "contacts": [[16, 398], [94, 398]]
+  },
+  "torso-front": {
+   "scale": [0.43, 0.4],
+   "clip": [0, 20, 499, 704],
+   "fade": 10
+  },
+  "head-front": {
+   "scale": 0.385
+  },
+  "upper-arm-1": {
+   "scale": 0.38
+  },
+  "upper-arm-2": {
+   "scale": 0.38
+  },
+  "forearm-1": {
+   "scale": 0.38
+  },
+  "forearm-2": {
+   "scale": 0.38
+  },
+  "hand-relaxed": {
+   "scale": 0.37,
+   "pivot": [72, 14],
+   "aim": 90
+  },
+  "hand-point": {
+   "scale": 0.37,
+   "pivot": [14, 72],
+   "aim": 0
+  },
+  "hand-open": {
+   "scale": 0.37,
+   "pivot": [128, 228],
+   "aim": -90
+  },
+  "hand-fist": {
+   "scale": 0.37,
+   "pivot": [72, 160],
+   "aim": -90
+  },
+  "hand-pen": {
+   "scale": 0.37,
+   "pivot": [36, 204],
+   "aim": -80
+  },
+  "hand-clipboard": {
+   "scale": 0.37,
+   "pivot": [298, 168],
+   "aim": 180
+  },
+  "thigh-three-quarter-1": {
+   "scale": 0.8,
+   "clip": [0, 0, 149, 270]
+  },
+  "thigh-three-quarter-2": {
+   "scale": 0.8,
+   "clip": [0, 0, 152, 272]
+  },
+  "shin-three-quarter-1": {
+   "scale": 0.8,
+   "contacts": [[16, 410], [140, 410]]
+  },
+  "shin-three-quarter-2": {
+   "scale": 0.8,
+   "contacts": [[14, 406], [148, 406]]
+  },
+  "torso-three-quarter": {
+   "scale": [0.43, 0.4],
+   "clip": [0, 20, 489, 711],
+   "fade": 10
+  },
+  "head-three-quarter": {
+   "scale": 0.385
+  },
+  "skirt-front-1": {
+   "scale": [1.05, 1.075],
+   "clip": [0, 17, 187, 334]
+  },
+  "skirt-front-2": {
+   "scale": [1.05, 1.075],
+   "clip": [0, 17, 190, 334]
+  },
+  "skirt-three-quarter-1": {
+   "scale": [0.95, 1.12],
+   "clip": [0, 17, 213, 339]
+  },
+  "skirt-three-quarter-2": {
+   "scale": [1.25, 1.12],
+   "clip": [0, 17, 141, 339]
+  }
+ },
+ "slots": {
+  "eye": {
+   "pattern": "eye-{state}-{side}",
+   "scale": 0.36,
+   "states": ["neutral", "half", "closed", "wide", "narrow", "look-left", "look-right"],
+   "default": "neutral"
+  },
+  "brow": {
+   "pattern": "brow-{state}-{side}",
+   "scale": 0.33,
+   "states": ["neutral", "raised", "angry", "skeptical", "worried"],
+   "default": "neutral"
+  },
+  "mouth": {
+   "pattern": "mouth-{state}",
+   "scale": 0.24,
+   "states": ["ah", "wide", "oh", "oo", "mbp", "ee", "eh", "rest", "smile", "frown"],
+   "default": "rest"
+  },
+  "hand": {
+   "pattern": "hand-{state}",
+   "states": ["relaxed", "point", "open", "fist", "pen", "clipboard"],
+   "default": "relaxed"
+  }
+ },
+ "views": {
+  "front": {
+   "label": "Front",
+   "faces": "camera",
+   "root": [0, 513],
+   "bones": [
+    {
+     "id": "pelvis",
+     "piece": "hips-front",
+     "pivot": [130, 140]
+    },
+    {
+     "id": "thigh_r",
+     "parent": "pelvis",
+     "at": [76, 140],
+     "piece": "thigh-front-1",
+     "pivot": [67, 30],
+     "rot": 2
+    },
+    {
+     "id": "shin_r",
+     "parent": "thigh_r",
+     "at": [63, 263],
+     "piece": "shin-front-1",
+     "pivot": [62, 43],
+     "rot": -2
+    },
+    {
+     "id": "thigh_l",
+     "parent": "pelvis",
+     "at": [186, 140],
+     "piece": "thigh-front-2",
+     "pivot": [70, 30],
+     "rot": -2
+    },
+    {
+     "id": "shin_l",
+     "parent": "thigh_l",
+     "at": [70, 263],
+     "piece": "shin-front-2",
+     "pivot": [52, 42],
+     "rot": 2
+    },
+    {
+     "id": "waist",
+     "parent": "pelvis",
+     "at": [130, 40],
+     "piece": "hips-front",
+     "pivot": [130, 75],
+     "clip": [60, 62, 200, 120]
+    },
+    {
+     "id": "torso",
+     "parent": "pelvis",
+     "at": [130, 40],
+     "piece": "torso-front",
+     "pivot": [257.2, 727.7]
+    },
+    {
+     "id": "skirt_r",
+     "parent": "torso",
+     "at": [80.2, 680],
+     "piece": "skirt-front-1",
+     "pivot": [95, 20],
+     "rot": -8
+    },
+    {
+     "id": "skirt_l",
+     "parent": "torso",
+     "at": [423.8, 680],
+     "piece": "skirt-front-2",
+     "pivot": [94, 20],
+     "rot": 8
+    },
+    {
+     "id": "head",
+     "parent": "torso",
+     "at": [244.2, 74.9],
+     "piece": "head-front",
+     "pivot": [245, 452]
+    },
+    {
+     "id": "face",
+     "parent": "head",
+     "at": [245, 452],
+     "piece": "head-front",
+     "pivot": [245, 452],
+     "clip": [[0, 0], [486, 0], [486, 488], [312, 488], [312, 394], [300, 396], [285, 406], [268, 414], [250, 419], [232, 414], [215, 406], [200, 396], [188, 394], [188, 488], [0, 488]]
+    },
+    {
+     "id": "eye_r",
+     "parent": "head",
+     "at": [174, 242],
+     "slot": "eye",
+     "side": "1"
+    },
+    {
+     "id": "eye_l",
+     "parent": "head",
+     "at": [322, 242],
+     "slot": "eye",
+     "side": "2"
+    },
+    {
+     "id": "brow_r",
+     "parent": "head",
+     "at": [170, 188],
+     "slot": "brow",
+     "side": "1"
+    },
+    {
+     "id": "brow_l",
+     "parent": "head",
+     "at": [326, 188],
+     "slot": "brow",
+     "side": "2"
+    },
+    {
+     "id": "mouth",
+     "parent": "head",
+     "at": [247, 368],
+     "slot": "mouth"
+    },
+    {
+     "id": "upper_arm_r",
+     "parent": "torso",
+     "at": [42, 168],
+     "piece": "upper-arm-1",
+     "pivot": [80, 56],
+     "rot": 7,
+     "clip": [0, 56, 166, 419]
+    },
+    {
+     "id": "shoulder_r",
+     "parent": "upper_arm_r",
+     "at": [80, 56],
+     "piece": "upper-arm-1",
+     "pivot": [80, 56],
+     "clip": [0, 0, 166, 64]
+    },
+    {
+     "id": "forearm_r",
+     "parent": "upper_arm_r",
+     "at": [74, 417],
+     "piece": "forearm-1",
+     "pivot": [78, 50],
+     "rot": -5
+    },
+    {
+     "id": "hand_r",
+     "parent": "forearm_r",
+     "at": [66, 372],
+     "slot": "hand",
+     "mirror": true
+    },
+    {
+     "id": "upper_arm_l",
+     "parent": "torso",
+     "at": [459, 168],
+     "piece": "upper-arm-2",
+     "pivot": [86, 56],
+     "rot": -7,
+     "clip": [0, 56, 165, 419]
+    },
+    {
+     "id": "shoulder_l",
+     "parent": "upper_arm_l",
+     "at": [86, 56],
+     "piece": "upper-arm-2",
+     "pivot": [86, 56],
+     "clip": [0, 0, 165, 64]
+    },
+    {
+     "id": "forearm_l",
+     "parent": "upper_arm_l",
+     "at": [89, 417],
+     "piece": "forearm-2",
+     "pivot": [81, 50],
+     "rot": 5
+    },
+    {
+     "id": "hand_l",
+     "parent": "forearm_l",
+     "at": [92, 372],
+     "slot": "hand"
+    }
+   ],
+   "draw": ["shin_r", "shin_l", "thigh_r", "thigh_l", "pelvis", "waist", "skirt_r", "skirt_l", "head", "shoulder_r", "shoulder_l", "torso", "face", "eye_r", "eye_l", "brow_r", "brow_l", "mouth", "hand_r", "forearm_r", "upper_arm_r", "hand_l", "forearm_l", "upper_arm_l"]
+  },
+  "three-quarter": {
+   "label": "Three-quarter",
+   "faces": "side",
+   "root": [0, 513],
+   "bones": [
+    {
+     "id": "pelvis",
+     "piece": "hips-front",
+     "pivot": [130, 140],
+     "scale": [0.66, 0.8]
+    },
+    {
+     "id": "thigh_r",
+     "parent": "pelvis",
+     "at": [92, 140],
+     "piece": "thigh-three-quarter-1",
+     "pivot": [75, 24]
+    },
+    {
+     "id": "shin_r",
+     "parent": "thigh_r",
+     "at": [74, 268],
+     "piece": "shin-three-quarter-1",
+     "pivot": [71, 44]
+    },
+    {
+     "id": "thigh_l",
+     "parent": "pelvis",
+     "at": [172, 140],
+     "piece": "thigh-three-quarter-2",
+     "pivot": [75, 20]
+    },
+    {
+     "id": "shin_l",
+     "parent": "thigh_l",
+     "at": [82, 270],
+     "piece": "shin-three-quarter-2",
+     "pivot": [71, 44]
+    },
+    {
+     "id": "waist",
+     "parent": "pelvis",
+     "at": [130, 30],
+     "piece": "hips-front",
+     "pivot": [130, 68],
+     "clip": [40, 62, 235, 120]
+    },
+    {
+     "id": "torso",
+     "parent": "pelvis",
+     "at": [130, 40],
+     "piece": "torso-three-quarter",
+     "pivot": [248.4, 691.8]
+    },
+    {
+     "id": "skirt_r",
+     "parent": "torso",
+     "at": [109.0, 643.8],
+     "piece": "skirt-three-quarter-1",
+     "pivot": [98, 20],
+     "rot": -4
+    },
+    {
+     "id": "skirt_l",
+     "parent": "torso",
+     "at": [420.8, 643.8],
+     "piece": "skirt-three-quarter-2",
+     "pivot": [55, 20],
+     "rot": 4
+    },
+    {
+     "id": "head",
+     "parent": "torso",
+     "at": [248, 71],
+     "piece": "head-three-quarter",
+     "pivot": [245, 452]
+    },
+    {
+     "id": "face",
+     "parent": "head",
+     "at": [245, 452],
+     "piece": "head-three-quarter",
+     "pivot": [245, 452],
+     "clip": [[0, 0], [463, 0], [463, 488], [310, 488], [310, 407], [285, 401], [255, 390], [230, 368], [214, 348], [206, 328], [198, 328], [198, 405], [186, 405], [186, 488], [0, 488]]
+    },
+    {
+     "id": "eye_r",
+     "parent": "head",
+     "at": [292, 246],
+     "slot": "eye",
+     "side": "1"
+    },
+    {
+     "id": "eye_l",
+     "parent": "head",
+     "at": [386, 242],
+     "slot": "eye",
+     "side": "2",
+     "scale": [0.7, 1]
+    },
+    {
+     "id": "brow_r",
+     "parent": "head",
+     "at": [290, 192],
+     "slot": "brow",
+     "side": "1"
+    },
+    {
+     "id": "brow_l",
+     "parent": "head",
+     "at": [388, 190],
+     "slot": "brow",
+     "side": "2",
+     "scale": [0.7, 1]
+    },
+    {
+     "id": "mouth",
+     "parent": "head",
+     "at": [352, 366],
+     "slot": "mouth",
+     "scale": [0.85, 1]
+    },
+    {
+     "id": "upper_arm_l",
+     "parent": "torso",
+     "at": [409, 189],
+     "piece": "upper-arm-2",
+     "pivot": [86, 56],
+     "rot": -4,
+     "clip": [0, 56, 165, 419]
+    },
+    {
+     "id": "shoulder_l",
+     "parent": "upper_arm_l",
+     "at": [86, 56],
+     "piece": "upper-arm-2",
+     "pivot": [86, 56],
+     "clip": [0, 0, 165, 64]
+    },
+    {
+     "id": "forearm_l",
+     "parent": "upper_arm_l",
+     "at": [89, 417],
+     "piece": "forearm-2",
+     "pivot": [81, 50],
+     "rot": -4
+    },
+    {
+     "id": "hand_l",
+     "parent": "forearm_l",
+     "at": [92, 372],
+     "slot": "hand"
+    },
+    {
+     "id": "upper_arm_r",
+     "parent": "torso",
+     "at": [62, 170],
+     "piece": "upper-arm-1",
+     "pivot": [80, 56],
+     "rot": 4,
+     "clip": [0, 56, 166, 419]
+    },
+    {
+     "id": "shoulder_r",
+     "parent": "upper_arm_r",
+     "at": [80, 56],
+     "piece": "upper-arm-1",
+     "pivot": [80, 56],
+     "clip": [0, 0, 166, 64]
+    },
+    {
+     "id": "forearm_r",
+     "parent": "upper_arm_r",
+     "at": [74, 417],
+     "piece": "forearm-1",
+     "pivot": [78, 50],
+     "rot": -6
+    },
+    {
+     "id": "hand_r",
+     "parent": "forearm_r",
+     "at": [66, 372],
+     "slot": "hand"
+    }
+   ],
+   "draw": ["hand_l", "forearm_l", "upper_arm_l", "shoulder_l", "shin_l", "thigh_l", "shin_r", "thigh_r", "pelvis", "waist", "skirt_l", "skirt_r", "head", "shoulder_r", "torso", "face", "eye_r", "eye_l", "brow_r", "brow_l", "mouth", "hand_r", "forearm_r", "upper_arm_r"]
+  }
+ },
+ "poses": {
+  "point": {
+   "label": "Point",
+   "views": {
+    "front": {
+     "angles": {
+      "upper_arm_l": -72,
+      "forearm_l": -8,
+      "head": -3
+     },
+     "slots": {
+      "hand_l": "point"
+     }
+    },
+    "three-quarter": {
+     "angles": {
+      "upper_arm_r": -78,
+      "forearm_r": -6,
+      "torso": 2
+     },
+     "slots": {
+      "hand_r": "point"
+     },
+     "mirror": {
+      "hand_r": false
+     }
+    }
+   }
+  },
+  "open_palm": {
+   "label": "Open palm",
+   "views": {
+    "front": {
+     "angles": {
+      "upper_arm_l": -18,
+      "forearm_l": -128
+     },
+     "slots": {
+      "hand_l": "open"
+     }
+    },
+    "three-quarter": {
+     "angles": {
+      "upper_arm_r": -48,
+      "forearm_r": -92
+     },
+     "slots": {
+      "hand_r": "open"
+     },
+     "mirror": {
+      "hand_r": false
+     }
+    }
+   }
+  },
+  "fist": {
+   "label": "Fist",
+   "views": {
+    "front": {
+     "angles": {
+      "upper_arm_l": -22,
+      "forearm_l": -138,
+      "torso": -1
+     },
+     "slots": {
+      "hand_l": "fist"
+     }
+    },
+    "three-quarter": {
+     "angles": {
+      "upper_arm_r": -40,
+      "forearm_r": -112
+     },
+     "slots": {
+      "hand_r": "fist"
+     },
+     "mirror": {
+      "hand_r": false
+     }
+    }
+   }
+  },
+  "write": {
+   "label": "Write on the clipboard",
+   "views": {
+    "front": {
+     "angles": {
+      "upper_arm_l": -30,
+      "forearm_l": 90,
+      "hand_l": 20,
+      "upper_arm_r": 6,
+      "forearm_r": -112,
+      "head": 4,
+      "hand_r": 0
+     },
+     "slots": {
+      "hand_l": "clipboard",
+      "hand_r": "pen"
+     },
+     "mirror": {
+      "hand_r": false
+     },
+     "front_of": ["hand_l", "hand_r"],
+     "reach": {
+      "bones": ["upper_arm_r", "forearm_r"],
+      "end": "hand_r",
+      "tip": [197, 192],
+      "to": "hand_l",
+      "at": [130, 78],
+      "path": [[-22, -5], [-8, 4], [6, -5], [20, 4], [6, -4], [-8, 5]],
+      "period": 24,
+      "bend": 1
+     }
+    },
+    "three-quarter": {
+     "angles": {
+      "upper_arm_l": 60,
+      "forearm_l": -130,
+      "hand_l": -10,
+      "upper_arm_r": -30,
+      "forearm_r": -90,
+      "head": 5
+     },
+     "slots": {
+      "hand_l": "clipboard",
+      "hand_r": "pen"
+     },
+     "mirror": {
+      "hand_l": true,
+      "hand_r": false
+     },
+     "front_of": ["hand_l", "hand_r", "forearm_r", "upper_arm_r"],
+     "reach": {
+      "bones": ["upper_arm_r", "forearm_r"],
+      "end": "hand_r",
+      "tip": [197, 192],
+      "to": "hand_l",
+      "at": [190, 80],
+      "path": [[-22, -5], [-8, 4], [6, -5], [20, 4], [6, -4], [-8, 5]],
+      "period": 24,
+      "bend": 1
+     }
+    }
+   }
+  },
+  "hand_on_hip": {
+   "label": "Hand on hip",
+   "views": {
+    "front": {
+     "angles": {
+      "upper_arm_r": 34,
+      "forearm_r": -112
+     },
+     "slots": {
+      "hand_r": "fist"
+     },
+     "reach": {
+      "bones": ["upper_arm_r", "forearm_r"],
+      "end": "hand_r",
+      "tip": [67, 86],
+      "to": "torso",
+      "at": [42, 660],
+      "bend": 1
+     }
+    },
+    "three-quarter": {
+     "angles": {
+      "upper_arm_r": 30,
+      "forearm_r": -104
+     },
+     "slots": {
+      "hand_r": "fist"
+     },
+     "reach": {
+      "bones": ["upper_arm_r", "forearm_r"],
+      "end": "hand_r",
+      "tip": [67, 86],
+      "to": "torso",
+      "at": [51, 660],
+      "bend": 1
+     }
+    }
+   }
+  }
+ },
+ "gaits": {
+  "walk": {
+   "view": "three-quarter",
+   "frames": 32,
+   "curves": {
+    "thigh": [[0, -20], [0.15, -10], [0.3, 2], [0.45, 12], [0.55, 13], [0.65, 9], [0.78, -11], [0.9, -21]],
+    "knee": [[0, 2], [0.12, 4], [0.3, 4], [0.45, 6], [0.55, 22], [0.68, 46], [0.8, 26], [0.92, 4]],
+    "arm": [[0, 14], [0.25, 2], [0.5, -12], [0.75, 0]],
+    "elbow": [[0, -8], [0.25, -12], [0.5, -26], [0.75, -14]],
+    "lean": [[0, 3], [0.25, 4], [0.5, 3], [0.75, 4]],
+    "head": [[0, -2], [0.25, -3], [0.5, -2], [0.75, -3]],
+    "flap_front": [[0.0, -20.0], [0.0625, -16.42], [0.125, -11.86], [0.1875, -7.09], [0.25, -6.72], [0.3125, -14.61], [0.375, -19.73], [0.4375, -21.67], [0.5, -20.0], [0.5625, -16.42], [0.625, -11.86], [0.6875, -7.09], [0.75, -6.72], [0.8125, -14.61], [0.875, -19.73], [0.9375, -21.67]],
+    "flap_back": [[0.0, 13.24], [0.0625, 12.83], [0.125, 11.02], [0.1875, 3.91], [0.25, -1.93], [0.3125, 2.93], [0.375, 7.55], [0.4375, 11.41], [0.5, 13.24], [0.5625, 12.83], [0.625, 11.02], [0.6875, 3.91], [0.75, -1.93], [0.8125, 2.93], [0.875, 7.55], [0.9375, 11.41]]
+   },
+   "bones": {
+    "thigh_r": ["thigh", 0],
+    "shin_r": ["knee", 0],
+    "thigh_l": ["thigh", 0.5],
+    "shin_l": ["knee", 0.5],
+    "upper_arm_r": ["arm", 0],
+    "forearm_r": ["elbow", 0],
+    "upper_arm_l": ["arm", 0.5],
+    "forearm_l": ["elbow", 0.5],
+    "torso": ["lean", 0],
+    "head": ["head", 0],
+    "skirt_r": ["flap_back", -0.06, 0.3],
+    "skirt_l": ["flap_front", -0.06, 0.6]
+   }
+  },
+  "run": {
+   "view": "three-quarter",
+   "frames": 20,
+   "smooth": 7,
+   "curves": {
+    "thigh": [[0, -34], [0.15, -24], [0.3, 6], [0.45, 24], [0.55, 26], [0.7, -6], [0.85, -34]],
+    "knee": [[0, 14], [0.15, 34], [0.3, 18], [0.45, 24], [0.55, 70], [0.7, 92], [0.85, 46]],
+    "arm": [[0, 30], [0.25, 0], [0.5, -34], [0.75, 0]],
+    "elbow": [[0, -70], [0.5, -95]],
+    "lean": [[0, 9], [0.25, 10], [0.5, 9], [0.75, 10]],
+    "head": [[0, -6], [0.5, -6]],
+    "flap_front": [[0.0, -34.0], [0.0625, -31.55], [0.125, -26.94], [0.1875, -17.62], [0.25, -16.67], [0.3125, -29.06], [0.375, -35.74], [0.4375, -36.13], [0.5, -34.0], [0.5625, -31.55], [0.625, -26.94], [0.6875, -17.62], [0.75, -16.67], [0.8125, -29.06], [0.875, -35.74], [0.9375, -36.13]],
+    "flap_back": [[0.0, 27.5], [0.0625, 24.3], [0.125, 11.5], [0.1875, -3.38], [0.25, -3.85], [0.3125, 7.96], [0.375, 16.5], [0.4375, 22.96], [0.5, 27.5], [0.5625, 24.3], [0.625, 11.5], [0.6875, -3.38], [0.75, -3.85], [0.8125, 7.96], [0.875, 16.5], [0.9375, 22.96]]
+   },
+   "bones": {
+    "thigh_r": ["thigh", 0],
+    "shin_r": ["knee", 0],
+    "thigh_l": ["thigh", 0.5],
+    "shin_l": ["knee", 0.5],
+    "upper_arm_r": ["arm", 0],
+    "forearm_r": ["elbow", 0],
+    "upper_arm_l": ["arm", 0.5],
+    "forearm_l": ["elbow", 0.5],
+    "torso": ["lean", 0],
+    "head": ["head", 0],
+    "skirt_r": ["flap_back", -0.06, 0.3],
+    "skirt_l": ["flap_front", -0.06, 0.6]
+   }
+  }
+ },
+ "idle": {
+  "breathe": {
+   "torso": 0.012,
+   "period": 120
+  },
+  "sway": {
+   "torso": 0.8,
+   "head": 1.2,
+   "upper_arm_r": 1.0,
+   "upper_arm_l": -1.0,
+   "skirt_r": 0.6,
+   "skirt_l": 0.6
+  }
+ },
+ "face": {
+  "expressions": {
+   "neutral": {
+    "eye": "neutral",
+    "brow": "neutral",
+    "mouth": "rest"
+   },
+   "suspicious": {
+    "eye": "narrow",
+    "brow": "skeptical",
+    "mouth": "frown"
+   },
+   "shocked": {
+    "eye": "wide",
+    "brow": "raised",
+    "mouth": "oh"
+   },
+   "tired": {
+    "eye": "half",
+    "brow": "worried",
+    "mouth": "mbp"
+   },
+   "determined": {
+    "eye": "narrow",
+    "brow": "angry",
+    "mouth": "mbp"
+   },
+   "smile": {
+    "eye": "neutral",
+    "brow": "raised",
+    "mouth": "smile"
+   }
+  },
+  "blink": ["half", "closed", "closed", "half"],
+  "visemes": {
+   "rest": "rest",
+   "mbp": "mbp",
+   "ee": "ee",
+   "eh": "eh",
+   "ah": "ah",
+   "wide": "wide",
+   "oh": "oh",
+   "oo": "oo",
+   "fv": "ee"
+  }
+ }
+}

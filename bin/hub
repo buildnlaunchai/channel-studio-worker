@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""bin/hub — the only way the worker talks to the YT Channel Hub.
+
+Every subcommand is one ytch-worker tool. JSON in, JSON out.
+
+    bin/hub <tool> [args]
+
+args can be:
+    key=value ...        values are parsed as JSON when they look like JSON
+                         (numbers, true/false/null, [..], {..}), else text
+    '{"k": "v"}'         one JSON object
+    @file.json           a JSON object from a file
+    -                    a JSON object from stdin
+
+Examples:
+    bin/hub list_channels
+    bin/hub get_channel channel_id=8c1e...
+    bin/hub start_run task_name=production-worker
+    bin/hub save_ideas @ideas.json
+    bin/hub finish_stage episode_id=... run_id=... ok=false note="ElevenLabs returned 401" suggestion='{"action": "retry", "note": "Check the ElevenLabs key, then Retry Voice."}'
+
+Environment:
+    YTCH_WORKER_URL    the ytch-worker function URL (required)
+    YTCH_WORKER_TOKEN  only for a local test. In the cloud environment the
+                       network secret adds the Authorization header, so no
+                       token is sent from here and none is ever printed.
+
+Repeat-safe writes: every write tool gets a fresh request_id (uuid4) per
+command (or the one you pass as request_id=...). On 502, 503, 504, a timeout
+or a dropped connection, bin/hub retries automatically with the SAME
+request_id, waiting 2, 4, 8, 15, 30 and 60 seconds. The Hub stores each
+write's answer by request_id, so a retry of a write that already happened
+returns the stored answer instead of writing twice. Reads are retried the
+same way. Only after all retries does it fail. HUB_RETRIES=<n> (environment)
+uses only the first n waits (for a caller that would rather retry later
+itself than wait minutes here).
+
+Exit code 0 on success (the result is printed), 1 on any error (the error
+JSON is printed to stdout too, so it can be read and reported).
+Python 3 standard library only.
+"""
+import http.client
+import json
+import os
+import socket
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+TOOLS = {
+    "worker_heartbeat": "[note=...]   (Channel Studio: say the worker is alive; answers {queued})",
+    "next_job": "   (Channel Studio: the oldest queued job {job_id, text}, or null)",
+    "job_done": "job_id",
+    "list_channels": "",
+    "get_channel": "channel_id",
+    "list_competitors": "channel_id",
+    "refresh_trends": "channel_id",
+    "list_trends": "channel_id [days=7]",
+    "list_ideas": "channel_id [status=suggested|approved|skipped] [limit=100]",
+    "save_ideas": "channel_id rows=[{title, angle, source_trend_id, score_trend, score_dna, score_competition, score_total, dna_version, guide_version, characters, needs_new_character, new_character}]",
+    "idea_context": "channel_id   (v43: the idea brief from Channel DNA, the Studio Guide or both; cast with approved rigs; past titles)",
+    "list_recent_episodes": "channel_id [limit=20]",
+    "claim_episode": "run_id contract=21",
+    "get_episode": "episode_id",
+    "finish_stage": "episode_id run_id ok=true|false note (required when ok=false) [suggestion={\"action\": \"retry|send_back\", \"to_stage\": …, \"note\": …}] (required with ok=false since contract 19)",
+    "release_episode": "episode_id run_id note   (same stage, back to waiting; for work that continues next run)",
+    "add_note": "episode_id body",
+    "log_asset": "episode_id kind=script|vo|music|render|thumbnail r2_key [r2_url] [bytes] [duration_s]",
+    "start_run": "task_name",
+    "finish_run": "run_id [result] [error] [episodes_touched=[...]]",
+    "upload_url": "file_name [episode_id=<card>] [channel_id=<channel>] [kind=render|short_render|vo|music|sound|script|thumbnail|style_ref|look_sample|frame|voice_sample|dna_video|review_attachment|render_chunk|animation_source|craft_ref|technique_sample|skill_sample|sample|asset_cache|render_bundle|character|other]  (character: a built character's files, channel_id=… (ytch/characters/<build>/…); sample: a reference video's 18–32 s sample, episode_id=…; a Studio sample's clip, channel_id=… and no episode_id; asset_cache: a cached TTS line, SFX or music (ytch/cache/); render_bundle: a sample's render bundle (ytch/render-jobs/))",
+    "download_url": "ref_id | asset_id",
+    "get_style_ref": "ref_id",
+    "style_ref_status": "ref_id status=analyzing|failed [error] [session_url]",
+    "save_variant_draft": "ref_id name summary look motion world sound good_for palette guide frames=[...] [kit_preset] [test_render_url]",
+    "resolve_review_comment": "comment_id status=done|not_done [reply] (reply required for not_done)",
+    "save_publish_kit": "episode_id yt_title yt_title_alts=[...] yt_description yt_tags=[...] yt_chapters thumbnail_text (best as @kit.json)",
+    "list_pending_sounds": "[limit=20]",
+    "save_sound_index": "sound_id name tags=[...] description duration_s loudness_lufs extra={...} embedding=[512 numbers] embedding_model (use @file.json)",
+    "sound_failed": "sound_id error",
+    "get_dna_draft": "draft_id",
+    "dna_draft_status": "draft_id status=working|failed [error] [session_url]",
+    "save_dna_draft": "draft_id draft={niche, audience, tone, format, target_length_min, banned_topics=[...], notes, voices={...}, summary} (use @file.json)",
+    "search_sounds": "query_embedding=[512 numbers] kind=sfx|music [channel_id] [for_channel] [source=elevenlabs|own|freesound] [limit=10, max 50]  (use @file.json; SFX: source=elevenlabs, no channel_id)",
+    "add_freesound_sound": "freesound_id name author license source_url r2_key [r2_url] [duration_s] [tags=[...]] kind=sfx|music [channel_id]  (not used since contract 17)",
+    "log_sound_use": "episode_id sound_id [cue] [at_seconds]",
+    "freesound_search": "query [kind=sfx|music] [sort=…] [min_duration] [max_duration] [n]  (not used since contract 17: SFX come only from ElevenLabs)",
+    "freesound_fetch": "freesound_id  (not used since contract 17: SFX come only from ElevenLabs)",
+    "save_plan": "episode_id run_id kind=draft|final plan={…} markdown=…  (best: @file.json)",
+    "save_plan_check": "episode_id run_id report={…} markdown=…  (best: @file.json)",
+    "save_qc_report": "episode_id run_id report={…} markdown=…  (best: @file.json)",
+    "add_review_note": "episode_id at_seconds [end_seconds] category=script|voice|visual|music|sfx|other body=… [frame_url=https://…]",
+    # contract 13: Craft Lab and scorecards
+    "get_craft_ref": "ref_id",
+    "craft_ref_status": "ref_id status=analyzing|failed [error=…] [session_url=https://…]",
+    "save_technique_drafts": "ref_id techniques=[{…, channel_ids: [...]|null, format, conflicts_with: [...], check: {passed, note}}, …]  (best: @file.json)",
+    "list_techniques": "channel_id [format=long|short]",
+    "log_technique_use": "episode_id technique_id [scene_ids=[\"S1\", …]]",
+    "save_scorecard": "episode_id version metrics={…} gates_passed=[…] gates_failed=[…]  (best: @file.json)",
+    # contract 14: your own music
+    "log_music_use": "episode_id music=[{\"sound_id\": …, \"ranges\": [{\"start_s\": …, \"end_s\": …}], \"request_id\": …}]  (the whole list; [] = no library music; best: @file.json)",
+    # contract 16: Sounds to add
+    "log_sound_needs": "episode_id needs=[{\"name\": …, \"description\": …, \"category\": …, \"scene_id\": …, \"cue\": …, \"filled_by\": \"elevenlabs|reused\"}, …]  (≤ 100 per call; best: @file.json)",
+    "list_sounds_to_add": "[status=open|done|dismissed|all]  (default open; most needed first; each with its sounds and their source)",
+    # contract 17: sound effects only from ElevenLabs
+    "add_elevenlabs_sound": "r2_key name description prompt model duration_s [tags=[…]] [to_add_id] [episode_id] [r2_url]  (after upload_url kind=sound and the PUT; best: @file.json)",
+    # contract 18: channel skills
+    "get_channel_skill": "skill_id",
+    "skill_status": "skill_id status=checking|failed [error=…] [session_url=https://…]",
+    "save_skill_check": "skill_id summary changes=[…] conflicts=[{\"with\": \"dna|look|hard_gates|lessons|skill\", \"skill_id\": …, \"detail\": …}] risks=[…] verdict=ok|risky  (best: @file.json)",
+    "save_skill_sample": "skill_id r2_key duration_s kit_folder [r2_url]  (after upload_url kind=skill_sample and the PUT)",
+    "log_skill_use": "episode_id skill_id [scene_ids=[\"S1\", …]]",
+    # contract 21: Reference Studio (docs/WORKER_CONTRACT.md §3.12); contract 22: progress and cancel (§3.13)
+    "get_guide": "channel_id  (the channel's current Studio Guide and references)",
+    "reference_claim": "reference_id [session_url=https://…]  (answers reference.claim_id: send it with reference_progress and reference_save_analysis)",
+    "reference_progress": "reference_id claim_id step=downloading|measuring_cuts|sampling_frames|measuring_hook|measuring_sound|writing_analysis percent=0-100 [detail=…]  (stop: true → delete your copies, save nothing, finish; best: tools/progress.py)",
+    "reference_save_analysis": "reference_id status=analyzed|failed claim_id [analysis={…}] [summary=…] [error=…]  (best: @file.json)",
+    "studio_session_claim": "session_id [session_url=https://…]",
+    "studio_wait": "session_id [timeout_s=50, max 60]  (a long poll: the waiting messages, or [] after timeout_s)",
+    "studio_heartbeat": "session_id",
+    "studio_progress": "session_id step=reading|looking|checking_guide|searching_voices|writing_reply [percent=0-100] [detail=…]  (a heartbeat with a step; stop: true → the chat ended; best: tools/progress.py)",
+    "studio_reply": "session_id body [answers=[…]] [changes=[{summary, ops}]] [voice_suggestions=[…]] [question={text, options}]  (best: @file.json)",
+    "studio_session_end": "session_id reason=idle|limit|error [error=…]",
+    "guide_snapshot": "episode_id  (a reference video's pinned Guide; also get_episode.guide)",
+    "cast_set_voice": "channel_id character_key voice_id source=user|suggested|auto [name]",
+    "set_speakers": "episode_id run_id speakers=[\"narrator\", \"rosa\"]",
+    "save_scene_plan": "episode_id run_id scenes=[{lines, shows, camera?, on_screen?}]  (best: @file.json; check first: tools/reference.py scenes)",
+    "save_sample": "episode_id run_id r2_key duration_s [r2_url]  (after upload_url kind=sample episode_id=… and the PUT)",
+    "save_recipe": "episode_id recipe={…}  (best: @file.json)",
+    # contract 23: Try a sample in the Studio (docs/WORKER_CONTRACT.md §3.14)
+    "sample_claim": "sample_id [session_url=https://…]  (answers sample.claim_id, sample.options {voice, sfx, music, quality}, sample.reuse, render.agent_online and the pinned Guide snapshot: send the claim_id with sample_progress, sample_save, sample_fail)",
+    "sample_progress": "sample_id claim_id step=writing_script|voicing|sound|building|rendering|checking|uploading percent=0-100 [detail=…]  (the Hub records each step's time; stop: true → delete your copies, save nothing, finish; best: tools/progress.py sample)",
+    "sample_save": "sample_id claim_id r2_key duration_s=18-32 script=… title=… summary=… [r2_url=https://…] [qc={narration, speech_present, lines, lines_voiced}] [timings={detail: …}] [render_job_id=…]  (after upload_url kind=sample channel_id=… and the PUT, or the agent's output_key; refused without qc.speech_present when narration is planned; best: @file.json)",
+    "sample_fail": "sample_id claim_id error=… [suggestion=…]  (plain English: what failed; suggestion: what the person can do — the panel shows \"Claude suggests: …\")",
+    "get_studio_sample": "sample_id  (a sample: its idea, title, Guide version, the current version, script, summary, link)",
+    # contract 24: fast and controllable samples (docs/WORKER_CONTRACT.md §3.15)
+    "el_voices_sync": "voices=[{voice_id, name, category, labels, description, preview_url}] [source=worker]  (≤ 1000; the account's voices for the Studio's voice picker; best: tools/eleven_tts.py voices --sync)",
+    "asset_cache_get": "kind=tts|sfx|music|bundle hashes=[<64 hex>…]  (≤ 200; answers {hits: {hash: {r2_key, url, bytes, meta}}}; deleted files are misses)",
+    "asset_cache_put": "hash kind=tts|sfx|music|bundle r2_key [meta={…}] [bytes] [channel_id] [guide_version]  (after upload_url kind=asset_cache (a bundle: kind=render_bundle) and the PUT; stored: false = the hash was already there)",
+    "render_job_create": "sample_id claim_id bundle_key spec={render.json}  (answers {job_id, target: agent|cloud, render_here, agent}; best: tools/render_job.py create)",
+    "render_job_poll": "job_id claim_id  (state waiting | done {output_key, output_url, seconds} | render_here {moved, reason} | stop; best: tools/render_job.py wait)",
+    # contract 25: characters (docs/WORKER_CONTRACT.md §3.16)
+    "repertory": "channel_id  (ERP v44: the Guide switch supporting_repertory + repertory_restyle (channel | original) and, when on, the shared Repertory characters the channel does not cast: {character_id, name, roles, tags, description, look, library, parts, rig}; best: tools/repertory.py fetch <channel_id> --out $W/repertory.json)",
+    "repertory_ideas": "  (ERP v45: Library › Repertory › Ideas for the daily ideas routine: {library, ideas, demand (each role: count, idea_id), counts, style_ref}; then python3 tools/repertory_ideas.py context|gaps $W/rep_ideas.json; also: bin/hub repertory-ideas)",
+    "repertory_ideas_add": "rows=[{name, roles, tags, description, look, reason, source: demand|coverage|variant, demand_role?, variant_of_character?, variant_of_idea?, priority?, prompt?}]  (ERP v45: at most 20; write the file with python3 tools/repertory_ideas.py check; the same name as an idea or a Library character is skipped)",
+    "repertory_demand": "plan_ref=episode:<id> channel_id [episode_id] roles=[{role, description}]  (ERP v45: the supporting roles nobody plays; replaces this plan's own; python3 tools/repertory_ideas.py record does it)",
+    "repertory_usage": "plan_ref=episode:<id> channel_id [episode_id] uses=[{character_id, role}]  (ERP v45: who played in this plan; replaces this plan's own; tools/repertory_ideas.py record)",
+    "export_characters": "[channel_id] [repertory=true|false] [character_ids=[...]]  (hub batch 7, ERP v46: the built characters to package, never a voice: {characters, library_figures_left_out, channel}; then python3 tools/character_package.py export $W/chars.json --out <dir> --hub-url https://<the Hub's address> [--collection \"All\"]; docs/character-package/FORMAT.md)",
+    "channel_locations": "channel_id  (hub batch 1: the channel's backgrounds from Studio › Backgrounds: {locations: [{key, name, words, files_base, location_url, preview_url, location}]}; best: tools/backgrounds.py fetch <channel_id> --out $W/locations.json)",
+    "channel_characters": "channel_id  (the channel's cast from Studio › Characters: [{key, name, role, library, parts, poses, expression, tint, seed, flip, sway, voice}] + proposed; best: tools/characters.py fetch <channel_id> --out $W/characters.json)",
+    "channel_settings": "channel_id  (hub batch 5, v42: a channel's look settings for a Studio sample: {look_depth, crowds}; get_episode answers them in channel)",
+    "character_propose": "channel_id character={name, role, library, parts, poses?, tint?, seed?, key?} reason=\"…\" [episode_id]  (a role not in the cast that repeats; a person approves it; best: tools/characters.py propose \"<role>\" --cast … --channel <id> --out f.json, then @f.json)",
+    # contract 28: the character system (docs/WORKER_CONTRACT.md §3.19)
+    "character_build_claim": "build_id  (a New character build: source library|upload|freestyle|openai, the cast card, the Guide's style, the family style, the person's fixes and earlier attempts; v34: build.edit for an edit of an approved character (its files, version, design_url, actions); answers {build, claim_id}; best: tools/character_build.py job <id>)",
+    "character_build_progress": "build_id claim_id step=designing|cutting|rigging|drawing the preview|uploading percent=0-100  (safe to repeat; stop: true → stop, save nothing)",
+    "character_build_save": "build_id claim_id preview_url result={library, parts, rig: {source, files_base, manifest_url, build_id}, joints, face, look?, warnings} [seconds]  (the STILL preview sheet; a person approves or regenerates it; best: tools/character_build.py job)",
+    "character_build_fail": "build_id claim_id error=… [suggestion=…]  (plain English; the builder shows it with Regenerate)",
+    "character_draft": "channel_id character={name, role, key, library, parts, rig} reason=\"…\" [episode_id]  (a new person a script needs, designed in the channel's family style: on screen now, \"Draft - approve?\" in Studio › Characters; best: tools/characters.py draft … --out f.json, then @f.json)",
+    "guide_cast_set_look": "channel_id character_key look=\"…\"  (a Guide cast member with no Look: the Look Claude's Freestyle design decided, written back to the cast card; a change, source production)",
+    "openai_image": "channel_id purpose=sheet|torso|concept|part prompt=\"…\" [role=\"…\"] [episode_id]  (contract 30: a MAIN character's parts sheet or torso, only with the Hub's OpenAI key, the channel's Main characters on OpenAI and the month's estimate within its cap; answers {url, r2_key, cost_usd, model, spend_id}; a refusal or an OpenAI failure answers {error, reason_code, reason}: build with Freestyle and pass the reason as --without-openai; the worker never sees the key)",
+    # contract 30 (hub batch 2): smart main characters
+    "openai_status": "channel_id  (may a MAIN character use OpenAI now? {available, code: available|no_key|claude_only|cap_reached, reason, cap_usd, spent_usd, remaining_usd, estimate_usd}; best: tools/main_characters.py status)",
+    "character_library": "channel_id  (the team's characters, every channel, approved and drafts: {characters: [{id, name, role, aliases, look, status, key_here, channels}]}; best: tools/main_characters.py library)",
+    "character_reuse": "channel_id character_id role=\"…\" reason=\"…\" [episode_id]  (a library character the run matched, into this channel's cast: {character_id, key, status, changed}; never builds; the reason goes into the run log)",
+    # v39 (hub batch 3): music cues, one ElevenLabs loop per mood
+    "music_loops": "channel_id mood [exclude='[\"<sound id>\"]']  (the Sound library's ElevenLabs music loops of a mood: this channel's first, newest first; {mood, loops: [{id, r2_url, bpm, duration_s, prompt, here}]}; best: tools/music_cues.py loops)",
+    "add_music_loop": "channel_id r2_key mood name description prompt model duration_s [r2_url] [tags] [bpm] [credits] [episode_id]  (a new 60 s ElevenLabs Music loop into the library for this channel, found by its mood; upload_url kind=sound first)",
+    "save_music_cues": "episode_id cues=@file.json  (the video's music cue list {tracks: [≤ 3 {id, mood, tempo, instruments, intensity, source, sound_id, credits}], cues: [{start_s, end_s, track|null}]}: Review shows it; a music comment redoes only its mood)",
+    # v40 (hub batch 4): LESSONS.md for the Studio Guide's "Import from Channel DNA"
+    "save_lessons": "channel_id kit_folder text=\"<the whole LESSONS.md>\" [sha]  (the \"## Lessons\" bullets go to the Hub's copy: {channel_id, kit_folder, lessons, changed}; best: tools/lessons_sync.py push)",
+    # v38 (hub batch 3)
+    "character_version": "channel_id key [n]  (version n of a cast member — its library, parts and rig files — for a review comment's \"use version 2 of Gus\"; {character_id, key, n, newest, versions, library, parts, rig}; best: tools/characters.py fetch --pin key=n)",
+}
+
+TIMEOUT_S = 300  # refresh_trends calls YouTube for every competitor
+try:  # a caller that must not wait long (a best-effort cache write) sets HUB_TIMEOUT_S
+    TIMEOUT_S = max(5.0, float(os.environ.get("HUB_TIMEOUT_S") or TIMEOUT_S))
+except ValueError:
+    pass
+
+# Tools that write. Each command sends one request_id for all its tries.
+WRITE_TOOLS = {
+    "refresh_trends", "save_ideas", "claim_episode", "finish_stage", "release_episode", "add_note",
+    "log_asset", "start_run", "finish_run", "style_ref_status", "save_variant_draft",
+    "resolve_review_comment", "save_publish_kit", "save_sound_index", "sound_failed",
+    "dna_draft_status", "save_dna_draft", "add_freesound_sound", "log_sound_use", "freesound_fetch",
+    "save_plan", "save_plan_check", "save_qc_report", "add_review_note",
+    "craft_ref_status", "save_technique_drafts", "log_technique_use", "save_scorecard",
+    "log_music_use", "log_sound_needs", "add_elevenlabs_sound",
+    "skill_status", "save_skill_check", "save_skill_sample", "log_skill_use",
+    # contract 21 (studio_wait, studio_heartbeat, get_guide and guide_snapshot are reads;
+    # contract 22's reference_progress and studio_progress are safe to repeat: no request_id)
+    "reference_claim", "reference_save_analysis", "studio_session_claim", "studio_reply", "studio_session_end",
+    "cast_set_voice", "set_speakers", "save_scene_plan", "save_sample", "save_recipe",
+    # contract 23 (sample_progress is safe to repeat, like reference_progress; get_studio_sample is a read)
+    "sample_claim", "sample_save", "sample_fail",
+    # contract 24 (asset_cache_get and render_job_poll are reads)
+    # (hub batch 5: asset_cache_put is an upsert by hash, repeat-safe by itself: it sends no request_id, so a
+    # first try that died can never leave its retries stuck on 409 "still running")
+    "el_voices_sync", "render_job_create",
+    # contract 25 (channel_characters is a read)
+    "character_propose",
+    # contract 28 (character_build_progress is safe to repeat)
+    "character_build_claim", "character_build_save", "character_build_fail", "character_draft", "guide_cast_set_look", "openai_image",
+    # contract 30 (openai_status and character_library are reads)
+    "character_reuse",
+    # v39 (music_loops is a read)
+    "add_music_loop", "save_music_cues",
+    # v40
+    "save_lessons",
+    # v45 (repertory_ideas is a read)
+    "repertory_ideas_add", "repertory_demand", "repertory_usage",
+}
+RETRY_WAITS_S = [2, 4, 8, 15, 30, 60]
+RETRY_HTTP = {502, 503, 504}
+
+
+def retry_waits():
+    """RETRY_WAITS_S, or only its first HUB_RETRIES waits."""
+    try:
+        n = int(os.environ.get("HUB_RETRIES", len(RETRY_WAITS_S)))
+    except ValueError:
+        n = len(RETRY_WAITS_S)
+    return RETRY_WAITS_S[:max(0, min(n, len(RETRY_WAITS_S)))]
+
+
+def usage(code=0):
+    out = sys.stdout if code == 0 else sys.stderr
+    print(__doc__.strip(), file=out)
+    print("\nTools:", file=out)
+    for name, args in TOOLS.items():
+        print(f"  {name:22} {args}", file=out)
+    sys.exit(code)
+
+
+def fail(message):
+    print(json.dumps({"error": message}, indent=2))
+    sys.exit(1)
+
+
+def parse_value(raw):
+    s = raw.strip()
+    if s in ("true", "false", "null") or s[:1] in "[{\"" or _is_number(s):
+        try:
+            return json.loads(s)
+        except json.JSONDecodeError:
+            return raw
+    return raw
+
+
+def _is_number(s):
+    try:
+        float(s)
+        return s.lower() not in ("nan", "inf", "-inf", "infinity", "-infinity")
+    except ValueError:
+        return False
+
+
+def parse_args(argv):
+    if not argv:
+        return {}
+    if len(argv) == 1 and argv[0] == "-":
+        return _object(sys.stdin.read(), "stdin")
+    if len(argv) == 1 and argv[0].startswith("@"):
+        try:
+            with open(argv[0][1:], encoding="utf-8") as f:
+                return _object(f.read(), argv[0][1:])
+        except OSError as e:
+            fail(f"Could not read {argv[0][1:]}: {e}")
+    if len(argv) == 1 and argv[0].lstrip().startswith("{"):
+        return _object(argv[0], "the argument")
+    args = {}
+    for item in argv:
+        if "=" not in item:
+            fail(f'"{item}" is not key=value. Run bin/hub --help.')
+        k, v = item.split("=", 1)
+        if v.startswith("@"):
+            try:
+                with open(v[1:], encoding="utf-8") as f:
+                    v = f.read()
+                args[k] = parse_value(v) if v.lstrip()[:1] in "[{" else v
+                continue
+            except OSError as e:
+                fail(f"Could not read {v[1:]}: {e}")
+        args[k] = parse_value(v)
+    return args
+
+
+def _object(text, where):
+    try:
+        obj = json.loads(text)
+    except json.JSONDecodeError as e:
+        fail(f"{where} is not valid JSON: {e}")
+    if not isinstance(obj, dict):
+        fail(f"{where} must be a JSON object.")
+    return obj
+
+
+def _once(url, body, headers):
+    """One HTTP try. Returns (status, payload); raises on a transport problem."""
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as res:
+            return res.status, json.loads(res.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as e:
+        text = e.read().decode("utf-8", "replace")
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError:
+            payload = {"error": text[:500] or e.reason}
+        if not isinstance(payload, dict):
+            payload = {"error": str(payload)[:500]}
+        return e.code, payload
+
+
+def _transport_problem(e):
+    if isinstance(e, (TimeoutError, socket.timeout, ConnectionError, http.client.HTTPException)):
+        return True
+    if isinstance(e, urllib.error.URLError):
+        return True
+    return False
+
+
+def call(tool, args):
+    url = os.environ.get("YTCH_WORKER_URL", "").strip() or "https://vlriwrwboanzghwydvuu.supabase.co/functions/v1/ytch-worker"
+    if not url:
+        fail("YTCH_WORKER_URL is not set.")
+    headers = {"Content-Type": "application/json", "User-Agent": "channel-studio-worker/1"}
+    token = os.environ.get("YTCH_WORKER_TOKEN", "").strip()
+    if token:  # Channel Studio: the routine's YTCH_WORKER_TOKEN (Get started › Worker)
+        headers["Authorization"] = f"Bearer {token}"
+    if tool in WRITE_TOOLS and not args.get("request_id"):
+        args["request_id"] = str(uuid.uuid4())
+    request_id = args.get("request_id")
+    body = json.dumps({"tool": tool, "args": args}).encode("utf-8")
+
+    waits = retry_waits()
+    last = ""
+    for attempt in range(len(waits) + 1):
+        if attempt:
+            wait = waits[attempt - 1]
+            print(f"bin/hub: {last}; retry {attempt}/{len(waits)} in {wait}s"
+                  + (f" (same request_id {request_id})" if request_id else ""), file=sys.stderr)
+            time.sleep(wait)
+        try:
+            status, payload = _once(url, body, headers)
+        except Exception as e:  # noqa: BLE001 — only transport problems are retried
+            if not _transport_problem(e):
+                raise
+            last = f"no answer ({type(e).__name__})"
+            continue
+        retry = status in RETRY_HTTP or (status == 409 and payload.get("in_progress"))
+        if retry:
+            last = f"HTTP {status}"
+            continue
+        if status >= 400:
+            payload.setdefault("error", f"HTTP {status}")
+            payload["http_status"] = status
+            print(json.dumps(payload, indent=2))
+            sys.exit(1)
+        if payload.get("replayed"):
+            print("bin/hub: stored answer of an earlier try (the write happened once)", file=sys.stderr)
+        print(json.dumps(payload.get("result"), indent=2, ensure_ascii=False))
+        return
+
+    what = "This write may or may not have happened. " if request_id else ""
+    fail(f"The Hub did not answer after {len(waits) + 1} tries ({last}). {what}"
+         f"Re-read the state (e.g. get_episode) before repeating any write."
+         + (f" request_id={request_id}" if request_id else ""))
+
+
+def main():
+    argv = sys.argv[1:]
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        usage(0)
+    tool = argv[0]
+    if tool not in TOOLS and tool.replace("-", "_") in TOOLS:     # bin/hub repertory-ideas = repertory_ideas
+        tool = tool.replace("-", "_")
+    if tool not in TOOLS:
+        print(f'Unknown tool "{tool}".', file=sys.stderr)
+        usage(2)
+    call(tool, parse_args(argv[1:]))
+
+
+if __name__ == "__main__":
+    main()

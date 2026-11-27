@@ -1,0 +1,496 @@
+{
+ "schema": "caparison.custom_actions/1",
+ "generated_by": "tools/custom_action.py json (do not edit; edit tools/custom_action.py)",
+ "colors": [
+  "red",
+  "blue",
+  "green",
+  "yellow",
+  "orange",
+  "purple",
+  "pink",
+  "black",
+  "white",
+  "gray",
+  "grey",
+  "brown",
+  "silver",
+  "gold",
+  "teal",
+  "cream",
+  "mint",
+  "navy",
+  "maroon"
+ ],
+ "props": {
+  "scooter": {
+   "kind": "ride",
+   "parts": [
+    [
+     "scooter-body",
+     "the {color}scooter WITHOUT its wheels, in side view facing RIGHT: its body, the seat, the handlebar and the front fork{extra}",
+     0.85,
+     1
+    ],
+    [
+     "scooter-wheel",
+     "ONE wheel seen from the side: a round tire with its hub, a full circle",
+     0.21,
+     2
+    ]
+   ]
+  },
+  "moped": {
+   "kind": "ride",
+   "parts": null
+  },
+  "vespa": {
+   "kind": "ride",
+   "parts": null
+  },
+  "motorbike": {
+   "kind": "ride",
+   "parts": null
+  },
+  "motorcycle": {
+   "kind": "ride",
+   "parts": null
+  },
+  "bicycle": {
+   "kind": "ride",
+   "parts": [
+    [
+     "bike-frame",
+     "the {color}bicycle WITHOUT its wheels, in side view facing RIGHT: the frame, the seat, the handlebar and the pedals{extra}",
+     0.95,
+     1
+    ],
+    [
+     "bike-wheel",
+     "ONE bicycle wheel seen from the side: tire, rim and spokes, a full circle",
+     0.4,
+     2
+    ]
+   ]
+  },
+  "bike": {
+   "kind": "ride",
+   "parts": null
+  },
+  "skateboard": {
+   "kind": "ride",
+   "parts": [
+    [
+     "skateboard-deck",
+     "the {color}skateboard deck WITHOUT its wheels, in side view facing RIGHT",
+     0.45,
+     1
+    ],
+    [
+     "skateboard-wheel",
+     "ONE small skateboard wheel seen from the side, a full circle",
+     0.06,
+     2
+    ]
+   ]
+  },
+  "stove": {
+   "kind": "cook",
+   "parts": [
+    [
+     "stove",
+     "the {color}stove (or cooker) seen from the side facing RIGHT, its burners on top{extra}",
+     0.55,
+     1
+    ],
+    [
+     "pan",
+     "a frying pan seen from the side, its handle pointing LEFT, nothing in it",
+     0.32,
+     1
+    ]
+   ]
+  },
+  "oven": {
+   "kind": "cook",
+   "parts": null
+  },
+  "cooker": {
+   "kind": "cook",
+   "parts": null
+  }
+ },
+ "aliases": {
+  "moped": "scooter",
+  "vespa": "scooter",
+  "motorbike": "scooter",
+  "motorcycle": "scooter",
+  "bike": "bicycle",
+  "oven": "stove",
+  "cooker": "stove"
+ },
+ "extra_words": {
+  "delivery": ", with a delivery box on the back"
+ },
+ "pose_parts": {
+  "ride": [
+   [
+    "hand-grip",
+    "a hand closed around a horizontal bar (a handlebar), seen from the side, the wrist at the TOP"
+   ]
+  ],
+  "cook": [
+   [
+    "hand-grip",
+    "a hand closed around a handle, seen from the side, the wrist at the TOP"
+   ]
+  ],
+  "hold": [
+   [
+    "hand-grip",
+    "a hand closed around a handle, seen from the side, the wrist at the TOP"
+   ]
+  ]
+ },
+ "prompt": "Create a PROPS AND POSE PARTS SHEET for a 2D cut-out animation rig: {who} {what}.\n\nCharacter: {who}\nLook: {look}\nArt style: {style}. Match the attached character parts sheet exactly: the same outline weight, the same colors, the same flat shading and the SAME SCALE (a prop is drawn at its real size next to the character).\n\nCanvas: landscape (1536 x 1024). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.\n\nDraw every part SEPARATELY. SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part. Spread each row evenly across the whole width, and keep every row on its own line.\nJOINTS (important): every part that turns (a hand, a wheel, a pan's handle end) is drawn ROUND where it joins; a wheel is a full circle; no flat or square cut ends. Draw each prop WITHOUT the character and without its moving parts (the wheels are separate parts).\n{rows}\n\nNothing may be cut off by the edge of the canvas.",
+ "label_max": 60,
+ "words_max": 300,
+ "examples": [
+  {
+   "words": "rides a red delivery scooter",
+   "name": "Rico",
+   "body": "biped",
+   "reuse": [],
+   "plan": {
+    "schema": "caparison.custom_action/1",
+    "id": "ride_scooter",
+    "label": "Rides a red delivery scooter",
+    "words": "rides a red delivery scooter",
+    "kind": "ride",
+    "body": "biped",
+    "props": [
+     {
+      "part": "scooter-body",
+      "words": "the red scooter WITHOUT its wheels, in side view facing RIGHT: its body, the seat, the handlebar and the front fork, with a delivery box on the back",
+      "size": 0.85,
+      "count": 1,
+      "reused": false
+     },
+     {
+      "part": "scooter-wheel",
+      "words": "ONE wheel seen from the side: a round tire with its hub, a full circle",
+      "size": 0.21,
+      "count": 2,
+      "reused": false
+     }
+    ],
+    "pose_parts": [
+     {
+      "part": "hand-grip",
+      "words": "a hand closed around a horizontal bar (a handlebar), seen from the side, the wrist at the TOP"
+     }
+    ],
+    "rows": [
+     {
+      "row": "pose",
+      "words": "row 1 (pose parts): a hand closed around a horizontal bar (a handlebar), seen from the side, the wrist at the TOP",
+      "parts": [
+       "hand-grip"
+      ]
+     },
+     {
+      "row": "props",
+      "words": "row 2 (props): the red scooter WITHOUT its wheels, in side view facing RIGHT: its body, the seat, the handlebar and the front fork, with a delivery box on the back; ONE wheel seen from the side: a round tire with its hub, a full circle",
+      "parts": [
+       "scooter-body",
+       "scooter-wheel"
+      ]
+     }
+    ],
+    "prompt": "Create a PROPS AND POSE PARTS SHEET for a 2D cut-out animation rig: Rico rides a red delivery scooter.\n\nCharacter: Rico\nLook: as on the attached parts sheet\nArt style: the channel's style. Match the attached character parts sheet exactly: the same outline weight, the same colors, the same flat shading and the SAME SCALE (a prop is drawn at its real size next to the character).\n\nCanvas: landscape (1536 x 1024). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.\n\nDraw every part SEPARATELY. SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part. Spread each row evenly across the whole width, and keep every row on its own line.\nJOINTS (important): every part that turns (a hand, a wheel, a pan's handle end) is drawn ROUND where it joins; a wheel is a full circle; no flat or square cut ends. Draw each prop WITHOUT the character and without its moving parts (the wheels are separate parts).\nRow 1, POSE PARTS (1 part): 1) a hand closed around a horizontal bar (a handlebar), seen from the side, the wrist at the TOP.\nRow 2, PROPS (2 parts): 1) the red scooter WITHOUT its wheels, in side view facing RIGHT: its body, the seat, the handlebar and the front fork, with a delivery box on the back; 2) ONE wheel seen from the side: a round tire with its hub, a full circle.\n\nNothing may be cut off by the edge of the canvas."
+   }
+  },
+  {
+   "words": "cooks at a stove",
+   "name": "Rico",
+   "body": "biped",
+   "reuse": [],
+   "plan": {
+    "schema": "caparison.custom_action/1",
+    "id": "cook_stove",
+    "label": "Cooks at a stove",
+    "words": "cooks at a stove",
+    "kind": "cook",
+    "body": "biped",
+    "props": [
+     {
+      "part": "stove",
+      "words": "the stove (or cooker) seen from the side facing RIGHT, its burners on top",
+      "size": 0.55,
+      "count": 1,
+      "reused": false
+     },
+     {
+      "part": "pan",
+      "words": "a frying pan seen from the side, its handle pointing LEFT, nothing in it",
+      "size": 0.32,
+      "count": 1,
+      "reused": false
+     }
+    ],
+    "pose_parts": [
+     {
+      "part": "hand-grip",
+      "words": "a hand closed around a handle, seen from the side, the wrist at the TOP"
+     }
+    ],
+    "rows": [
+     {
+      "row": "pose",
+      "words": "row 1 (pose parts): a hand closed around a handle, seen from the side, the wrist at the TOP",
+      "parts": [
+       "hand-grip"
+      ]
+     },
+     {
+      "row": "props",
+      "words": "row 2 (props): the stove (or cooker) seen from the side facing RIGHT, its burners on top; a frying pan seen from the side, its handle pointing LEFT, nothing in it",
+      "parts": [
+       "stove",
+       "pan"
+      ]
+     }
+    ],
+    "prompt": "Create a PROPS AND POSE PARTS SHEET for a 2D cut-out animation rig: Rico cooks at a stove.\n\nCharacter: Rico\nLook: as on the attached parts sheet\nArt style: the channel's style. Match the attached character parts sheet exactly: the same outline weight, the same colors, the same flat shading and the SAME SCALE (a prop is drawn at its real size next to the character).\n\nCanvas: landscape (1536 x 1024). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.\n\nDraw every part SEPARATELY. SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part. Spread each row evenly across the whole width, and keep every row on its own line.\nJOINTS (important): every part that turns (a hand, a wheel, a pan's handle end) is drawn ROUND where it joins; a wheel is a full circle; no flat or square cut ends. Draw each prop WITHOUT the character and without its moving parts (the wheels are separate parts).\nRow 1, POSE PARTS (1 part): 1) a hand closed around a handle, seen from the side, the wrist at the TOP.\nRow 2, PROPS (2 parts): 1) the stove (or cooker) seen from the side facing RIGHT, its burners on top; 2) a frying pan seen from the side, its handle pointing LEFT, nothing in it.\n\nNothing may be cut off by the edge of the canvas."
+   }
+  },
+  {
+   "words": "is riding his bike",
+   "name": null,
+   "body": "biped",
+   "reuse": [],
+   "plan": {
+    "schema": "caparison.custom_action/1",
+    "id": "ride_bicycle",
+    "label": "Is riding his bike",
+    "words": "is riding his bike",
+    "kind": "ride",
+    "body": "biped",
+    "props": [
+     {
+      "part": "bike-frame",
+      "words": "the bicycle WITHOUT its wheels, in side view facing RIGHT: the frame, the seat, the handlebar and the pedals",
+      "size": 0.95,
+      "count": 1,
+      "reused": false
+     },
+     {
+      "part": "bike-wheel",
+      "words": "ONE bicycle wheel seen from the side: tire, rim and spokes, a full circle",
+      "size": 0.4,
+      "count": 2,
+      "reused": false
+     }
+    ],
+    "pose_parts": [
+     {
+      "part": "hand-grip",
+      "words": "a hand closed around a horizontal bar (a handlebar), seen from the side, the wrist at the TOP"
+     }
+    ],
+    "rows": [
+     {
+      "row": "pose",
+      "words": "row 1 (pose parts): a hand closed around a horizontal bar (a handlebar), seen from the side, the wrist at the TOP",
+      "parts": [
+       "hand-grip"
+      ]
+     },
+     {
+      "row": "props",
+      "words": "row 2 (props): the bicycle WITHOUT its wheels, in side view facing RIGHT: the frame, the seat, the handlebar and the pedals; ONE bicycle wheel seen from the side: tire, rim and spokes, a full circle",
+      "parts": [
+       "bike-frame",
+       "bike-wheel"
+      ]
+     }
+    ],
+    "prompt": "Create a PROPS AND POSE PARTS SHEET for a 2D cut-out animation rig: the character is riding his bike.\n\nCharacter: the character\nLook: as on the attached parts sheet\nArt style: the channel's style. Match the attached character parts sheet exactly: the same outline weight, the same colors, the same flat shading and the SAME SCALE (a prop is drawn at its real size next to the character).\n\nCanvas: landscape (1536 x 1024). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.\n\nDraw every part SEPARATELY. SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part. Spread each row evenly across the whole width, and keep every row on its own line.\nJOINTS (important): every part that turns (a hand, a wheel, a pan's handle end) is drawn ROUND where it joins; a wheel is a full circle; no flat or square cut ends. Draw each prop WITHOUT the character and without its moving parts (the wheels are separate parts).\nRow 1, POSE PARTS (1 part): 1) a hand closed around a horizontal bar (a handlebar), seen from the side, the wrist at the TOP.\nRow 2, PROPS (2 parts): 1) the bicycle WITHOUT its wheels, in side view facing RIGHT: the frame, the seat, the handlebar and the pedals; 2) ONE bicycle wheel seen from the side: tire, rim and spokes, a full circle.\n\nNothing may be cut off by the edge of the canvas."
+   }
+  },
+  {
+   "words": "carries a ladder",
+   "name": "Mira",
+   "body": "biped",
+   "reuse": [],
+   "plan": {
+    "schema": "caparison.custom_action/1",
+    "id": "carry_ladder",
+    "label": "Carries a ladder",
+    "words": "carries a ladder",
+    "kind": "hold",
+    "body": "biped",
+    "props": [
+     {
+      "part": "prop-ladder",
+      "words": "the ladder on its own, as it looks when the character carries a ladder",
+      "size": 0.35,
+      "count": 1,
+      "reused": false
+     }
+    ],
+    "pose_parts": [
+     {
+      "part": "hand-grip",
+      "words": "a hand closed around a handle, seen from the side, the wrist at the TOP"
+     }
+    ],
+    "rows": [
+     {
+      "row": "pose",
+      "words": "row 1 (pose parts): a hand closed around a handle, seen from the side, the wrist at the TOP",
+      "parts": [
+       "hand-grip"
+      ]
+     },
+     {
+      "row": "props",
+      "words": "row 2 (props): the ladder on its own, as it looks when the character carries a ladder",
+      "parts": [
+       "prop-ladder"
+      ]
+     }
+    ],
+    "prompt": "Create a PROPS AND POSE PARTS SHEET for a 2D cut-out animation rig: Mira carries a ladder.\n\nCharacter: Mira\nLook: as on the attached parts sheet\nArt style: the channel's style. Match the attached character parts sheet exactly: the same outline weight, the same colors, the same flat shading and the SAME SCALE (a prop is drawn at its real size next to the character).\n\nCanvas: landscape (1536 x 1024). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.\n\nDraw every part SEPARATELY. SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part. Spread each row evenly across the whole width, and keep every row on its own line.\nJOINTS (important): every part that turns (a hand, a wheel, a pan's handle end) is drawn ROUND where it joins; a wheel is a full circle; no flat or square cut ends. Draw each prop WITHOUT the character and without its moving parts (the wheels are separate parts).\nRow 1, POSE PARTS (1 part): 1) a hand closed around a handle, seen from the side, the wrist at the TOP.\nRow 2, PROPS (1 part): 1) the ladder on its own, as it looks when the character carries a ladder.\n\nNothing may be cut off by the edge of the canvas."
+   }
+  },
+  {
+   "words": "waves a white flag",
+   "name": null,
+   "body": "biped",
+   "reuse": [],
+   "plan": {
+    "schema": "caparison.custom_action/1",
+    "id": "wave_flag",
+    "label": "Waves a white flag",
+    "words": "waves a white flag",
+    "kind": "hold",
+    "body": "biped",
+    "props": [
+     {
+      "part": "prop-flag",
+      "words": "the white flag on its own, as it looks when the character waves a white flag",
+      "size": 0.35,
+      "count": 1,
+      "reused": false
+     }
+    ],
+    "pose_parts": [
+     {
+      "part": "hand-grip",
+      "words": "a hand closed around a handle, seen from the side, the wrist at the TOP"
+     }
+    ],
+    "rows": [
+     {
+      "row": "pose",
+      "words": "row 1 (pose parts): a hand closed around a handle, seen from the side, the wrist at the TOP",
+      "parts": [
+       "hand-grip"
+      ]
+     },
+     {
+      "row": "props",
+      "words": "row 2 (props): the white flag on its own, as it looks when the character waves a white flag",
+      "parts": [
+       "prop-flag"
+      ]
+     }
+    ],
+    "prompt": "Create a PROPS AND POSE PARTS SHEET for a 2D cut-out animation rig: the character waves a white flag.\n\nCharacter: the character\nLook: as on the attached parts sheet\nArt style: the channel's style. Match the attached character parts sheet exactly: the same outline weight, the same colors, the same flat shading and the SAME SCALE (a prop is drawn at its real size next to the character).\n\nCanvas: landscape (1536 x 1024). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.\n\nDraw every part SEPARATELY. SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part. Spread each row evenly across the whole width, and keep every row on its own line.\nJOINTS (important): every part that turns (a hand, a wheel, a pan's handle end) is drawn ROUND where it joins; a wheel is a full circle; no flat or square cut ends. Draw each prop WITHOUT the character and without its moving parts (the wheels are separate parts).\nRow 1, POSE PARTS (1 part): 1) a hand closed around a handle, seen from the side, the wrist at the TOP.\nRow 2, PROPS (1 part): 1) the white flag on its own, as it looks when the character waves a white flag.\n\nNothing may be cut off by the edge of the canvas."
+   }
+  },
+  {
+   "words": "rides a red delivery scooter",
+   "name": "Rico",
+   "body": "biped",
+   "reuse": [
+    "scooter"
+   ],
+   "plan": {
+    "schema": "caparison.custom_action/1",
+    "id": "ride_scooter",
+    "label": "Rides a red delivery scooter",
+    "words": "rides a red delivery scooter",
+    "kind": "ride",
+    "body": "biped",
+    "props": [
+     {
+      "part": "scooter-body",
+      "words": "the red scooter WITHOUT its wheels, in side view facing RIGHT: its body, the seat, the handlebar and the front fork, with a delivery box on the back",
+      "size": 0.85,
+      "count": 1,
+      "reused": true
+     },
+     {
+      "part": "scooter-wheel",
+      "words": "ONE wheel seen from the side: a round tire with its hub, a full circle",
+      "size": 0.21,
+      "count": 2,
+      "reused": true
+     }
+    ],
+    "pose_parts": [
+     {
+      "part": "hand-grip",
+      "words": "a hand closed around a horizontal bar (a handlebar), seen from the side, the wrist at the TOP"
+     }
+    ],
+    "rows": [
+     {
+      "row": "pose",
+      "words": "row 1 (pose parts): a hand closed around a horizontal bar (a handlebar), seen from the side, the wrist at the TOP",
+      "parts": [
+       "hand-grip"
+      ]
+     }
+    ],
+    "prompt": "Create a PROPS AND POSE PARTS SHEET for a 2D cut-out animation rig: Rico rides a red delivery scooter.\n\nCharacter: Rico\nLook: as on the attached parts sheet\nArt style: the channel's style. Match the attached character parts sheet exactly: the same outline weight, the same colors, the same flat shading and the SAME SCALE (a prop is drawn at its real size next to the character).\n\nCanvas: landscape (1536 x 1024). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.\n\nDraw every part SEPARATELY. SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part. Spread each row evenly across the whole width, and keep every row on its own line.\nJOINTS (important): every part that turns (a hand, a wheel, a pan's handle end) is drawn ROUND where it joins; a wheel is a full circle; no flat or square cut ends. Draw each prop WITHOUT the character and without its moving parts (the wheels are separate parts).\nRow 1, POSE PARTS (1 part): 1) a hand closed around a horizontal bar (a handlebar), seen from the side, the wrist at the TOP.\n(Do not draw: scooter-body, scooter-wheel — the channel already has it.)\n\nNothing may be cut off by the edge of the canvas."
+   }
+  },
+  {
+   "words": "sits in a cardboard box",
+   "name": "Pepper",
+   "body": "quadruped",
+   "reuse": [],
+   "plan": {
+    "schema": "caparison.custom_action/1",
+    "id": "sit_cardboard_box",
+    "label": "Sits in a cardboard box",
+    "words": "sits in a cardboard box",
+    "kind": "hold",
+    "body": "quadruped",
+    "props": [
+     {
+      "part": "prop-box",
+      "words": "the cardboard box on its own, as it looks when the character sits in a cardboard box",
+      "size": 0.35,
+      "count": 1,
+      "reused": false
+     }
+    ],
+    "pose_parts": [],
+    "rows": [
+     {
+      "row": "props",
+      "words": "row 1 (props): the cardboard box on its own, as it looks when the character sits in a cardboard box",
+      "parts": [
+       "prop-box"
+      ]
+     }
+    ],
+    "prompt": "Create a PROPS AND POSE PARTS SHEET for a 2D cut-out animation rig: Pepper sits in a cardboard box.\n\nCharacter: Pepper\nLook: as on the attached parts sheet\nArt style: the channel's style. Match the attached character parts sheet exactly: the same outline weight, the same colors, the same flat shading and the SAME SCALE (a prop is drawn at its real size next to the character).\n\nCanvas: landscape (1536 x 1024). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.\n\nDraw every part SEPARATELY. SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part. Spread each row evenly across the whole width, and keep every row on its own line.\nJOINTS (important): every part that turns (a hand, a wheel, a pan's handle end) is drawn ROUND where it joins; a wheel is a full circle; no flat or square cut ends. Draw each prop WITHOUT the character and without its moving parts (the wheels are separate parts).\nRow 1, PROPS (1 part): 1) the cardboard box on its own, as it looks when the character sits in a cardboard box.\n\nNothing may be cut off by the edge of the canvas."
+   }
+  }
+ ]
+}

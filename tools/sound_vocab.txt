@@ -1,0 +1,242 @@
+# sfx
+whoosh
+swoosh
+swish
+impact
+hit
+punch
+thud
+slam
+door opening
+door closing
+door creak
+door knock
+footsteps on wood
+footsteps on gravel
+footsteps on snow
+running footsteps
+ice cracking
+glass breaking
+glass clink
+paper rustling
+page turning
+pen writing
+pencil scribbling
+typing on a keyboard
+mouse click
+button click
+switch flip
+camera shutter
+cash register
+coins clinking
+coins dropping
+money counting
+paper money
+cash drawer
+phone ringing
+phone notification
+phone vibrating
+text message ping
+email notification
+alarm clock ringing
+clock ticking
+bell ding
+doorbell
+chime
+pop
+bubble pop
+boing
+cartoon slip
+cartoon spring
+cartoon boink
+riser
+downlifter
+reverse cymbal
+drum roll
+ta-da sting
+record scratch
+error buzzer
+success jingle
+level up
+notification ding
+ui beep
+magic sparkle
+shimmer
+twinkle
+heartbeat
+breathing
+sigh
+gasp
+crowd chatter
+crowd cheering
+applause
+laughter
+office ambience
+cafe ambience
+restaurant ambience
+street traffic
+city ambience
+car passing
+car horn
+car engine starting
+truck reversing beep
+train passing
+airplane flyover
+helicopter
+siren
+rain
+heavy rain
+thunder
+wind
+storm
+water dripping
+water splash
+river stream
+ocean waves
+fire crackling
+birds chirping
+dog barking
+cat meow
+rooster crowing
+night crickets
+forest ambience
+snow crunch
+machine hum
+factory machinery
+printer printing
+fax machine
+cash machine
+vending machine
+elevator ding
+air conditioner hum
+fridge hum
+kitchen sounds
+cooking sizzle
+pouring liquid
+glass of water
+can opening
+bottle cork pop
+zipper
+bag rustling
+cardboard box
+tape ripping
+stamp thud
+envelope tearing
+lock clicking
+key jingle
+chain rattle
+metal clang
+metal scrape
+wood creak
+wood knock
+tool drilling
+hammering
+saw cutting
+explosion
+gunshot
+sword swoosh
+punch whoosh
+body fall
+falling object
+rubble
+wind chime
+bicycle bell
+skateboard roll
+school bell
+church bell
+radio static
+tv static
+vinyl crackle
+old film projector
+tape rewind
+glitch
+digital beep
+computer startup
+robot voice
+spaceship hum
+laser
+sci-fi transition
+# music
+upbeat
+happy
+cheerful
+playful
+quirky
+comedic
+whimsical
+lighthearted
+calm
+relaxing
+peaceful
+ambient
+dreamy
+nostalgic
+sentimental
+emotional
+melancholic
+sad
+somber
+hopeful
+inspiring
+uplifting
+motivational
+triumphant
+epic
+cinematic
+dramatic
+tense
+suspenseful
+mysterious
+dark
+ominous
+eerie
+anxious
+urgent
+energetic
+driving
+fast
+slow
+groovy
+funky
+jazzy
+bluesy
+lo-fi
+chill hop
+hip hop beat
+trap beat
+electronic
+synthwave
+retro 80s
+chiptune
+orchestral
+piano
+solo piano
+acoustic guitar
+electric guitar
+strings
+ukulele
+marimba
+pizzicato strings
+bells and glockenspiel
+music box
+whistling
+claps and snaps
+corporate
+documentary
+news
+explainer background
+storytelling
+vintage
+1950s
+1920s jazz
+country
+folk
+latin
+reggae
+rock
+punk
+indie pop
+holiday
+christmas
+spooky
+heroic

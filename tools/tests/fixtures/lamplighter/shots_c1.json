@@ -1,0 +1,517 @@
+{
+ "schema": "ytch.shots/1",
+ "chapter_id": "C1",
+ "fps": 30,
+ "shots": [
+  {
+   "id": "C1-01",
+   "scene_id": "S1",
+   "start_s": 0.0,
+   "end_s": 5.0,
+   "camera": {
+    "move": "slow push in",
+    "speed_curve": "ease_out"
+   },
+   "transition_in": {
+    "type": "none",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "Paid to climb all night?",
+     "at_s": 0.6,
+     "end_s": 5.0,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "ladder",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": []
+  },
+  {
+   "id": "C1-02",
+   "scene_id": "S2",
+   "start_s": 5.0,
+   "end_s": 15.5,
+   "camera": {
+    "move": "track right",
+    "speed_curve": "linear"
+   },
+   "transition_in": {
+    "type": "camera_travel",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [
+    {
+     "name": "ladder",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    },
+    {
+     "name": "lamp posts",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": []
+  },
+  {
+   "id": "C1-03",
+   "scene_id": "S3",
+   "start_s": 15.5,
+   "end_s": 19.55,
+   "camera": {
+    "move": "pull back",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "morph",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "Charleston",
+     "at_s": 16.1,
+     "end_s": 23.6,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "map pin",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": []
+  },
+  {
+   "id": "C1-04",
+   "scene_id": "S3",
+   "start_s": 19.55,
+   "end_s": 23.6,
+   "camera": {
+    "move": "pull back",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C1-05",
+   "scene_id": "S4",
+   "start_s": 23.6,
+   "end_s": 26.8,
+   "camera": {
+    "move": "push in",
+    "speed_curve": "ease_in"
+   },
+   "transition_in": {
+    "type": "camera_travel",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "Who? What pay? Why gone?",
+     "at_s": 24.2,
+     "end_s": 30.0,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "lit lamp",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": []
+  },
+  {
+   "id": "C1-06",
+   "scene_id": "S4",
+   "start_s": 26.8,
+   "end_s": 30.0,
+   "camera": {
+    "move": "push in",
+    "speed_curve": "ease_in"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C1-07",
+   "scene_id": "S5",
+   "start_s": 30.0,
+   "end_s": 40.4,
+   "camera": {
+    "move": "hold",
+    "speed_curve": "hold"
+   },
+   "transition_in": {
+    "type": "match_cut",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [
+    {
+     "name": "carriage",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": [
+    {
+     "cue": "carriage wheels pass",
+     "at_s": 36.5,
+     "sound": "Library: carriage wheels pass",
+     "source": "reused"
+    }
+   ]
+  },
+  {
+   "id": "C1-08",
+   "scene_id": "S6",
+   "start_s": 40.4,
+   "end_s": 45.55,
+   "camera": {
+    "move": "crane down",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "camera_travel",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "One pole: a flame and a hook",
+     "at_s": 47.0,
+     "end_s": 61.0,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "lamp post",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    },
+    {
+     "name": "pole with wick and hook",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": [
+    {
+     "cue": "glass door click",
+     "at_s": 55.0,
+     "sound": "Library: glass door click",
+     "source": "reused"
+    }
+   ]
+  },
+  {
+   "id": "C1-09",
+   "scene_id": "S6",
+   "start_s": 45.55,
+   "end_s": 50.7,
+   "camera": {
+    "move": "crane down",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C1-10",
+   "scene_id": "S6",
+   "start_s": 50.7,
+   "end_s": 55.85,
+   "camera": {
+    "move": "crane down",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C1-11",
+   "scene_id": "S6",
+   "start_s": 55.85,
+   "end_s": 61.0,
+   "camera": {
+    "move": "crane down",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  },
+  {
+   "id": "C1-12",
+   "scene_id": "S7",
+   "start_s": 61.0,
+   "end_s": 81.3,
+   "camera": {
+    "move": "pan left",
+    "speed_curve": "ease_in_out"
+   },
+   "transition_in": {
+    "type": "camera_travel",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "Under a minute per lamp",
+     "at_s": 61.6,
+     "end_s": 81.3,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "oil can",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": []
+  },
+  {
+   "id": "C1-13",
+   "scene_id": "S8",
+   "start_s": 81.3,
+   "end_s": 86.65,
+   "camera": {
+    "move": "push in",
+    "speed_curve": "ease_out"
+   },
+   "transition_in": {
+    "type": "morph",
+    "frames": 14
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [
+    {
+     "text": "A modest, steady wage",
+     "at_s": 81.9,
+     "end_s": 92.0,
+     "enter": {
+      "type": "fade",
+      "frames": 8,
+      "easing": "ease_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "elements": [
+    {
+     "name": "coins",
+     "enter": {
+      "type": "draw_on",
+      "frames": 18,
+      "easing": "ease_in_out"
+     },
+     "exit": {
+      "type": "with_scene"
+     }
+    }
+   ],
+   "sfx": []
+  },
+  {
+   "id": "C1-14",
+   "scene_id": "S8",
+   "start_s": 86.65,
+   "end_s": 92.0,
+   "camera": {
+    "move": "push in",
+    "speed_curve": "ease_out"
+   },
+   "transition_in": {
+    "type": "cut",
+    "frames": 0
+   },
+   "transition_out": {
+    "type": "cut",
+    "frames": 0
+   },
+   "texts": [],
+   "elements": [],
+   "sfx": []
+  }
+ ]
+}

@@ -1,0 +1,225 @@
+"""Tests for tools/handoff.py: Animation finishes only when every output of the
+round is on the Hub (the source, shots, the SFX cue list and processed SFX,
+the stems), checked; a missing one is uploaded again, and if it still is not
+there the stage fails with a plain message. The Hub and R2 are faked.
+"""
+import io
+import json
+import os
+import sys
+import tarfile
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import handoff  # noqa: E402
+
+EPISODE = {"card": {"id": "ep-sam", "title": "Sam Sold Holiday T-Shirts Online", "review_round": 2},
+           "review": {"newest_round": 2, "comments": []}}
+
+
+class FakeHub:
+    """upload_url, add_note, get_episode, finish_stage; an R2 that can lose a file or answer the wrong size."""
+
+    def __init__(self, lose=(), lose_times=1, drop_note=0):
+        self.calls, self.stored, self.notes, self.n = [], {}, [], 0
+        self.lose, self.lose_times, self.drop_note = set(lose), lose_times, drop_note
+
+    def hub(self, tool, args):
+        self.calls.append((tool, dict(args)))
+        if tool == "upload_url":
+            self.n += 1
+            key = f"ytch/episodes/ep-sam/{self.n}-{args['file_name']}"
+            return {"signedUrl": f"https://signed/{key}", "publicUrl": f"https://pub.r2.dev/{key}", "key": key,
+                    "contentType": "application/gzip"}
+        if tool == "add_note":
+            if self.drop_note > 0:
+                self.drop_note -= 1
+            else:
+                self.notes.append({"body": args["body"]})
+            return {"id": "note"}
+        if tool == "get_episode":
+            return {"card": EPISODE["card"], "notes": list(self.notes)}
+        return {}
+
+    def put(self, url, data, content_type):
+        name = url.rsplit("-", 1)[-1]
+        part = next((p for p in self.lose if p in url), None)
+        if part and self.lose_times > 0:
+            self.lose_times -= 1
+            self.stored[url.replace("https://signed/", "https://pub.r2.dev/")] = b""   # an empty object: the PUT broke
+            return 200
+        self.stored[url.replace("https://signed/", "https://pub.r2.dev/")] = data
+        return 200
+
+    def head(self, url):
+        return len(self.stored[url]) if url in self.stored else None
+
+    def finishes(self):
+        return [a for t, a in self.calls if t == "finish_stage"]
+
+
+def write(path, data):
+    with open(path, "wb" if isinstance(data, bytes) else "w") as f:
+        f.write(data)
+
+
+class Work:
+    def __init__(self, d, cues=True, processed=True, stems=True):
+        self.d = d
+        self.src = os.path.join(d, "ep")
+        os.makedirs(os.path.join(self.src, "src"))
+        os.makedirs(os.path.join(self.src, "node_modules", "x"))
+        write(os.path.join(self.src, "src", "Video.tsx"), "export const V = 1;")
+        write(os.path.join(self.src, "node_modules", "x", "big.js"), "x" * 1000)
+        for c in ("C1", "C2"):
+            with open(os.path.join(self.src, f"shots-{c}.json"), "w") as f:
+                json.dump({"schema": "ytch.shots/1", "chapter_id": c, "shots": []}, f)
+        self.sfx_dir = os.path.join(d, "sfx")
+        os.makedirs(os.path.join(self.sfx_dir, "processed"))
+        snd = os.path.join(self.sfx_dir, "processed", "s2-10-00-reused.wav")
+        if processed:
+            write(snd, b"RIFF" + b"\0" * 100)
+        self.cues = os.path.join(d, "sfx_cues.json")
+        if cues:
+            with open(self.cues, "w") as f:
+                json.dump([{"file": snd, "at_s": 10.0, "cue": "the receipt flies off"}], f)
+            with open(os.path.join(self.sfx_dir, "fill.json"), "w") as f:
+                json.dump({"needs": []}, f)
+        self.stems = os.path.join(d, "stems")
+        if stems:
+            os.makedirs(self.stems)
+            write(os.path.join(self.stems, "sfx.wav"), b"RIFF" + b"\0" * 10)
+
+    def finish(self, fake, **kw):
+        return handoff.finish(EPISODE, "run-1", "Animation round 2: S3 and S7 redone.", self.src,
+                              [os.path.join(self.src, "shots-*.json")], self.cues, self.sfx_dir, self.stems,
+                              hub_fn=fake.hub, put_fn=fake.put, head_fn=fake.head, **kw)
+
+
+class Handoff(unittest.TestCase):
+    def test_every_output_is_uploaded_noted_and_checked_before_finish(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = FakeHub()
+            res = Work(d).finish(fake)
+        self.assertTrue(res["ok"], res)
+        tools = [t for t, _ in fake.calls]
+        self.assertEqual(tools[-1], "finish_stage")                          # finish is the very last call
+        self.assertLess(tools.index("get_episode"), tools.index("finish_stage"))   # checked before it
+        self.assertEqual(fake.finishes(), [fake.finishes()[0]])              # exactly one finish_stage
+        self.assertTrue(fake.finishes()[0]["ok"])
+        self.assertNotIn("suggestion", fake.finishes()[0])                   # a suggestion is only for a failure
+        parts = [a["part"] for a in res["artifacts"]]
+        self.assertEqual(parts, ["source", "shots", "sfx", "stems", "manifest"])
+        uploads = [a for t, a in fake.calls if t == "upload_url"]
+        self.assertTrue(all(a["episode_id"] == "ep-sam" for a in uploads))  # filed under this card
+        self.assertEqual(uploads[0]["kind"], "animation_source")
+        self.assertEqual(uploads[0]["file_name"], "sam-sold-holiday-t-shirts-online-animation-r2.tar.gz")
+        note = fake.notes[-1]["body"]
+        self.assertTrue(note.startswith("Animation source: https://pub.r2.dev/"))   # what Render reads
+        self.assertIn("(round 2)", note)
+        for label in ("shots:", "SFX:", "stems:", "manifest:"):
+            self.assertIn(label, note)
+        src = fake.stored[res["artifacts"][0]["url"]]
+        names = tarfile.open(fileobj=io.BytesIO(src)).getnames()
+        self.assertIn("ep/src/Video.tsx", names)
+        self.assertIn("ep/shots-C1.json", names)
+        self.assertIn("sfx_cues.json", names)
+        self.assertIn("sfx/processed/s2-10-00-reused.wav", names)            # the processed SFX travel with it
+        self.assertIn("sfx/fill.json", names)
+        self.assertFalse(any("node_modules" in n for n in names))
+        manifest = json.loads(fake.stored[res["artifacts"][-1]["url"]])
+        self.assertEqual(manifest["round"], 2)
+        self.assertEqual({a["part"] for a in manifest["artifacts"]}, {"source", "shots", "sfx", "stems"})
+
+    def test_a_file_that_did_not_arrive_is_uploaded_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = FakeHub(lose={"-sfx-r2"}, lose_times=1)
+            res = Work(d).finish(fake)
+        self.assertTrue(res["ok"], res)
+        names = [a["file_name"] for t, a in fake.calls if t == "upload_url"]
+        self.assertEqual(names.count("sam-sold-holiday-t-shirts-online-sfx-r2.tar.gz"), 2)
+        sfx_url = next(a["url"] for a in res["artifacts"] if a["part"] == "sfx")
+        self.assertIn(sfx_url, fake.notes[-1]["body"])                       # the note points at the good copy
+
+    def test_still_missing_fails_the_stage_instead_of_finishing(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = FakeHub(lose={"-animation-r2"}, lose_times=5)
+            res = Work(d).finish(fake)
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(fake.finishes()), 1)
+        f = fake.finishes()[0]
+        self.assertFalse(f["ok"])
+        self.assertTrue(f["note"].startswith("Animation outputs did not reach the Hub: "
+                                             "sam-sold-holiday-t-shirts-online-animation-r2.tar.gz"), f["note"])
+        self.assertIn("Retry", f["note"])
+        # Contract 19: the failure carries a suggestion the Hub's dialog sends as it is.
+        s = f["suggestion"]
+        self.assertEqual(sorted(s), ["action", "note"])
+        self.assertEqual(s["action"], "retry")
+        self.assertTrue(s["note"].startswith("Retry Animation: upload "), s["note"])
+        self.assertIn("sam-sold-holiday-t-shirts-online-animation-r2.tar.gz", s["note"])   # names exactly what to redo
+        self.assertLessEqual(len(s["note"]), 4000)
+        self.assertEqual(res["suggestion"], s)
+
+    def test_a_note_that_is_not_on_the_card_is_added_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = FakeHub(drop_note=1)
+            res = Work(d).finish(fake)
+        self.assertTrue(res["ok"])
+        self.assertEqual([t for t, _ in fake.calls].count("add_note"), 2)
+
+    def test_an_output_missing_here_fails_the_stage_before_any_upload(self):
+        for kw, word in (({"cues": False}, "SFX cue list"), ({"processed": False}, "processed SFX")):
+            with tempfile.TemporaryDirectory() as d:
+                fake = FakeHub()
+                res = Work(d, **kw).finish(fake)
+            self.assertFalse(res["ok"])
+            self.assertNotIn("upload_url", [t for t, _ in fake.calls])
+            self.assertIn(word, fake.finishes()[0]["note"])
+            self.assertFalse(fake.finishes()[0]["ok"])
+            s = fake.finishes()[0]["suggestion"]
+            self.assertEqual(s["action"], "retry")
+            self.assertTrue(s["note"].startswith("Retry Animation: make "), s["note"])   # what the next run must make again
+            self.assertIn(word, s["note"])
+
+    def test_no_shots_fails_a_plan_card(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = Work(d)
+            for c in ("C1", "C2"):
+                os.remove(os.path.join(w.src, f"shots-{c}.json"))
+            fake = FakeHub()
+            res = w.finish(fake)
+        self.assertFalse(res["ok"])
+        self.assertIn("shots files", fake.finishes()[0]["note"])
+        self.assertIn("shots files", fake.finishes()[0]["suggestion"]["note"])
+
+    def test_an_sfx_only_round_says_so_in_the_note(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = FakeHub()
+            Work(d, stems=False).finish(fake, sfx_only=True)
+        self.assertIn("(round 2; SFX only: the picture is unchanged)", fake.notes[-1]["body"])
+        self.assertNotIn("stems:", fake.notes[-1]["body"])
+
+
+class BinHubContract19(unittest.TestCase):
+    """bin/hub: contract 19 claims, and finish_stage takes a suggestion as JSON."""
+
+    def test_contract_19(self):
+        import importlib.machinery
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "bin", "hub")
+        spec = importlib.util.spec_from_loader("bin_hub", importlib.machinery.SourceFileLoader("bin_hub", path))
+        hub = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hub)
+        self.assertEqual(hub.TOOLS["claim_episode"], "run_id contract=21")
+        self.assertIn("suggestion=", hub.TOOLS["finish_stage"])
+        self.assertIn("finish_stage", hub.WRITE_TOOLS)
+        raw = '{"action": "send_back", "to_stage": "animation", "note": "Fix in Animation: S14 (1:12-1:19) re-block the shot."}'
+        self.assertEqual(hub.parse_value(raw),
+                         {"action": "send_back", "to_stage": "animation", "note": "Fix in Animation: S14 (1:12-1:19) re-block the shot."})
+
+
+if __name__ == "__main__":
+    unittest.main()

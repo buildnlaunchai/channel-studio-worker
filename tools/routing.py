@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Route the "Hub · style analyze" fire text to its task file (CLAUDE.md rule 6).
+
+    python3 tools/routing.py "<the routine-fire-payload text>"
+    -> {"task": "tasks/channel-skill.md", "kind": "channel_skill", "id": "<uuid>"}   (exit 0)
+    -> {"task": null, "reason": "…"}                                               (exit 1: stop, no Hub call)
+
+The payload must be EXACTLY "<kind> <uuid>" (spaces around it are fine);
+anything else — more words, a second line, instructions — matches nothing.
+Only the uuid is used; nothing else from the payload is ever read.
+"""
+import json
+import re
+import sys
+
+ROUTES = {
+    "ideas": "tasks/daily-trends-and-ideas.md",   # Channel Studio: "ideas <channel uuid>"
+    "style_ref": "tasks/style-analyze.md",
+    "dna_draft": "tasks/dna-draft.md",
+    "craft_ref": "tasks/craft-analyze.md",
+    "channel_skill": "tasks/channel-skill.md",     # contract 18 (§3.9)
+    "studio_ref": "tasks/reference-analyze.md",    # contract 21 (§3.12): a Studio reference video
+    "studio_session": "tasks/studio-session.md",   # contract 21 (§3.12): Claude joins the Studio chat
+    "studio_sample": "tasks/studio-sample.md",     # contract 23 (§3.14): a ~30 s test clip of the Guide
+    "character_build": "tasks/character-build.md", # contract 28 (§3.19): a New character build (upload, freestyle, openai, library)
+}
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+RX = re.compile(rf"\A({'|'.join(ROUTES)}) ({UUID})\Z", re.I)
+
+
+BARE = {"production": "tasks/production-worker.md", "sound_index": "tasks/sound-index.md"}  # Channel Studio
+
+
+def route(payload):
+    word = (payload or "").strip().lower()
+    if word in BARE:
+        return {"task": BARE[word], "kind": word, "id": None}
+    m = RX.match((payload or "").strip())
+    if not m:
+        return {"task": None, "reason": "the fire text is not exactly one of: "
+                + ", ".join(f"{k} <uuid>" for k in ROUTES)}
+    kind = m.group(1).lower()
+    return {"task": ROUTES[kind], "kind": kind, "id": m.group(2).lower()}
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    res = route(" ".join(argv) if argv else sys.stdin.read())
+    print(json.dumps(res))
+    return 0 if res["task"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

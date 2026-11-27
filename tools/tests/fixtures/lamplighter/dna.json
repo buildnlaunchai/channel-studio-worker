@@ -1,0 +1,13 @@
+{
+  "channel": {"id": "00000000-0000-0000-0000-000000000001", "name": "Lost Jobs"},
+  "dna": {
+    "version": 3,
+    "niche": "Jobs that disappeared",
+    "audience": "Curious adults who like history told plainly",
+    "tone": "Warm, dry, unhurried",
+    "format": "Runs 2-4 minutes. One narrator. Ask the question in the first 5 seconds. Calm narration at 145 words per minute.",
+    "target_length_min": 3,
+    "notes": "Always end on an image that echoes the opening.",
+    "voices": null
+  }
+}

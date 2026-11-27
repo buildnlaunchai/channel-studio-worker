@@ -1,0 +1,250 @@
+# Task: Studio sample ("Try a sample", contracts 23–24, Quality unlock)
+
+Started by the Hub when a person presses **Make sample** in a channel's
+**Studio**. The fire text is exactly `studio_sample <uuid>` (`tools/routing.py`
+checks it; `tasks/style-analyze.md` routes here). Read `CLAUDE.md` and
+**`docs/ART_DIRECTION.md`** first. The contract is `docs/WORKER_CONTRACT.md`
+§3.14–3.15 (you rarely need it: the plumbing is in `tools/sample_run.py`).
+
+**What you make:** a **~30 s test clip** (18–32 s, aim for 30) of **one pinned
+Guide version**: the opening of a video this channel would really make, as
+good as you can make it. It belongs to no idea and no episode, needs no
+Channel DNA, and moves nothing in Ideas or the Flow.
+
+**Two speeds** (the person picks; `quality` in the brief):
+
+- **Fast** (`draft`, 720p, about 5 minutes): build with care, no review pass.
+- **Best** (`best`, 1080p, about 20 minutes): build, then **look at your
+  frames twice** and fix them before rendering (section 4).
+- (`final` = 1080p without the review: older samples.)
+
+**Who wins:** the safety rules (`CLAUDE.md`), then the Guide's rules and
+lessons, then the aspect owners' techniques, then the golden recipe, then the
+kit. References give **techniques only** — never their footage, characters,
+logos, music or fonts. Never a real person's likeness or voice.
+
+**Never a silent sample.** Narration planned (Voice is not "No voice") means
+every line has audio and the speech check finds it in the final mix, or the
+sample **fails** with a plain reason and a suggestion. The Hub refuses a save
+without that proof.
+
+## How the steps work
+
+Every step is one command: `python3 tools/sample_run.py <step> $SAMPLE …`. It
+reports the step to the panel, runs the tools, caches what it can, and keeps
+the state in `$W/run.json` (`$W` = `work/sample-$SAMPLE`). Its exit code:
+
+- **0** go on;
+- **3** STOP (a person cancelled, or a newer run took over) → `python3
+  tools/sample_run.py stop $SAMPLE --at <step>` and end. Never save or fail
+  after a stop; it is what the person asked for;
+- **4** the step needs you: it printed what (a script problem, voices to
+  design, a safety gate to fix). Fix it, run the step again;
+- **5** the sample cannot be made → `python3 tools/sample_run.py fail $SAMPLE
+  --error "<the printed error>" --suggestion "<the printed suggestion>"`;
+- **1** a tool broke: read the message, fix it once; if it repeats, `fail`
+  with a plain reason.
+
+**Give every step time, and never leave the panel hanging.** Run each step
+in the foreground with the longest command timeout (10 minutes): `voice`
+takes 1–2 minutes (the lines, then lip sync, which reports "Lip sync · n of
+N lines"), `render` may take longer — run it in the background and wait for
+it to end; never start a second copy of a step that is still running. A step
+cut off by a timeout: run it once more (the voice lines, lip sync and sounds
+are cached, so it resumes fast); cut off again → `fail` with "The <step>
+step did not finish (it was cut off twice)." and the suggestion "Make sample
+again; if it stops at the same step, tell an Admin." The Hub stops a sample
+whose step sends no news for 15–45 minutes (by step) with that error itself.
+
+## 1. Start
+
+```bash
+SAMPLE=<uuid>      # from the payload, nothing else
+python3 tools/sample_run.py start $SAMPLE --session-url <this session's https link, if you have it>
+```
+
+The brief it prints names `$W`, the options (voice mode, SFX, Music,
+quality), the idea or `reuse`, whether 3D is allowed (`can_3d`) and the
+files: `claim.json` (the Guide snapshot: `snapshot`, the cast with voices,
+subtitles, the kit), `guide.json` (each aspect's owner, rules, lessons) and
+`characters.json` (the cast on screen). A channel with no kit gets the base
+kit in `$W` as in `tasks/production-worker.md` › "A channel with no kit" —
+for this sample only, never committed.
+
+**Never pick a Voice Library (shared) voice**, and never a voice the options
+did not name.
+
+## 2. The story: the 30 s script
+
+`python3 tools/sample_run.py step $SAMPLE writing_script`
+
+- **Reuse first:** `reuse` is set → use its `script` and `title` as they are
+  (only change speaker tags when the voice mode needs it).
+- **The idea:** the person's `idea` when given; else pick a topic the channel
+  would really make (its basics, style, cast, rules, the golden recipe's
+  subject), with a plain title of at most 120 characters.
+- Write **only the first ~30 s**: the hook and its first beat, as the video
+  would really open, in American English. Hook timings from the hook owner
+  (first line by `first_voice_s`, the hook ending by about `hook_end_s`), line
+  lengths from the pacing owner. Make it something worth watching: a
+  question, a surprise, a concrete image in the first sentence.
+- **By voice mode** (write `$W/script.md`):
+  - `cast`: a short `## Cast` list, then `L001 NAME: …` lines **from the cast
+    only**, about 70–80 spoken words in all;
+  - `voice`: one narrator — add `{"key": "narrator", "name": "Narrator",
+    "voice": {"voice_id": "<options.voice.voice_id>", "name": "<its name>",
+    "source": "sample"}}` to `snapshot.cast` in **your local** `$W/claim.json`
+    only (never `cast_set_voice` for it); every line `L001 NARRATOR: …`;
+  - `none`: no spoken lines; the visual beats instead, one per line:
+    `[visual only] S1 0–6 s: …`, 5–8 beats with the on-screen text each shows.
+
+**The places** (hub batch 1): when the channel has backgrounds
+(`python3 tools/backgrounds.py fetch <channel_id> --out $W/locations.json
+--public <project>/public`) and the sample happens in one of them, draw it
+with `<LocationScene>` (parallax plates, fog, breathing lights) with the
+people standing on its ground (`groundAt`), and move the camera gently
+(`pan`, `push`): it shows the person what their place looks like in motion.
+
+**Look: 2.5D Depth** (contract 29): the brief's `look_depth` is the
+channel's switch (default off; off → nothing changes). On, the brief's
+`depth` line applies: every recipe shot gets a `depth` block (planes,
+camera push 2–4 % and truck, one tilt in the whole clip at most, a rack
+focus and one foreground crossing per shot at most; `python3
+tools/depth_look.py check $W/build/recipe.json`), backgrounds are fetched
+with `--depth` and drawn with `<DepthLocation>`, a set drawn in code goes
+on `<DepthPlane>`s piece by piece, every person is in a `<LitFigure>` lit
+by the scene's own light sources, and `<DepthFinish />` goes on top
+(`tasks/production-worker.md` › Look: 2.5D Depth). `review` and `render`
+write the project's `src/depth-look.ts` and refuse (exit 4) a project that
+does not build on the stage.
+
+**The people on screen** (contracts 25–28; `CLAUDE.md` › People on screen):
+every person is a cast member (`<LibraryRig>` / `<LibraryActor>` with
+`castActor`, only its own actions from `characters.json`), a Look figure, a
+silhouette or off screen. A Character always wins over a figure; a Look that
+says "voice only" is never drawn; a speaking cast member is seen when it
+speaks, with `lipSync={lipSyncFor(line, fps, start)}`. Someone the story
+needs who is not in the cast is never a reason to stop: MAIN or SIDE, the
+library searched first, then OpenAI or Freestyle, exactly as
+`tasks/production-worker.md` › New characters in a script (contract 30:
+`tools/main_characters.py library | status | decide | fallback`, a match
+reused with `bin/hub character_reuse`, "Built without OpenAI: <reason>" on a
+MAIN draft made with Freestyle); design in the channel's family style
+(`python3 tools/characters.py family $W/characters.json --out
+$W/family.json`), `tools/character_build.py draft`, `bin/hub
+character_draft`, then fetch the cast again and name their key. A Guide cast
+member with no Character is designed the same way; the Look figure is the
+last fallback. A crowd stays silhouettes.
+
+## 3. Voice and sound
+
+```bash
+python3 tools/sample_run.py voice $SAMPLE [--model <a model id>]   # default auto: each line's cast model, else the Guide's Voice model, else the newest expressive one
+```
+
+It checks the script, checks the chosen voice is in the account, voices
+every line (cached: a line already made is never paid for again), runs
+Rhubarb for the mouths and builds the VO timeline. Exit 4 with
+`voices_to_make` (cast mode): design each voice with ElevenLabs Voice Design
+from the character's age, accent, personality and speech style
+(`tasks/reference-build.md` › Voice), save it at once with `bin/hub
+cast_set_voice channel_id=<channel> character_key=<key> voice_id=<id>
+source=auto name="<name>"`, put it in your `$W/claim.json` too, and run
+`voice` again. Voice mode `none` skips it.
+
+Sound: with SFX on, write the few cues that matter to `$W/sfx/cues.json`
+(`[{id, at_s, type, cue, description, length_s}]`: key actions, reveals,
+transitions — fewer, better), then
+
+```bash
+python3 tools/sample_run.py sound $SAMPLE --music-mood "<two or three words for the bed>" --feel "<the look and sound feel>"
+```
+
+SFX come only from ElevenLabs (cached; the Sound library when it fails);
+music is composed in code; then mix and master. SFX off or Music off skips
+that part completely.
+
+## 4. The picture — this is the job
+
+`python3 tools/sample_run.py step $SAMPLE building --detail "<what you are drawing>"`
+
+Write the **recipe** first (`$W/build/recipe.json`, `schema:
+"ytch.recipe/1"`: the hook, shots with `start_s`/`end_s` on the VO timeline
+or the visual beats, motion, look, text, sound — from the owners, the rules
+and the golden recipe), check it with `python3 tools/reference.py
+recipe-check $W/build/recipe.json`. It stays in `$W` (no `save_recipe`).
+
+Then build the **Remotion project**: a composition `Sample` (1920×1080, or
+1080×1920 when the Guide's basics say vertical) from the channel kit as a
+**starting point**. Art direction (`docs/ART_DIRECTION.md`):
+
+- **Design each shot as a picture first**: where the light comes from, what
+  the eye lands on, three layers of depth, what moves a little. Then draw it.
+- **Restyle toward the Guide's Look**: the Guide beats the kit. Add sets,
+  props, light and components freely; use `'@motion'` where it fits.
+- **Make it rich**: gradients in skies, walls and light falloff; glow on real
+  light sources; depth-of-field blur on far and near layers; soft contact
+  shadows and cast shadows; a rim light on characters against a dark set;
+  grain, haze, dust in light beams; a slow camera with parallax.
+- **Characters belong to the set**: the set's light on them (a color wash or
+  rim), a contact shadow, the right scale, framed with headroom and look room.
+- **Toolchain**: `python3 tools/toolchain.py add <project> gsap` (or
+  `@remotion/lottie`, `three`, `@remotion/transitions`, …). **3D only when
+  the brief says `can_3d.ok`** (a GPU render agent is online); in the cloud
+  prefer 2D and 2.5D (layered SVG, parallax, CSS 3D transforms).
+- Every shot of the recipe, never a raw pop (eased entrances ≥ 6 frames),
+  subtitles only when the Guide turns them on, the people's fonts when the
+  channel has them, everything driven by the frame number. Never more than 3
+  flashes in a second. Report progress as you go: `step $SAMPLE building
+  --part 0.3 --detail "shot 4 of 9"`.
+
+**Best only — look at your frames, twice:**
+
+```bash
+python3 tools/sample_run.py review $SAMPLE --project <project dir> --pass 1
+```
+
+It renders full-size stills of the middle of every shot and a contact sheet
+(`$W/review/pass1/sheet.png`), and writes `pass1.md`. **Open the sheet and
+every still and look at them.** Under each frame write what is weak (depth,
+light, focal point, texture, life, composition, characters in the set) and
+what you change — be honest: a flat wall, a character floating without a
+shadow, a frame where nothing leads the eye. Change the project, then
+`--pass 2` and do it again. `render` refuses a Best sample until both passes
+have notes.
+
+## 5. Render, check, save
+
+```bash
+python3 tools/sample_run.py render $SAMPLE --project <project dir> [--vertical]
+python3 tools/sample_run.py check $SAMPLE
+```
+
+`render` bundles the project and hands it to the person's Mac or PC when its
+render agent is online (GPU), else renders in the cloud; if the computer goes
+offline mid-render, the cloud finishes **the same bundle** (the panel says so).
+`check` runs the safety gates and the speech check. Exit 4 from `check`: fix
+the one thing it names once (the mix → `sound` again; the picture → the
+project, then `render`), and check again.
+
+Then save, with a `summary` the person reads under the clip — 2–4 plain
+sentences: which reference gave the hook, pacing and look, whose voice (or
+"no voice, as asked"), SFX and music on or off, the palette, the main art
+choices (and for Best, what the two reviews changed), subtitles on or off,
+and anything in the Guide you could **not** follow:
+
+```bash
+python3 tools/sample_run.py save $SAMPLE --title "<the idea or your title>" --summary "<2–4 sentences>"
+```
+
+## 6. On failure and on stop
+
+- Anything you cannot fix (a line with no audio, a voice not in the account,
+  ElevenLabs out of credits, SFX that could not be made, a render that keeps
+  failing, speech missing from the final mix): `python3 tools/sample_run.py
+  fail $SAMPLE --error "<plain English: what failed>" --suggestion "<what the
+  person should do>"`. The panel shows the error and **"Claude suggests:
+  …"**. Use the error and suggestion the step printed when it gave them.
+- Exit 3 anywhere: `python3 tools/sample_run.py stop $SAMPLE --at <step>`.
+  A voice you already saved with `cast_set_voice` stays (it is the channel's
+  casting).

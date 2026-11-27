@@ -1,0 +1,19 @@
+{
+  "name": "character-libraries-preview",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Renders the character library previews and part sheets (kits/libraries/; not a style kit)",
+  "license": "ISC",
+  "scripts": {
+    "preview": "remotion render src/index.ts LibrariesPreview ../../../out/libraries-preview.mp4",
+    "cast": "remotion render src/index.ts CastPreview ../../../out/cast-preview.mp4",
+    "sheet": "remotion still src/index.ts",
+    "motion": "remotion render src/index.ts MotionPreview ../../../out/motion-preview.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.543",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.543"
+  }
+}

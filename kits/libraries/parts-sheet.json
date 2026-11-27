@@ -1,0 +1,367 @@
+{
+ "schema": "caparison.parts_sheet/1",
+ "generated_by": "tools/parts_sheet.py json (do not edit; edit tools/parts_sheet.py)",
+ "size": [
+  1024,
+  1536
+ ],
+ "layout": "v3",
+ "rows": [
+  {
+   "row": "body",
+   "words": "row 1 (body): head front, head three-quarter, torso front and three-quarter (with the neck and collar), hips",
+   "parts": [
+    "head-front",
+    "head-side",
+    "torso-front",
+    "torso-side",
+    "hips"
+   ]
+  },
+  {
+   "row": "faces",
+   "words": "row 2 (face reference): the two heads again with their face",
+   "parts": [
+    "face-front",
+    "face-side"
+   ]
+  },
+  {
+   "row": "limbs",
+   "words": "row 3 (limbs): upper arm, forearm, thigh, lower leg front, lower leg side",
+   "parts": [
+    "upper-arm",
+    "forearm",
+    "thigh",
+    "shin-front",
+    "shin-side"
+   ]
+  },
+  {
+   "row": "hands",
+   "words": "row 4 (hands): relaxed, pointing, open, fist",
+   "parts": [
+    "hand-relaxed",
+    "hand-point",
+    "hand-open",
+    "hand-fist"
+   ]
+  },
+  {
+   "row": "eyes",
+   "words": "row 5 (eyes): open, half closed, closed, wide, happy, sad, angry",
+   "parts": [
+    "eye-open",
+    "eye-half",
+    "eye-closed",
+    "eye-wide",
+    "eye-happy",
+    "eye-sad",
+    "eye-angry"
+   ]
+  },
+  {
+   "row": "brows",
+   "words": "row 6 (eyebrows): neutral, raised, angry, worried, happy, surprised",
+   "parts": [
+    "brow-neutral",
+    "brow-raised",
+    "brow-angry",
+    "brow-worried",
+    "brow-happy",
+    "brow-surprised"
+   ]
+  },
+  {
+   "row": "mouths",
+   "words": "row 7 (mouths): A, B, C, D, E, F, G, H, X",
+   "parts": [
+    "mouth-a",
+    "mouth-b",
+    "mouth-c",
+    "mouth-d",
+    "mouth-e",
+    "mouth-f",
+    "mouth-g",
+    "mouth-h",
+    "mouth-x"
+   ]
+  },
+  {
+   "row": "expressions",
+   "words": "row 8 (expression mouths): big smile, grin, frown, shout, sad",
+   "parts": [
+    "mouth-smile",
+    "mouth-grin",
+    "mouth-frown",
+    "mouth-shout",
+    "mouth-sad"
+   ]
+  }
+ ],
+ "parts": {
+  "head-front": "the head facing the camera, down to the chin and jaw, with NO neck, NO eyes, NO eyebrows and NO mouth (keep the nose and ears)",
+  "head-side": "the same head in three-quarter view facing right, down to the chin (no neck), with no eyes, eyebrows or mouth",
+  "torso-front": "the torso facing the camera, shoulders to waist WITH the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck) and the collar exactly as on the character, no head (the neck cut flat just under the chin), no arms, no legs",
+  "torso-side": "the torso in three-quarter view facing right, the same way: its neck in front of the collar's inside, cut flat just under the chin",
+  "hips": "the hips facing the camera: a short piece from the waistband to just below the crotch (not shorts, no legs)",
+  "face-front": "the front head again WITH its neutral face (eyes, eyebrows, closed mouth), same size",
+  "face-side": "the three-quarter head again WITH its neutral face, same size",
+  "upper-arm": "one upper arm hanging straight down, shoulder to elbow, BOTH ends ROUND",
+  "forearm": "one forearm hanging straight down, elbow to wrist, the elbow end ROUND, the sleeve cuff at the round wrist end",
+  "thigh": "one thigh hanging straight down, hip to knee, BOTH ends ROUND",
+  "shin-front": "one lower leg with its shoe, facing the camera, the knee end ROUND",
+  "shin-side": "one lower leg with its shoe in side view, the toe pointing right, the knee end ROUND",
+  "hand-relaxed": "a relaxed hand hanging down, the wrist at the top, ROUND",
+  "hand-point": "a pointing hand, the wrist at the top, the index finger pointing down",
+  "hand-open": "an open hand, palm out, fingers spread, the wrist at the top",
+  "hand-fist": "a fist, the wrist at the top",
+  "eye-open": "one open eye",
+  "eye-half": "one half-closed eye",
+  "eye-closed": "one closed eye (a curved line)",
+  "eye-wide": "one wide-open eye",
+  "eye-happy": "one happy squinting eye (an upward arc, like ^)",
+  "eye-sad": "one sad eye (the upper lid drooping toward the outer corner)",
+  "eye-angry": "one angry eye (the upper lid pulled down toward the nose)",
+  "brow-neutral": "one neutral eyebrow",
+  "brow-raised": "one raised eyebrow",
+  "brow-angry": "one angry eyebrow (slanting down toward the nose)",
+  "brow-worried": "one worried eyebrow (slanting up toward the nose)",
+  "brow-happy": "one happy eyebrow (a soft high arch)",
+  "brow-surprised": "one surprised eyebrow (a high round arch)",
+  "mouth-a": "mouth A: closed lips pressed together (M, B, P)",
+  "mouth-b": "mouth B: slightly open, teeth together (S, T, EE)",
+  "mouth-c": "mouth C: open (EH)",
+  "mouth-d": "mouth D: wide open (AA)",
+  "mouth-e": "mouth E: rounded open (OH)",
+  "mouth-f": "mouth F: puckered, a small O (OO, W)",
+  "mouth-g": "mouth G: upper teeth on the lower lip (F, V)",
+  "mouth-h": "mouth H: open, tongue up behind the teeth (L)",
+  "mouth-x": "mouth X: relaxed and closed, at rest",
+  "mouth-smile": "a big open smile (teeth and tongue showing, the corners up)",
+  "mouth-grin": "a wide grin with the teeth together",
+  "mouth-frown": "a frown (closed, the corners down)",
+  "mouth-shout": "a shout (wide open, bigger than mouth D)",
+  "mouth-sad": "a small sad mouth (closed, wobbly, the corners down)",
+  "neck": "the neck alone, a short tube in the skin color, both ends ROUND (the top goes under the chin, the bottom inside the collar)",
+  "hand-grip": "a hand closed around a handle (gripping), the wrist at the top",
+  "coat-lower": "the lower part of the long coat or skirt, front view, from the waist down",
+  "prop": "the object the character always carries, alone"
+ },
+ "mouths": [
+  "A",
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "H",
+  "X"
+ ],
+ "prompt": "Create a CHARACTER PARTS SHEET for a 2D cut-out animation rig.\n\nCharacter: {who}\nLook: {look}\nArt style: {style}\n\nCanvas: portrait (1024 x 1536). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.\n\nDraw every part SEPARATELY, all at the SAME SCALE as the whole character, in one consistent style: the same dark outline weight and the same flat colors everywhere.\nSPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part, not even with a strand of hair, a fingertip, the tip of a shoe or an outline. Spread each row evenly across the whole width of the canvas, and keep every row on its own line.\nJOINTS (important, the parts turn around them): every limb end that meets another part is drawn ROUND, a full half-circle the width of the limb, so two parts overlap smoothly when the joint bends: the shoulder and elbow ends of the upper arm, the elbow end of the forearm, the wrist (the forearm's cuff end and the top of each hand), the hip and knee ends of the thigh, and the knee end of each lower leg. The ankle stays inside the shoe. No flat or square cut ends.\nEight rows (and an optional ninth), each read left to right:\n\nRow 1, BODY (5 parts): 1) the head facing the camera, down to the chin and jaw, with NO neck, NO eyes, NO eyebrows and NO mouth (keep the nose and ears); 2) the same head in three-quarter view facing RIGHT, also without neck, eyes, eyebrows or mouth; 3) the torso facing the camera, shoulders to waist WITH the neck and collar exactly as on the character: the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck, the front of the collar stands around it), no head (the neck cut flat just under the chin), no arms, no legs; 4) the torso in three-quarter view facing right, the same way: its neck in front of the collar's inside, cut flat just under the chin; 5) the hips facing the camera: a SHORT piece from the waistband to just below the crotch (not shorts, no legs: the thighs are separate parts in row 3).\nRow 2, FACE REFERENCE (2 parts): the two heads from row 1 again, the same size, now WITH their neutral face (eyes, eyebrows, closed mouth).\nRow 3, LIMBS (5 parts), each hanging straight down: 1) one upper arm, shoulder to elbow, both ends round; 2) one forearm, elbow to wrist, the elbow end round, the sleeve cuff at the bottom; 3) one thigh, hip to knee, both ends round; 4) one lower leg with its shoe, facing the camera, the knee end round; 5) one lower leg with its shoe in side view, the toe pointing right, the knee end round.\nRow 4, HANDS (4 parts), each with the wrist at the TOP (round) and the fingers toward the bottom: 1) relaxed; 2) pointing, the index finger pointing down; 3) open palm, fingers spread; 4) fist.\nRow 5, EYES (7 parts), ONE eye each, all the same size: 1) open; 2) half closed; 3) closed (a curved line); 4) wide open; 5) happy, squinting (an upward arc, like ^); 6) sad, the upper lid drooping toward the outer corner; 7) angry, the upper lid pulled down toward the nose.\nRow 6, EYEBROWS (6 parts), ONE eyebrow each: 1) neutral; 2) raised; 3) angry, slanting down toward the nose; 4) worried, slanting up toward the nose; 5) happy, a soft high arch; 6) surprised, a high round arch.\nRow 7, MOUTHS (9 parts) for lip sync, all the same size, in this order: A) closed lips pressed together (M, B, P); B) slightly open, teeth together (S, T, EE); C) open (EH); D) wide open (AA); E) rounded open (OH); F) puckered, a small O (OO, W); G) upper teeth on the lower lip (F, V); H) open with the tongue up behind the teeth (L); X) relaxed closed mouth at rest.\nRow 8, EXPRESSION MOUTHS (5 parts), the same scale as row 7: 1) a big open smile, teeth and tongue showing, the corners up; 2) a wide grin, teeth together; 3) a frown, closed, the corners down; 4) a shout, wide open, bigger than mouth D; 5) a small sad mouth, closed, the corners down.\nRow 9, EXTRAS (OPTIONAL: only what this character has, otherwise leave this row out): a hand closed around a handle (gripping), the wrist at the top; the lower part of a long coat or skirt, front view, from the waist down, if the character wears one; and the object the character always carries (for example a lantern), alone, at the same scale.\n\nNothing may be cut off by the edge of the canvas.",
+ "part_prompt": "Redraw ONE part of the character in the attached parts sheet, in exactly the same style, colors, outline weight and scale: {what}.\nPlain pure white background, the part alone and centered with a wide margin of white all around it (nothing touches the edge), no text, no shadow.",
+ "concept_prompt": "Full-body character design for a 2D animated YouTube channel: {who}. {look}\nArt style: {style}. Standing in a relaxed neutral pose, facing the camera, the whole body visible from head to shoes, on a plain white background, no text.",
+ "torso_prompt": "Redraw the TWO TORSOS of the character in the attached parts sheet ({who}), in exactly the same style, colors, outline weight and scale, side by side on one picture, left to right:\n1) the torso facing the camera, shoulders to waist, WITH the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck, the front of the collar stands around it), the neck cut flat just under the chin, no head, no arms, no legs;\n2) the same torso in three-quarter view facing RIGHT, the same way: its neck in front of the collar's inside, cut flat just under the chin.\nThe neck is the same width and skin color as on the character, long enough to reach under the jaw. The collar is exactly as on the character.\nPlain pure white background, a clear gap of white at least 30 pixels wide between the two torsos and around them (nothing touches the edge), no text, no labels, no shadow.",
+ "defaults": {
+  "look": "as described by the channel's cast card",
+  "style": "flat 2D cartoon with clean dark outlines, matching the channel's style images"
+ },
+ "quadruped": {
+  "rows": [
+   {
+    "row": "body",
+    "words": "row 1 (body): the body in side view and in three-quarter view, no head, legs or tail",
+    "parts": [
+     "body-side",
+     "body-3q"
+    ]
+   },
+   {
+    "row": "heads",
+    "words": "row 2 (heads): the head facing the camera and in side view, no face, no ears",
+    "parts": [
+     "head-front",
+     "head-side"
+    ]
+   },
+   {
+    "row": "faces",
+    "words": "row 3 (face reference): the two heads again with their face",
+    "parts": [
+     "face-front",
+     "face-side"
+    ]
+   },
+   {
+    "row": "legs",
+    "words": "row 4 (legs): front leg upper and lower, back leg upper and lower",
+    "parts": [
+     "front-upper",
+     "front-lower",
+     "back-upper",
+     "back-lower"
+    ]
+   },
+   {
+    "row": "tail",
+    "words": "row 5 (tail and ears): three tail pieces from the base to the tip, an ear from the front, an ear from the side",
+    "parts": [
+     "tail-1",
+     "tail-2",
+     "tail-3",
+     "ear-front",
+     "ear-side"
+    ]
+   },
+   {
+    "row": "eyes",
+    "words": "row 6 (eyes): open, half closed, closed, wide, happy, sad, angry",
+    "parts": [
+     "eye-open",
+     "eye-half",
+     "eye-closed",
+     "eye-wide",
+     "eye-happy",
+     "eye-sad",
+     "eye-angry"
+    ]
+   },
+   {
+    "row": "brows",
+    "words": "row 7 (brows): neutral, raised, angry, worried, happy, surprised",
+    "parts": [
+     "brow-neutral",
+     "brow-raised",
+     "brow-angry",
+     "brow-worried",
+     "brow-happy",
+     "brow-surprised"
+    ]
+   },
+   {
+    "row": "mouths",
+    "words": "row 8 (mouths): the nine lip-sync mouths",
+    "parts": [
+     "mouth-a",
+     "mouth-b",
+     "mouth-c",
+     "mouth-d",
+     "mouth-e",
+     "mouth-f",
+     "mouth-g",
+     "mouth-h",
+     "mouth-x"
+    ]
+   },
+   {
+    "row": "expressions",
+    "words": "row 9 (expression mouths): big smile, grin, frown, shout, sad",
+    "parts": [
+     "mouth-smile",
+     "mouth-grin",
+     "mouth-frown",
+     "mouth-shout",
+     "mouth-sad"
+    ]
+   }
+  ],
+  "prompt": "Create a CHARACTER PARTS SHEET for a 2D cut-out animation rig of an ANIMAL on four legs.\n\nCharacter: {who}\nLook: {look}\nArt style: {style}\n\nCanvas: portrait (1024 x 1536). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.\n\nDraw every part SEPARATELY, all at the SAME SCALE as the whole animal, in one consistent style: the same outline weight and the same colors everywhere (a black animal stays black, with a slightly lighter edge so its shape reads on black).\nSPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part, not even with a whisker, a claw, a hair or an outline. Spread each row evenly across the whole width of the canvas, and keep every row on its own line.\nJOINTS (important, the parts turn around them): every leg end that meets another part is drawn ROUND, a full half-circle the width of the leg, so two parts overlap smoothly when the joint bends: both ends of each upper leg, the top of each lower leg, the base of each tail piece and the join between tail pieces, and the base of each ear. No flat or square cut ends.\nNine rows, each read left to right:\n\nRow 1, BODY (2 parts), with NO head, NO legs, NO tail and NO ears (only the torso with its chest and rump, the neck a short round stub at the front): 1) the body in SIDE VIEW facing RIGHT (the chest at the right, the rump at the left); 2) the body in THREE-QUARTER VIEW, turned toward us, the chest at the right.\nRow 2, HEADS (2 parts), with NO eyes, NO eyebrows, NO mouth and NO ears (keep the nose, the muzzle, the cheeks and the whiskers): 1) the head facing the camera; 2) the head in SIDE VIEW facing RIGHT.\nRow 3, FACE REFERENCE (2 parts): the two heads from row 2 again, the same size, now WITH their neutral face (eyes, eyebrows, closed mouth), still without ears.\nRow 4, LEGS (4 parts), each hanging STRAIGHT DOWN, the paw at the bottom pointing RIGHT: 1) a front leg's upper part, shoulder to elbow, both ends round; 2) a front leg's lower part with its paw, the top end round; 3) a back leg's upper part (the thigh), hip to hock, both ends round; 4) a back leg's lower part with its paw, the top end round.\nRow 5, TAIL AND EARS (5 parts): 1) the tail's BASE piece, standing straight UP, its bottom end round; 2) the tail's MIDDLE piece, straight up, both ends round; 3) the tail's TIP piece, straight up, its bottom end round; 4) ONE ear seen from the front, standing up, its base at the bottom; 5) ONE ear seen from the side, standing up, its base at the bottom.\nRow 6, EYES (7 parts), ONE eye each, all the same size, the animal's own eye shape and color: 1) open; 2) half closed; 3) closed (a curved line); 4) wide open; 5) happy, squinting (an upward arc, like ^); 6) sad, the upper lid drooping toward the outer corner; 7) angry, the upper lid pulled down toward the nose.\nRow 7, EYEBROWS (6 parts), ONE brow each (a soft tuft of fur above the eye): 1) neutral; 2) raised; 3) angry, slanting down toward the nose; 4) worried, slanting up toward the nose; 5) happy, a soft high arch; 6) surprised, a high round arch.\nRow 8, MOUTHS (9 parts) for lip sync, all the same size, the animal's own muzzle mouth, in this order: A) closed, pressed together (M, B, P); B) slightly open, teeth together (S, T, EE); C) open (EH); D) wide open (AA); E) rounded open (OH); F) puckered, a small O (OO, W); G) upper teeth on the lower lip (F, V); H) open with the tongue up (L); X) relaxed closed mouth at rest.\nRow 9, EXPRESSION MOUTHS (5 parts), the same scale as row 8: 1) a big open smile; 2) a wide grin, teeth together; 3) a frown, the corners down; 4) a shout (a yowl or a bark), wide open; 5) a small sad mouth.\n\nNothing may be cut off by the edge of the canvas.",
+  "defaults": {
+   "look": "as described by the channel's cast card",
+   "style": "flat 2D cartoon with clean outlines, matching the channel's style images"
+  },
+  "animal_words": [
+   "cat",
+   "kitten",
+   "kitty",
+   "dog",
+   "puppy",
+   "pup",
+   "hound",
+   "animal",
+   "pet",
+   "fox",
+   "wolf",
+   "horse",
+   "pony",
+   "cow",
+   "pig",
+   "sheep",
+   "lamb",
+   "goat",
+   "bear",
+   "lion",
+   "tiger",
+   "leopard",
+   "cheetah",
+   "panther",
+   "deer",
+   "rabbit",
+   "bunny",
+   "hamster",
+   "mouse",
+   "rat",
+   "raccoon",
+   "squirrel",
+   "ferret",
+   "otter",
+   "donkey",
+   "mule",
+   "camel",
+   "elephant",
+   "rhino",
+   "hippo",
+   "zebra",
+   "giraffe",
+   "dragon",
+   "lizard",
+   "dinosaur",
+   "creature",
+   "beast",
+   "four legs",
+   "four-legged",
+   "quadruped",
+   "paws",
+   "tabby",
+   "terrier",
+   "retriever",
+   "labrador",
+   "poodle",
+   "beagle",
+   "bulldog",
+   "collie",
+   "husky",
+   "corgi",
+   "spaniel",
+   "dachshund",
+   "persian",
+   "siamese"
+  ],
+  "person_words": [
+   "man",
+   "woman",
+   "boy",
+   "girl",
+   "person",
+   "agent",
+   "officer",
+   "clerk",
+   "guard",
+   "driver",
+   "rider",
+   "owner",
+   "mother",
+   "father",
+   "kid",
+   "child",
+   "teen",
+   "doctor",
+   "nurse",
+   "chef",
+   "cook",
+   "teacher",
+   "worker"
+  ]
+ }
+}

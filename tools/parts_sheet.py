@@ -1,0 +1,988 @@
+#!/usr/bin/env python3
+"""The character parts sheet (contract 28): one picture with every body part of a character, cut
+into rig pieces automatically. Used by "Upload rig" (a person makes the sheet in ChatGPT with the
+prompt the Hub shows) and "Use OpenAI API" (the Hub makes it); tools/character_build.py rigs it.
+
+    python3 tools/parts_sheet.py prompt [--name "Desmond"] [--look "…"] [--style "…"]   # the prompt to paste into ChatGPT
+    python3 tools/parts_sheet.py cut <sheet.png> --out <dir>      # every part -> <dir>/<part>.png + <dir>/cut.json
+    python3 tools/parts_sheet.py part <picture> <part> --out <dir> # one part again ("Fix this part": a new picture of it)
+    python3 tools/parts_sheet.py json --out kits/libraries/parts-sheet.json   # the layout and prompts for the Hub (npm run sync-libraries)
+
+The sheet (LAYOUT): portrait, white background, seven rows of separate parts, top to bottom:
+body (2 heads with no eyes, brows or mouth; 2 torsos; hips), face reference (the 2 heads with
+their face), limbs (upper arm, forearm, thigh, lower leg front, lower leg side), hands (relaxed,
+point, open, fist; wrist at the top), eyes (open, half, closed, wide), brows (neutral, raised,
+angry, worried) and the nine Rhubarb mouths (A-H, X). Cutting is deterministic, and made for real
+ChatGPT sheets (parts drawn close or touching, uneven spacing, soft edges, cream or grey paper):
+
+  1. off-white paper is white-balanced to white (whiten); the background is the white touching the
+     border (white inside the art stays);
+  2. the drawing is grouped into pieces: only pixels a pixel or two apart are one piece (a broken
+     outline); everything farther apart stays apart for now;
+  3. pieces are put into rows by their height on the sheet (a piece joins the band it mostly shares
+     its height with): the split into the 7 rows that best matches the expected count per row wins (a
+     row drawn in two lines still counts as one). Too few rows because a part of one row touches a
+     part of the next (a shoe on a hand): that piece is split at the white gap between the rows;
+  4. each row is made to have exactly its count (resolve_row), left to right: too many pieces → a
+     far-away speck is dropped, else the two closest pieces are one part broken in two and are joined
+     (an extra mark farther away is dropped); too few → the piece widest for its share of the row holds
+     two parts drawn touching and is split where the drawing is thinnest between them (split_part:
+     erosion to two cores side by side, then a watershed; else the emptiest column);
+  5. each part is cut out with rig_cutout's un-matting (the dark outline kept, no white halo); a
+     neighbour drawn close is never part of it, not even its soft edge.
+
+A row with too few parts is refused with a plain message that names the row and what it needs,
+so the person can make the sheet again or fix that part alone (`part`).
+"""
+import argparse
+import json
+import os
+import sys
+
+import numpy as np
+from scipy import ndimage as ndi
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import png_io  # noqa: E402
+import rig_cutout as rc  # noqa: E402
+
+SCHEMA = "caparison.parts_sheet/1"
+MOUTHS = ("a", "b", "c", "d", "e", "f", "g", "h", "x")          # Rhubarb's A-H and X, lowercase (piece ids)
+EXPRESSION_MOUTHS = ("smile", "grin", "frown", "shout", "sad")      # mouths for expressions, besides the nine lip-sync ones
+# Layout v3 (the current prompt): eight rows, 43 parts; the torsos carry the neck and collar exactly as
+# drawn (cut flat just under the chin) and the heads end at the chin, as Mira's cut-out. Layout v2: the same
+# with a separate neck in row 2 (44 parts). Layout v1 (the first prompt): seven rows, 33 parts. Every one
+# still cuts and builds (the face parts a sheet has no row for are made from its own: autorig.face_extras).
+LAYOUT_V3 = (
+    ("body", ("head-front", "head-side", "torso-front", "torso-side", "hips")),
+    ("faces", ("face-front", "face-side")),
+    ("limbs", ("upper-arm", "forearm", "thigh", "shin-front", "shin-side")),
+    ("hands", ("hand-relaxed", "hand-point", "hand-open", "hand-fist")),
+    ("eyes", ("eye-open", "eye-half", "eye-closed", "eye-wide", "eye-happy", "eye-sad", "eye-angry")),
+    ("brows", ("brow-neutral", "brow-raised", "brow-angry", "brow-worried", "brow-happy", "brow-surprised")),
+    ("mouths", tuple(f"mouth-{m}" for m in MOUTHS)),
+    ("expressions", tuple(f"mouth-{m}" for m in EXPRESSION_MOUTHS)),
+)
+LAYOUT_V2 = (
+    ("body", ("head-front", "head-side", "torso-front", "torso-side", "hips")),
+    ("faces", ("face-front", "face-side", "neck")),
+    ("limbs", ("upper-arm", "forearm", "thigh", "shin-front", "shin-side")),
+    ("hands", ("hand-relaxed", "hand-point", "hand-open", "hand-fist")),
+    ("eyes", ("eye-open", "eye-half", "eye-closed", "eye-wide", "eye-happy", "eye-sad", "eye-angry")),
+    ("brows", ("brow-neutral", "brow-raised", "brow-angry", "brow-worried", "brow-happy", "brow-surprised")),
+    ("mouths", tuple(f"mouth-{m}" for m in MOUTHS)),
+    ("expressions", tuple(f"mouth-{m}" for m in EXPRESSION_MOUTHS)),
+)
+LAYOUT_V1 = (
+    ("body", ("head-front", "head-side", "torso-front", "torso-side", "hips")),
+    ("faces", ("face-front", "face-side")),
+    ("limbs", ("upper-arm", "forearm", "thigh", "shin-front", "shin-side")),
+    ("hands", ("hand-relaxed", "hand-point", "hand-open", "hand-fist")),
+    ("eyes", ("eye-open", "eye-half", "eye-closed", "eye-wide")),
+    ("brows", ("brow-neutral", "brow-raised", "brow-angry", "brow-worried")),
+    ("mouths", tuple(f"mouth-{m}" for m in MOUTHS)),
+)
+# Hub batch 5: OPTIONAL extra parts a sheet may also have, never required (a sheet without them cuts as before):
+#   hand-grip   a hand closed around a handle (the hand that holds things) — a 5th part of the hands row, or extras
+#   coat-lower  the lower part of a long coat or skirt, front view, from the waist down (hangs over the thighs)
+#   prop        an object the character always carries (a lantern): prop, prop-2, … in the order drawn
+# They are drawn in the hands row (the grip hand) or in an optional row of extras after the last row; each extra is
+# recognised by what it looks like (the hands' size and colors; the torso's colors and width), never by position.
+EXTRA_PARTS = ("hand-grip", "coat-lower", "prop")
+MAX_EXTRAS = 4
+LAYOUT = LAYOUT_V3
+LAYOUTS = (("v3", LAYOUT_V3), ("v2", LAYOUT_V2), ("v1", LAYOUT_V1))   # a sheet is cut with the one it matches (newest first)
+PARTS = tuple(p for _row, ps in LAYOUT_V3 for p in ps)          # the parts the current prompt asks for
+ALL_PARTS = PARTS + ("neck",) + EXTRA_PARTS                     # every part any sheet can hold (v2's neck, hub batch 5's extras)
+CORE_PARTS = tuple(p for _row, ps in LAYOUT_V1 for p in ps)     # the parts every rig needs (the rest are made when missing)
+ROW_WORDS_V1 = {
+    "body": "row 1 (body): head front, head three-quarter, torso front, torso three-quarter, hips",
+    "faces": "row 2 (face reference): the two heads again with their face",
+    "limbs": "row 3 (limbs): upper arm, forearm, thigh, lower leg front, lower leg side",
+    "hands": "row 4 (hands): relaxed, pointing, open, fist",
+    "eyes": "row 5 (eyes): open, half closed, closed, wide",
+    "brows": "row 6 (eyebrows): neutral, raised, angry, worried",
+    "mouths": "row 7 (mouths): A, B, C, D, E, F, G, H, X",
+}
+ROW_WORDS_V2 = {
+    **ROW_WORDS_V1,
+    "faces": "row 2 (face reference and neck): the two heads again with their face, and the neck",
+    "eyes": "row 5 (eyes): open, half closed, closed, wide, happy, sad, angry",
+    "brows": "row 6 (eyebrows): neutral, raised, angry, worried, happy, surprised",
+    "expressions": "row 8 (expression mouths): big smile, grin, frown, shout, sad",
+}
+ROW_WORDS = {
+    **ROW_WORDS_V1,
+    "body": "row 1 (body): head front, head three-quarter, torso front and three-quarter (with the neck and collar), hips",
+    "eyes": "row 5 (eyes): open, half closed, closed, wide, happy, sad, angry",
+    "brows": "row 6 (eyebrows): neutral, raised, angry, worried, happy, surprised",
+    "expressions": "row 8 (expression mouths): big smile, grin, frown, shout, sad",
+}
+LAYOUT_WORDS = {"v3": ROW_WORDS, "v2": ROW_WORDS_V2, "v1": ROW_WORDS_V1}
+PART_WORDS = {
+    "head-front": "the head facing the camera, down to the chin and jaw, with NO neck, NO eyes, NO eyebrows and NO mouth (keep the nose and ears)",
+    "head-side": "the same head in three-quarter view facing right, down to the chin (no neck), with no eyes, eyebrows or mouth",
+    "torso-front": "the torso facing the camera, shoulders to waist WITH the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck) and the collar exactly as on the character, no head (the neck cut flat just under the chin), no arms, no legs",
+    "torso-side": "the torso in three-quarter view facing right, the same way: its neck in front of the collar's inside, cut flat just under the chin",
+    "hips": "the hips facing the camera: a short piece from the waistband to just below the crotch (not shorts, no legs)",
+    "face-front": "the front head again WITH its neutral face (eyes, eyebrows, closed mouth), same size",
+    "face-side": "the three-quarter head again WITH its neutral face, same size",
+    "neck": "the neck alone, a short tube in the skin color, both ends ROUND (the top goes under the chin, the bottom inside the collar)",
+    "upper-arm": "one upper arm hanging straight down, shoulder to elbow, BOTH ends ROUND",
+    "forearm": "one forearm hanging straight down, elbow to wrist, the elbow end ROUND, the sleeve cuff at the round wrist end",
+    "thigh": "one thigh hanging straight down, hip to knee, BOTH ends ROUND",
+    "shin-front": "one lower leg with its shoe, facing the camera, the knee end ROUND",
+    "shin-side": "one lower leg with its shoe in side view, the toe pointing right, the knee end ROUND",
+    "hand-relaxed": "a relaxed hand hanging down, the wrist at the top, ROUND",
+    "hand-point": "a pointing hand, the wrist at the top, the index finger pointing down",
+    "hand-open": "an open hand, palm out, fingers spread, the wrist at the top",
+    "hand-fist": "a fist, the wrist at the top",
+    "eye-open": "one open eye", "eye-half": "one half-closed eye", "eye-closed": "one closed eye (a curved line)",
+    "eye-wide": "one wide-open eye", "eye-happy": "one happy squinting eye (an upward arc, like ^)",
+    "eye-sad": "one sad eye (the upper lid drooping toward the outer corner)", "eye-angry": "one angry eye (the upper lid pulled down toward the nose)",
+    "brow-neutral": "one neutral eyebrow", "brow-raised": "one raised eyebrow",
+    "brow-angry": "one angry eyebrow (slanting down toward the nose)", "brow-worried": "one worried eyebrow (slanting up toward the nose)",
+    "brow-happy": "one happy eyebrow (a soft high arch)", "brow-surprised": "one surprised eyebrow (a high round arch)",
+    "mouth-a": "mouth A: closed lips pressed together (M, B, P)",
+    "mouth-b": "mouth B: slightly open, teeth together (S, T, EE)",
+    "mouth-c": "mouth C: open (EH)", "mouth-d": "mouth D: wide open (AA)", "mouth-e": "mouth E: rounded open (OH)",
+    "mouth-f": "mouth F: puckered, a small O (OO, W)", "mouth-g": "mouth G: upper teeth on the lower lip (F, V)",
+    "mouth-h": "mouth H: open, tongue up behind the teeth (L)", "mouth-x": "mouth X: relaxed and closed, at rest",
+    "mouth-smile": "a big open smile (teeth and tongue showing, the corners up)", "mouth-grin": "a wide grin with the teeth together",
+    "mouth-frown": "a frown (closed, the corners down)", "mouth-shout": "a shout (wide open, bigger than mouth D)",
+    "mouth-sad": "a small sad mouth (closed, wobbly, the corners down)",
+    "hand-grip": "a hand closed around a handle (gripping), the wrist at the top",
+    "coat-lower": "the lower part of the long coat or skirt, front view, from the waist down",
+    "prop": "the object the character always carries, alone",
+}
+
+PROMPT = """Create a CHARACTER PARTS SHEET for a 2D cut-out animation rig.
+
+Character: {who}
+Look: {look}
+Art style: {style}
+
+Canvas: portrait (1024 x 1536). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.
+
+Draw every part SEPARATELY, all at the SAME SCALE as the whole character, in one consistent style: the same dark outline weight and the same flat colors everywhere.
+SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part, not even with a strand of hair, a fingertip, the tip of a shoe or an outline. Spread each row evenly across the whole width of the canvas, and keep every row on its own line.
+JOINTS (important, the parts turn around them): every limb end that meets another part is drawn ROUND, a full half-circle the width of the limb, so two parts overlap smoothly when the joint bends: the shoulder and elbow ends of the upper arm, the elbow end of the forearm, the wrist (the forearm's cuff end and the top of each hand), the hip and knee ends of the thigh, and the knee end of each lower leg. The ankle stays inside the shoe. No flat or square cut ends.
+Eight rows (and an optional ninth), each read left to right:
+
+Row 1, BODY (5 parts): 1) the head facing the camera, down to the chin and jaw, with NO neck, NO eyes, NO eyebrows and NO mouth (keep the nose and ears); 2) the same head in three-quarter view facing RIGHT, also without neck, eyes, eyebrows or mouth; 3) the torso facing the camera, shoulders to waist WITH the neck and collar exactly as on the character: the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck, the front of the collar stands around it), no head (the neck cut flat just under the chin), no arms, no legs; 4) the torso in three-quarter view facing right, the same way: its neck in front of the collar's inside, cut flat just under the chin; 5) the hips facing the camera: a SHORT piece from the waistband to just below the crotch (not shorts, no legs: the thighs are separate parts in row 3).
+Row 2, FACE REFERENCE (2 parts): the two heads from row 1 again, the same size, now WITH their neutral face (eyes, eyebrows, closed mouth).
+Row 3, LIMBS (5 parts), each hanging straight down: 1) one upper arm, shoulder to elbow, both ends round; 2) one forearm, elbow to wrist, the elbow end round, the sleeve cuff at the bottom; 3) one thigh, hip to knee, both ends round; 4) one lower leg with its shoe, facing the camera, the knee end round; 5) one lower leg with its shoe in side view, the toe pointing right, the knee end round.
+Row 4, HANDS (4 parts), each with the wrist at the TOP (round) and the fingers toward the bottom: 1) relaxed; 2) pointing, the index finger pointing down; 3) open palm, fingers spread; 4) fist.
+Row 5, EYES (7 parts), ONE eye each, all the same size: 1) open; 2) half closed; 3) closed (a curved line); 4) wide open; 5) happy, squinting (an upward arc, like ^); 6) sad, the upper lid drooping toward the outer corner; 7) angry, the upper lid pulled down toward the nose.
+Row 6, EYEBROWS (6 parts), ONE eyebrow each: 1) neutral; 2) raised; 3) angry, slanting down toward the nose; 4) worried, slanting up toward the nose; 5) happy, a soft high arch; 6) surprised, a high round arch.
+Row 7, MOUTHS (9 parts) for lip sync, all the same size, in this order: A) closed lips pressed together (M, B, P); B) slightly open, teeth together (S, T, EE); C) open (EH); D) wide open (AA); E) rounded open (OH); F) puckered, a small O (OO, W); G) upper teeth on the lower lip (F, V); H) open with the tongue up behind the teeth (L); X) relaxed closed mouth at rest.
+Row 8, EXPRESSION MOUTHS (5 parts), the same scale as row 7: 1) a big open smile, teeth and tongue showing, the corners up; 2) a wide grin, teeth together; 3) a frown, closed, the corners down; 4) a shout, wide open, bigger than mouth D; 5) a small sad mouth, closed, the corners down.
+Row 9, EXTRAS (OPTIONAL: only what this character has, otherwise leave this row out): a hand closed around a handle (gripping), the wrist at the top; the lower part of a long coat or skirt, front view, from the waist down, if the character wears one; and the object the character always carries (for example a lantern), alone, at the same scale.
+
+Nothing may be cut off by the edge of the canvas."""
+
+PART_PROMPT = """Redraw ONE part of the character in the attached parts sheet, in exactly the same style, colors, outline weight and scale: {what}.
+Plain pure white background, the part alone and centered with a wide margin of white all around it (nothing touches the edge), no text, no shadow."""
+
+TORSO_PROMPT = """Redraw the TWO TORSOS of the character in the attached parts sheet ({who}), in exactly the same style, colors, outline weight and scale, side by side on one picture, left to right:
+1) the torso facing the camera, shoulders to waist, WITH the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck, the front of the collar stands around it), the neck cut flat just under the chin, no head, no arms, no legs;
+2) the same torso in three-quarter view facing RIGHT, the same way: its neck in front of the collar's inside, cut flat just under the chin.
+The neck is the same width and skin color as on the character, long enough to reach under the jaw. The collar is exactly as on the character.
+Plain pure white background, a clear gap of white at least 30 pixels wide between the two torsos and around them (nothing touches the edge), no text, no labels, no shadow."""
+
+CONCEPT_PROMPT = """Full-body character design for a 2D animated YouTube channel: {who}. {look}
+Art style: {style}. Standing in a relaxed neutral pose, facing the camera, the whole body visible from head to shoes, on a plain white background, no text."""
+
+GROUP_FRAC = 0.002      # pixels closer than about twice this fraction of the width are one piece (a broken outline)
+MIN_AREA_FRAC = 0.00003  # smaller marks are specks (dust, JPEG noise)
+JOIN_FRAC = 0.02        # in a row with too many pieces, pieces this close (fraction of the width) may be one part
+SPECK_FRAC = 0.05       # a piece under this share of the row's typical part, away from everything, is a speck
+SPLIT_MIN_FRAC = 0.15   # each half of a split keeps at least this share of the piece
+VALLEY_FRAC = 0.35      # a column this empty (share of the lower of the two sides' tallest columns) between two touching parts is a cut
+SPLIT_WIDE = 1.4        # only a piece this many times wider than the row's other parts may hold two parts
+SPLIT_PART_AREA = 0.35  # each half of a split is at least this share of the row's typical part area
+SPLIT_PART_WIDTH = 0.45  # and this share of its typical width (a split never makes a sliver to fill a count)
+PAPER_MIN = 170         # paper lighter than this (darkest channel) is white-balanced to pure white
+
+
+class SheetError(ValueError):
+    """A sheet that cannot be cut: the message names the row or part and what to do (plain words)."""
+
+
+def prompt(name=None, look=None, style=None):
+    who = (name or "the character").strip()
+    return PROMPT.format(who=who, look=(look or "as described by the channel's cast card").strip(),
+                         style=(style or "flat 2D cartoon with clean dark outlines, matching the channel's style images").strip())
+
+
+def part_prompt(part):
+    if part not in PART_WORDS:
+        raise SheetError(f"{part} is not a part of the sheet")
+    return PART_PROMPT.format(what=PART_WORDS[part])
+
+
+def torso_prompt(name=None):
+    """Upload rig's optional "torso with neck" picture (cut_torsos reads it): the prompt for ChatGPT."""
+    return TORSO_PROMPT.format(who=(name or "the character").strip())
+
+
+def concept_prompt(name=None, look=None, style=None):
+    return CONCEPT_PROMPT.format(who=(name or "a character").strip(), look=(look or "").strip(),
+                                 style=(style or "flat 2D cartoon with clean dark outlines").strip())
+
+
+# ---------------------------------------------------------------- finding the parts
+
+def paper_color(rgb, strip=4):
+    """The sheet's paper: the median color of a thin strip along the border."""
+    s = max(1, min(strip, rgb.shape[0] // 4, rgb.shape[1] // 4))
+    edge = np.concatenate([rgb[:s].reshape(-1, 3), rgb[-s:].reshape(-1, 3), rgb[:, :s].reshape(-1, 3), rgb[:, -s:].reshape(-1, 3)])
+    return np.median(edge, axis=0)
+
+
+def whiten(rgb):
+    """Off-white paper (cream, light grey, a warm cast: ChatGPT often draws on one) -> pure white, every color
+    scaled with it (a white balance). Dark paper is left as it is (the sheet is refused later)."""
+    paper = paper_color(rgb)
+    if paper.min() < PAPER_MIN or paper.min() >= 254:
+        return rgb
+    out = rgb.astype(np.float64) * (255.0 / np.maximum(paper, 1.0))
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+
+def foreground(rgb):
+    """bool [h, w]: everything that is not the white paper touching the border, without specks."""
+    bg = rc.background(rgb)
+    fg = ~bg
+    lab, n = ndi.label(fg)
+    if n:
+        sizes = ndi.sum(np.ones_like(lab), lab, range(1, n + 1))
+        tiny = np.where(sizes < max(12, MIN_AREA_FRAC * fg.size))[0] + 1
+        fg[np.isin(lab, tiny)] = False
+    return fg
+
+
+def _blob(lab, labels, box=None):
+    """A part: {box: [x0, y0, x1, y1), area, labels} measured from the label image (inside `box` if given)."""
+    if box is None:
+        m = np.isin(lab, labels)
+        ox, oy = 0, 0
+    else:
+        x0, y0, x1, y1 = box
+        m = np.isin(lab[y0:y1, x0:x1], labels)
+        ox, oy = x0, y0
+    ys, xs = np.nonzero(m)
+    if not xs.size:
+        return None
+    return {"box": [int(xs.min()) + ox, int(ys.min()) + oy, int(xs.max()) + 1 + ox, int(ys.max()) + 1 + oy],
+            "area": int(xs.size), "labels": list(labels)}
+
+
+def blobs(fg, group_px):
+    """The pieces on a sheet: [{box: [x0, y0, x1, y1), area, labels}] and the label image. Pieces closer than
+    about 2 * group_px are one (an anti-aliased outline broken by a pixel or two); everything farther apart
+    stays apart here, and each row then joins or splits its pieces to the count it needs (resolve_row)."""
+    st = ndi.generate_binary_structure(2, 1)
+    grown = ndi.binary_dilation(fg, structure=st, iterations=max(1, int(group_px)))
+    lab, n = ndi.label(grown)
+    lab = np.where(fg, lab, 0)
+    out = []
+    for i, sl in enumerate(ndi.find_objects(lab)):
+        if sl is None:
+            continue
+        area = int((lab[sl] == i + 1).sum())
+        if area == 0:
+            continue
+        out.append({"box": [sl[1].start, sl[0].start, sl[1].stop, sl[0].stop], "area": area, "labels": [i + 1]})
+    return out, lab
+
+
+def _vspan(b):
+    return b["box"][1], b["box"][3]
+
+
+def _bands(items):
+    """Pieces -> horizontal bands (pieces that mostly share their height), top to bottom: [{y0, y1, items}].
+    A piece joins the band it overlaps by at least half of the shorter of the two, so a shoe that reaches
+    down past the top of the next row, or rows of slightly different heights, do not fuse two rows."""
+    bands = []
+    for b in sorted(items, key=lambda b: (b["box"][1] + b["box"][3]) / 2):
+        y0, y1 = _vspan(b)
+        best, best_ov = None, 0.0
+        for bd in bands:
+            ov = min(y1, bd["y1"]) - max(y0, bd["y0"])
+            need = 0.5 * min(y1 - y0, bd["y1"] - bd["y0"])
+            if ov >= need and ov > best_ov:
+                best, best_ov = bd, ov
+        if best is None:
+            bands.append({"y0": y0, "y1": y1, "items": [b]})
+        else:
+            best["items"].append(b)
+            best["y0"], best["y1"] = min(best["y0"], y0), max(best["y1"], y1)
+    bands.sort(key=lambda bd: (bd["y0"] + bd["y1"]) / 2)
+    # bands that still overlap a lot (a piece bridged them) are one band
+    out = []
+    for bd in bands:
+        if out:
+            p = out[-1]
+            ov = min(p["y1"], bd["y1"]) - max(p["y0"], bd["y0"])
+            if ov >= 0.5 * min(p["y1"] - p["y0"], bd["y1"] - bd["y0"]):
+                p["items"] += bd["items"]
+                p["y0"], p["y1"] = min(p["y0"], bd["y0"]), max(p["y1"], bd["y1"])
+                continue
+        out.append(bd)
+    return out
+
+
+def _real(items):
+    """The pieces of a row that count as parts when choosing the rows: specks (under SPECK_FRAC of the
+    biggest piece) do not."""
+    if not items:
+        return 0
+    top = max(b["area"] for b in items)
+    return sum(1 for b in items if b["area"] >= SPECK_FRAC * top)
+
+
+def rows_of(items, expected, join_px=None, with_cost=False):
+    """Pieces -> the sheet's rows: the split of the horizontal bands into len(expected) consecutive rows
+    whose part counts best match `expected` (fewest missing or extra parts, then the tightest rows).
+    A row with too few pieces can still be right (two parts drawn touching are split later), so a
+    missing part costs more than an extra one but does not rule the split out."""
+    bands = _bands(items)
+    nb, nr = len(bands), len(expected)
+    if nb < nr:
+        return (None, bands, float("inf")) if with_cost else (None, bands)
+    cnt = {}
+
+    def count(i, j):
+        if (i, j) not in cnt:
+            cnt[(i, j)] = _real([b for bd in bands[i:j] for b in bd["items"]])
+        return cnt[(i, j)]
+
+    INF = float("inf")
+    best = [[INF] * (nb + 1) for _ in range(nr + 1)]
+    back = [[0] * (nb + 1) for _ in range(nr + 1)]
+    best[0][0] = 0.0
+    for r in range(1, nr + 1):
+        for j in range(r, nb + 1):
+            for i in range(r - 1, j):
+                if best[r - 1][i] == INF:
+                    continue
+                n = count(i, j)
+                miss = max(0, expected[r - 1] - n)
+                extra = max(0, n - expected[r - 1])
+                spread = (bands[j - 1]["y1"] - bands[i]["y0"]) / 1e5
+                cost = best[r - 1][i] + miss * 100 + extra * 3 + spread
+                if cost < best[r][j]:
+                    best[r][j] = cost
+                    back[r][j] = i
+    if best[nr][nb] == INF:
+        return (None, bands, INF) if with_cost else (None, bands)
+    cuts, j = [], nb
+    for r in range(nr, 0, -1):
+        i = back[r][j]
+        cuts.append((i, j))
+        j = i
+    cuts.reverse()
+    rows = [[b for bd in bands[i:j] for b in bd["items"]] for i, j in cuts]
+    return (rows, bands, best[nr][nb]) if with_cost else (rows, bands)
+
+
+def _gaps(parts, lab, reach):
+    """Pairwise distances between parts in pixels (the closest two pixels), inf beyond `reach`."""
+    k = len(parts)
+    d = np.full((k, k), np.inf)
+    h, w = lab.shape
+    r = int(np.ceil(reach)) + 1
+    for i, a in enumerate(parts):
+        x0, y0, x1, y1 = a["box"]
+        X0, Y0, X1, Y1 = max(0, x0 - r), max(0, y0 - r), min(w, x1 + r), min(h, y1 + r)
+        sub = lab[Y0:Y1, X0:X1]
+        edt = ndi.distance_transform_edt(~np.isin(sub, a["labels"]))
+        for j in range(i + 1, k):
+            bx0, by0, bx1, by1 = parts[j]["box"]
+            if bx0 >= X1 or bx1 <= X0 or by0 >= Y1 or by1 <= Y0:
+                continue
+            m = np.isin(sub, parts[j]["labels"])
+            if m.any():
+                v = float(edt[m].min())
+                if v <= reach:
+                    d[i, j] = d[j, i] = v
+    return d
+
+
+def _merge(a, b):
+    return {"box": [min(a["box"][0], b["box"][0]), min(a["box"][1], b["box"][1]), max(a["box"][2], b["box"][2]), max(a["box"][3], b["box"][3])],
+            "area": a["area"] + b["area"], "labels": a["labels"] + b["labels"]}
+
+
+def _flood(m, dist, markers, top):
+    """A watershed by immersion: the two seeds grow together, one distance level at a time from the thick
+    of the drawing (`top`) down to its outline, each only into pixels it touches; the two parts meet where
+    the drawing is thinnest between them. Pixels no seed reaches (a separate mark) go to the nearest one."""
+    lab = markers.copy()
+    st = ndi.generate_binary_structure(2, 1)
+    for t in range(int(top), -1, -1):
+        region = m & (dist > t) if t > 0 else m
+        for _ in range(4 * m.shape[0] + 4 * m.shape[1]):
+            changed = False
+            for k in (1, 2):
+                grow = ndi.binary_dilation(lab == k, structure=st) & region & (lab == 0)
+                if grow.any():
+                    lab[grow] = k
+                    changed = True
+            if not changed:
+                break
+    left = m & (lab == 0)
+    if left.any():
+        _, (iy, ix) = ndi.distance_transform_edt(lab == 0, return_indices=True)
+        lab[left] = lab[iy[left], ix[left]]
+    return lab
+
+
+def split_part(lab, part, next_label, min_frac=SPLIT_MIN_FRAC, ok=None):
+    """One piece that holds two parts drawn touching (or nearly) -> two pieces side by side, or None.
+
+    The piece is eroded (a distance threshold) until it falls into two big cores side by side; every
+    pixel then goes to the core it is reached from along the thick of the drawing (a watershed on the
+    distance map, _flood), so the cut runs through the narrow place where the parts touch. When no erosion
+    separates them, the cut is the emptiest column in the middle half (a valley in the column
+    projection). Two cores one above the other (a head on its neck, a shoe under its leg) are never a
+    split: parts of a row stand side by side. The new piece's pixels get `next_label` in `lab`."""
+    x0, y0, x1, y1 = part["box"]
+    sub = lab[y0:y1, x0:x1]
+    m = np.isin(sub, part["labels"])
+    area = int(m.sum())
+    if area < 50 or m.shape[1] < 8:
+        return None
+    dist = ndi.distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1]
+    side = None
+    for r in range(1, int(dist.max())):
+        core = dist > r
+        cl, n = ndi.label(core)
+        if n < 2:
+            if n == 0:
+                break
+            continue
+        sizes = ndi.sum(core, cl, range(1, n + 1))
+        order = np.argsort(sizes)[::-1]
+        a, b = int(order[0]) + 1, int(order[1]) + 1
+        if sizes[b - 1] < 0.15 * sizes[a - 1]:
+            continue                                   # a small nub came off: erode further
+        sa = ndi.find_objects((cl == a).astype(np.int32))[0]
+        sb = ndi.find_objects((cl == b).astype(np.int32))[0]
+        xo = min(sa[1].stop, sb[1].stop) - max(sa[1].start, sb[1].start)
+        yo = min(sa[0].stop, sb[0].stop) - max(sa[0].start, sb[0].start)
+        wa, wb = sa[1].stop - sa[1].start, sb[1].stop - sb[1].start
+        if xo > 0.3 * min(wa, wb) or yo <= 0:
+            continue                                   # one above the other, not side by side
+        markers = np.zeros(m.shape, np.int8)
+        markers[cl == a] = 1
+        markers[cl == b] = 2
+        ws = _flood(m, dist, markers, r)
+        left_is_a = (sa[1].start + sa[1].stop) < (sb[1].start + sb[1].stop)
+        side = m & (ws == (2 if left_is_a else 1))     # the right-hand part
+        break
+    if side is None:
+        cols = m.sum(axis=0).astype(np.float64)
+        w = cols.size
+        lo, hi = int(0.25 * w), int(np.ceil(0.75 * w))
+        if hi - lo < 2:
+            return None
+        c = lo + int(np.argmin(cols[lo:hi]))
+        # a dip between two tall sides (two parts), never a step (a leg with its shoe to one side)
+        if cols[c] > VALLEY_FRAC * min(float(cols[:c].max()), float(cols[c + 1:].max())):
+            return None
+        side = m.copy()
+        side[:, :c] = False
+    rest = m & ~side
+    if side.sum() < min_frac * area or rest.sum() < min_frac * area:
+        return None
+    if ok is not None:
+        def stats(mm):
+            xs = np.nonzero(mm.any(axis=0))[0]
+            return {"area": int(mm.sum()), "width": int(xs[-1] - xs[0] + 1) if xs.size else 0}
+        if not ok(stats(rest), stats(side)):
+            return None
+    sub[side] = next_label                             # writes into lab (a view)
+    left = _blob(lab, part["labels"], part["box"])
+    right = _blob(lab, [next_label], part["box"])
+    if left is None or right is None:
+        return None
+    return left, right
+
+
+def unbridge(items, lab, bands, min_frac=0.1):
+    """Two rows fused into one band because a part touches a part of the next row (a shoe resting on a
+    hand below it): in such a band, a piece whose height spans a white gap that has other pieces above
+    and below it is split there (flooded from both sides, see _flood). -> the new pieces, or None."""
+    for bd in sorted(bands, key=lambda bd: bd["y0"] - bd["y1"]):
+        its = bd["items"]
+        for b in sorted(its, key=lambda b: b["box"][1] - b["box"][3]):
+            others = [o for o in its if o is not b]
+            if len(others) < 2:
+                continue
+            y0, y1 = b["box"][1], b["box"][3]
+            covered = np.zeros(y1 - y0, bool)
+            for o in others:
+                covered[max(0, o["box"][1] - y0):max(0, min(y1, o["box"][3]) - y0)] = True
+            best = None
+            k = 0
+            while k < covered.size:
+                if covered[k]:
+                    k += 1
+                    continue
+                e = k
+                while e < covered.size and not covered[e]:
+                    e += 1
+                g0, g1 = y0 + k, y0 + e
+                above = any(o["box"][3] <= g0 for o in others)
+                below = any(o["box"][1] >= g1 for o in others)
+                if above and below and k > 0 and e < covered.size and (best is None or e - k > best[1] - best[0]):
+                    best = (g0, g1)
+                k = e
+            if best is None:
+                continue
+            x0, bx1 = b["box"][0], b["box"][2]
+            sub = lab[y0:y1, x0:bx1]
+            m = np.isin(sub, b["labels"])
+            ys = np.arange(y1 - y0)[:, None]
+            markers = np.zeros(m.shape, np.int8)
+            markers[m & (ys < best[0] - y0)] = 1
+            markers[m & (ys >= best[1] - y0)] = 2
+            if not (markers == 1).any() or not (markers == 2).any():
+                continue
+            dist = ndi.distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1]
+            fl = _flood(m, dist, markers, dist.max())
+            low = m & (fl == 2)
+            if low.sum() < min_frac * m.sum() or (m & ~low).sum() < min_frac * m.sum():
+                continue
+            new = int(lab.max()) + 1
+            sub[low] = new
+            up = _blob(lab, b["labels"], b["box"])
+            dn = _blob(lab, [new], b["box"])
+            if up is None or dn is None:
+                continue
+            return [o for o in items if o is not b] + [up, dn]
+    return None
+
+
+def resolve_row(members, want, lab, width):
+    """One row's pieces -> exactly `want` parts left to right, or None with what was found.
+
+    Too many pieces: a far-away speck is dropped; otherwise the two closest pieces are one part broken in
+    two (an outline with a gap, a detached strand of hair) and are joined, as long as they are closer
+    than JOIN_FRAC of the sheet's width; an extra mark farther than that is dropped (the smallest).
+    Too few: a piece clearly wider than the row's other parts (SPLIT_WIDE) holds two parts drawn touching
+    and is split, only when both halves are the size of a part of this row; a part that is really
+    missing is never made up by cutting another one in two.
+    -> (parts, info) with info = {found, joined, split, dropped}."""
+    parts = [dict(b, labels=list(b["labels"])) for b in members]
+    info = {"found": len(parts), "joined": 0, "split": 0, "dropped": []}
+    join_px = JOIN_FRAC * width
+    while len(parts) > want:
+        d = _gaps(parts, lab, join_px)
+        areas = np.array([p["area"] for p in parts], np.float64)
+        med = float(np.median(areas))
+        near = d.min(axis=1)
+        specks = [i for i in range(len(parts)) if areas[i] < SPECK_FRAC * med and near[i] > 0.25 * join_px]
+        if specks:
+            k = min(specks, key=lambda i: areas[i])
+            info["dropped"].append(parts.pop(k)["box"])
+            continue
+        i, j = np.unravel_index(int(np.argmin(d)), d.shape)
+        if not np.isfinite(d[i, j]):
+            k = int(np.argmin(areas))
+            info["dropped"].append(parts.pop(k)["box"])
+            continue
+        a, b = parts[i], parts[j]
+        parts = [p for n, p in enumerate(parts) if n not in (i, j)] + [_merge(a, b)]
+        info["joined"] += 1
+    tried = set()
+    wid = lambda p: p["box"][2] - p["box"][0]                       # noqa: E731
+    while len(parts) < want:
+        cands = []
+        for n, p in enumerate(parts):
+            if id(p) in tried:
+                continue
+            others = [q for q in parts if q is not p]
+            if others:
+                ref_w = float(np.median([wid(q) for q in others]))
+                ref_a = float(np.median([q["area"] for q in others]))
+                if wid(p) < SPLIT_WIDE * ref_w:
+                    continue                                        # as wide as one part: not two
+            else:
+                h = p["box"][3] - p["box"][1]
+                if wid(p) < SPLIT_WIDE * 0.9 * h:
+                    continue                                        # alone in its row and not wide: one part
+                ref_w, ref_a = wid(p) / want, p["area"] / want
+            cands.append((wid(p) / max(ref_w, 1.0), n, ref_w, ref_a))
+        done = False
+        for _score, n, ref_w, ref_a in sorted(cands, reverse=True):
+            def ok(a, b, ref_w=ref_w, ref_a=ref_a):                 # both halves the size of a part of this row
+                return all(x["area"] >= SPLIT_PART_AREA * ref_a and x["width"] >= SPLIT_PART_WIDTH * ref_w for x in (a, b))
+            two = split_part(lab, parts[n], int(lab.max()) + 1, ok=ok)
+            if two is None:
+                tried.add(id(parts[n]))
+                continue
+            parts = parts[:n] + list(two) + parts[n + 1:]
+            info["split"] += 1
+            done = True
+            break
+        if not done:
+            info["found"] = len(parts)
+            return None, info
+    parts.sort(key=lambda p: (p["box"][0] + p["box"][2]) / 2)
+    return parts, info
+
+
+def _fit_layout(items, lab, layout):
+    """One layout tried on a sheet's pieces (on copies): -> (rows or None, bands, cost, items, lab)."""
+    items = [dict(b, labels=list(b["labels"])) for b in items]
+    lab = lab.copy()
+    expected = [len(ps) for _r, ps in layout]
+    rows, bands, cost = rows_of(items, expected, with_cost=True)
+    for _ in range(len(layout)):
+        if rows is not None:
+            break
+        fixed = unbridge(items, lab, bands)
+        if fixed is None:
+            break
+        items = fixed
+        rows, bands, cost = rows_of(items, expected, with_cost=True)
+    return rows, bands, cost, items, lab
+
+
+def assign(rgb, layout=None, words=None):
+    """-> ({part: blob}, label image, report): every part of the layout found on the sheet, or SheetError.
+    With no layout given, the sheet is tried with each of LAYOUTS (v2, the current prompt, then v1) and
+    cut with the one its rows match best (report["layout"])."""
+    h, w = rgb.shape[:2]
+    if h < 300 or w < 200:
+        raise SheetError(f"The sheet is only {w} x {h} pixels; make it at least 1024 x 1536.")
+    fg = foreground(rgb)
+    if fg.mean() < 0.01:
+        raise SheetError("The sheet looks empty (almost all white). Upload the parts sheet picture.")
+    if fg.mean() > 0.6:
+        raise SheetError("The sheet has no white background around the parts. Make it again with a plain white background.")
+    items0, lab0 = blobs(fg, max(1, GROUP_FRAC * w))
+    tries = ([next(((n, l) for n, l in LAYOUTS if l == layout), ("custom", layout))] if layout is not None
+             else list(LAYOUTS))
+    fits = [(name, lay) + _fit_layout(items0, lab0, lay) for name, lay in tries]
+    # hub batch 5: each layout also with an optional row of extras after its last row (1 to MAX_EXTRAS parts); a sheet
+    # without one keeps its plain fit (an empty extras row can never fit better)
+    for name, lay in tries:
+        for n in range(1, MAX_EXTRAS + 1):
+            lay_x = tuple(lay) + (("extras", tuple(f"extra-{i + 1}" for i in range(n))),)
+            fits.append((name, lay_x) + _fit_layout(items0, lab0, lay_x))
+    name, layout, rows, bands, _cost, items, lab = min(fits, key=lambda f: f[4])     # ties: the first (v3, no extras)
+    words = words or LAYOUT_WORDS.get(name, ROW_WORDS)
+    want = layout if name == "custom" else LAYOUT
+    if rows is None:
+        raise SheetError(f"Found {len(bands)} rows of parts; the sheet needs {len(want)} rows "
+                         f"({'; '.join(words.get(r, r) for r, _ in want)}). Make the sheet again with the prompt, "
+                         "keeping white space between the rows.")
+    out, report = {}, {"layout": name, "rows": []}
+    extras = []
+    for (row, parts), members in zip(layout, rows):
+        if row == "extras":
+            got, info = resolve_row(members, len(parts), lab, w)
+            if got is None:
+                raise SheetError(f"The extras row (the last row): found {info['found']} parts that could not be told apart. "
+                                 "Leave more white space between them, or leave the extras row out.")
+            extras += got
+            report["rows"].append({"row": row, "parts": len(parts), "found": len(members), "joined": info["joined"],
+                                   "split": info["split"], "dropped": info["dropped"]})
+            continue
+        if row == "hands" and len(members) > len(parts):
+            # a fifth hand drawn in the hands row: the grip hand (only when it is a whole hand, not a broken one)
+            got5, info5 = resolve_row(members, len(parts) + 1, lab, w)
+            if got5 is not None and not info5["joined"] and not info5["split"]:
+                areas = [b["area"] for b in got5[:-1]]
+                if 0.4 * float(np.median(areas)) <= got5[-1]["area"] <= 2.5 * float(np.median(areas)):
+                    for p, b in zip(parts, got5[:-1]):
+                        out[p] = b
+                    extras.append(dict(got5[-1], hint="hand-grip"))
+                    report["rows"].append({"row": row, "parts": len(parts), "found": len(members), "joined": 0, "split": 0,
+                                           "dropped": [], "extra": "hand-grip"})
+                    continue
+        got, info = resolve_row(members, len(parts), lab, w)
+        if got is None:
+            raise SheetError(f"{words.get(row, row).capitalize()}: found {info['found']} of {len(parts)} parts. "
+                             "Make the sheet again, or fix the missing part with Fix this part.")
+        for p, b in zip(parts, got):
+            out[p] = b
+        report["rows"].append({"row": row, "parts": len(parts), "found": len(members), "joined": info["joined"],
+                               "split": info["split"], "dropped": info["dropped"]})
+    if extras:
+        named = name_extras(rgb, lab, out, extras)
+        out.update(named)
+        report["extras"] = sorted(named)
+        report["layout"] = name
+    return out, lab, report
+
+
+def _mean_color(rgb, lab, blob):
+    m = np.isin(lab, blob["labels"])
+    px = rgb[m].astype(np.float64)
+    if px.size == 0:
+        return np.zeros(3)
+    px = px / 255.0 if px.max() > 1.5 else px
+    dark = px.mean(axis=1) < 0.25                      # the outline is the same everywhere: compare the fills
+    return (px[~dark] if (~dark).sum() > 10 else px).mean(axis=0)
+
+
+def name_extras(rgb, lab, found, extras):
+    """The extra parts (hub batch 5) -> {part name: blob}: a grip hand is the size and colors of the hands; the lower
+    part of a coat or skirt has the torso's colors and is about as wide; anything else is a prop (prop, prop-2, …)."""
+    hands = [found[p] for p in ("hand-relaxed", "hand-point", "hand-open", "hand-fist") if p in found]
+    torso = found.get("torso-front")
+    hand_col = np.mean([_mean_color(rgb, lab, b) for b in hands], axis=0) if hands else None
+    hand_area = float(np.median([b["area"] for b in hands])) if hands else None
+    torso_col = _mean_color(rgb, lab, torso) if torso else None
+    torso_w = (torso["box"][2] - torso["box"][0]) if torso else None
+    scores = []
+    for i, b in enumerate(extras):
+        col = _mean_color(rgb, lab, b)
+        bw, bh = b["box"][2] - b["box"][0], b["box"][3] - b["box"][1]
+        if b.get("hint") == "hand-grip":
+            scores.append((0.0, i, "hand-grip"))
+            continue
+        if hand_col is not None and hand_area and 0.4 * hand_area <= b["area"] <= 2.5 * hand_area:
+            scores.append((float(np.linalg.norm(col - hand_col)), i, "hand-grip"))
+        if torso_col is not None and torso_w and bw >= 0.6 * torso_w and bh >= 0.35 * bw:
+            scores.append((float(np.linalg.norm(col - torso_col)), i, "coat-lower"))
+    out, used = {}, set()
+    for dist, i, kind in sorted(scores):
+        if i in used or kind in out or dist > 0.22:
+            continue
+        out[kind] = extras[i]
+        used.add(i)
+    k = 0
+    for i, b in enumerate(extras):
+        if i in used:
+            continue
+        k += 1
+        out["prop" if k == 1 else f"prop-{k}"] = b
+    return {n: {kk: v for kk, v in b.items() if kk != "hint"} for n, b in out.items()}
+
+
+def cut_blob(rgb, lab, blob, pad=rc.PAD):
+    """One found part -> float RGBA (0-1), its box on the sheet (with the margin)."""
+    h, w = rgb.shape[:2]
+    x0, y0, x1, y1 = blob["box"]
+    x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(w, x1 + pad), min(h, y1 + pad)
+    crop = rgb[y0:y1, x0:x1]
+    sub = lab[y0:y1, x0:x1]
+    own = np.isin(sub, blob["labels"])
+    bg = rc.background(crop)
+    # what is not this part (another part reaching into the margin) is background
+    keep = ndi.binary_fill_holes(ndi.binary_dilation(own, iterations=2))
+    other = (sub > 0) & ~own
+    theirs = None
+    if other.any():
+        # a neighbour drawn close (or touching, and split off) keeps its own pixels and its soft edge:
+        # whatever is nearer to it than to this part is not this part's, not even as a faint edge
+        theirs = ndi.distance_transform_edt(~own) > ndi.distance_transform_edt(~other)
+        keep &= ~theirs
+    bg = bg | ~keep
+    rgba = rc.unmatte(crop, bg)
+    if theirs is not None:
+        rgba[theirs, 3] = 0.0
+    return rgba, [x0, y0, x1, y1]
+
+
+def _lid_right_lower(rgba):
+    """Is an eye's upper edge (its lid) lower on the right than on the left?"""
+    a = rgba[..., 3] > 0.5
+    cols = np.where(a.any(axis=0))[0]
+    if cols.size < 6:
+        return None
+    k = max(2, cols.size // 4)
+    top = lambda cs: float(np.mean([np.argmax(a[:, c]) for c in cs]))      # noqa: E731
+    left, right = top(cols[:k]), top(cols[-k:])
+    if abs(right - left) < 1.0:
+        return None
+    return right > left
+
+
+def orient(part, rgba):
+    """Brows are stored as the left brow on screen: angry slants down to the right (toward the nose),
+    worried up to the right. Eyes too, as the left eye on screen: an angry eye's lid comes down toward
+    the nose (the right), a sad eye's droops toward the outer corner (the left). One drawn the other way
+    is mirrored (ChatGPT draws them either way)."""
+    if part in ("eye-angry", "eye-sad"):
+        rl = _lid_right_lower(rgba)
+        if rl is None:
+            return rgba
+        return rgba[:, ::-1] if rl != (part == "eye-angry") else rgba
+    if part not in ("brow-angry", "brow-worried"):
+        return rgba
+    a = rgba[..., 3] > 0.5
+    cols = np.where(a.any(axis=0))[0]
+    if cols.size < 6:
+        return rgba
+    k = max(2, cols.size // 6)
+    ys = np.arange(a.shape[0])[:, None]
+
+    def mid(cs):
+        m = a[:, cs]
+        return float((ys * m).sum() / max(1, m.sum()))
+
+    left, right = mid(cols[:k]), mid(cols[-k:])
+    right_lower = right > left
+    want_right_lower = part == "brow-angry"
+    return rgba[:, ::-1] if right_lower != want_right_lower else rgba
+
+
+def cut_sheet(rgb, layout=None, words=None):
+    """A whole sheet (uint8 RGB) -> ({part: float RGBA}, report). `words`: the rows' names for a custom layout's messages."""
+    rgb = whiten(rgb)
+    found, lab, report = assign(rgb, layout, words)
+    pieces = {}
+    report["parts"] = {}
+    for part, blob in found.items():
+        rgba, box = cut_blob(rgb, lab, blob)
+        rgba = orient(part, rgba)
+        pieces[part] = rgba
+        report["parts"][part] = {"box": box, "size": [rgba.shape[1], rgba.shape[0]], "halo": round(rc.halo_score(rgba), 1)}
+    return pieces, report
+
+
+TORSO_LAYOUT = (("torsos", ("torso-front", "torso-side")),)
+
+
+def cut_torsos(rgb, like=None):
+    """A "torso with neck" picture (Upload rig's optional second image): the two torsos, front then three-quarter,
+    left to right, each with its neck drawn in front of the collar's inside. `like` = the sheet's own two torsos:
+    each new one is scaled to its body width (the jacket, not the neck), so it fits the sheet's arms and legs.
+    -> ({"torso-front": RGBA, "torso-side": RGBA}, report) or SheetError."""
+    rgb = whiten(rgb)
+    found, lab, rep = assign(rgb, TORSO_LAYOUT)
+    out, scales = {}, {}
+    for part, blob in found.items():
+        rgba, _box = cut_blob(rgb, lab, blob)
+        if like and part in like:
+            k = _body_w(like[part]) / max(1.0, _body_w(rgba))
+            if abs(k - 1.0) > 0.01:
+                rgba = _resize(rgba, k)
+            scales[part] = round(float(k), 4)
+        out[part] = rgba
+    return out, {"layout": "torsos", "scales": scales}
+
+
+def _body_w(rgba):
+    """A torso's body width: the median row width over its middle half (the jacket, not a neck or a hem)."""
+    a = np.asarray(rgba)
+    m = a[..., 3] > (0.5 if a.dtype != np.uint8 else 127)
+    ys = np.where(m.any(axis=1))[0]
+    widths = m[ys[0]:ys[-1] + 1].sum(axis=1)
+    mid = widths[len(widths) // 4: 3 * len(widths) // 4 + 1]
+    return float(np.median(mid if mid.size else widths))
+
+
+def _resize(rgba, k):
+    a = np.asarray(rgba, dtype=np.float64)
+    if a.max() > 1.0 + 1e-6:
+        a = a / 255.0
+    h, w = a.shape[:2]
+    nh, nw = max(1, int(round(h * k))), max(1, int(round(w * k)))
+    pre = np.concatenate([a[..., :3] * a[..., 3:4], a[..., 3:4]], axis=2)
+    if k < 1:
+        pre = ndi.gaussian_filter(pre, sigma=(0.5 * (1 / k - 1), 0.5 * (1 / k - 1), 0))
+    o = np.stack([ndi.zoom(pre[..., c], (nh / h, nw / w), order=1, mode="nearest", grid_mode=True) for c in range(4)], axis=2)
+    o = np.clip(o, 0, 1)
+    al = o[..., 3:4]
+    return np.concatenate([np.where(al > 1e-4, o[..., :3] / np.maximum(al, 1e-4), 0.0), al], axis=2)
+
+
+def cut_single(rgb, part=None):
+    """A picture of one part (Fix this part) -> float RGBA of the biggest drawing on it (nearby marks joined)."""
+    rgb = whiten(rgb)
+    fg = foreground(rgb)
+    if fg.mean() < 0.002:
+        raise SheetError("The picture looks empty. Upload a picture of the part on a white background.")
+    items, lab = blobs(fg, max(3, 0.02 * rgb.shape[1]))
+    big = max(items, key=lambda b: b["area"])
+    rgba, _ = cut_blob(rgb, lab, big)
+    return orient(part, rgba) if part else rgba
+
+
+def read_sheet(path):
+    """A sheet picture -> uint8 RGB (a transparent picture is put on white)."""
+    return png_io.flatten_on_white(png_io.read_rgba(path))
+
+
+def save_pieces(pieces, out_dir, report=None):
+    os.makedirs(out_dir, exist_ok=True)
+    for part, rgba in pieces.items():
+        png_io.write_png(os.path.join(out_dir, f"{part}.png"), rgba)
+    if report is not None:
+        with open(os.path.join(out_dir, "cut.json"), "w", encoding="utf-8") as fh:
+            json.dump(dict(report, schema=SCHEMA, generated_by="tools/parts_sheet.py cut"), fh, indent=1)
+            fh.write("\n")
+
+
+def sheet_json():
+    """The layout and the exact prompts, for the Hub (its Copy prompt button and its OpenAI calls use these texts)."""
+    return {"schema": SCHEMA, "generated_by": "tools/parts_sheet.py json (do not edit; edit tools/parts_sheet.py)",
+            "size": [1024, 1536], "layout": "v3", "rows": [{"row": r, "words": ROW_WORDS[r], "parts": list(ps)} for r, ps in LAYOUT],
+            "parts": {p: PART_WORDS[p] for p in ALL_PARTS}, "mouths": [m.upper() for m in MOUTHS],
+            "prompt": PROMPT, "part_prompt": PART_PROMPT, "concept_prompt": CONCEPT_PROMPT, "torso_prompt": TORSO_PROMPT,
+            "defaults": {"look": "as described by the channel's cast card",
+                         "style": "flat 2D cartoon with clean dark outlines, matching the channel's style images"},
+            "quadruped": _quadruped_json()}
+
+
+def _quadruped_json():
+    """An animal on four legs (hub batch 1): its own rows and prompt, and the words that make a cast card an animal."""
+    import quadruped as q          # (it imports this module)
+    return {"rows": [{"row": r, "words": q.ROW_WORDS[r], "parts": list(p)} for r, p in q.LAYOUT], "prompt": q.PROMPT,
+            "defaults": {"look": "as described by the channel's cast card",
+                         "style": "flat 2D cartoon with clean outlines, matching the channel's style images"},
+            "animal_words": list(q.ANIMAL_WORDS), "person_words": list(q.PERSON_WORDS)}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("prompt")
+    p.add_argument("--name")
+    p.add_argument("--look")
+    p.add_argument("--style")
+    c = sub.add_parser("cut")
+    c.add_argument("sheet")
+    c.add_argument("--out", required=True)
+    o = sub.add_parser("part")
+    o.add_argument("picture")
+    o.add_argument("part", choices=PARTS)
+    o.add_argument("--out", required=True)
+    j = sub.add_parser("json")
+    j.add_argument("--out", required=True)
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "json":
+            with open(a.out, "w", encoding="utf-8") as fh:
+                json.dump(sheet_json(), fh, indent=1, ensure_ascii=False)
+                fh.write("\n")
+            print(a.out)
+            return 0
+        if a.cmd == "prompt":
+            print(prompt(a.name, a.look, a.style))
+            return 0
+        if a.cmd == "cut":
+            pieces, report = cut_sheet(read_sheet(a.sheet))
+            save_pieces(pieces, a.out, report)
+            print(json.dumps({"parts": len(pieces), "out": a.out, "rows": report["rows"]}, indent=1))
+            return 0
+        rgba = cut_single(read_sheet(a.picture), a.part)
+        save_pieces({a.part: rgba}, a.out)
+        print(json.dumps({"part": a.part, "size": [rgba.shape[1], rgba.shape[0]]}))
+        return 0
+    except (SheetError, png_io.ImageError) as e:
+        print(json.dumps({"error": str(e)}))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,1017 @@
+{
+ "generated_by": "tools/rig_cutout.py cut",
+ "skin_target": [
+  214.0,
+  149.0,
+  110.0
+ ],
+ "skin_sheets": {
+  "torso-v2": [
+   207.0,
+   136.0,
+   102.0
+  ],
+  "arms": [
+   210.0,
+   144.0,
+   101.0
+  ],
+  "head-face": [
+   213.0,
+   147.0,
+   111.0
+  ]
+ },
+ "pieces": [
+  {
+   "piece": "ref-front",
+   "sheet": "full-look",
+   "box": [
+    182,
+    5,
+    507,
+    1020
+   ],
+   "size": [
+    325,
+    1015
+   ],
+   "halo": 12.7
+  },
+  {
+   "piece": "ref-three-quarter",
+   "sheet": "full-look",
+   "box": [
+    594,
+    6,
+    902,
+    1020
+   ],
+   "size": [
+    308,
+    1014
+   ],
+   "halo": 13.5
+  },
+  {
+   "piece": "ref-side",
+   "sheet": "full-look",
+   "box": [
+    1019,
+    10,
+    1322,
+    1018
+   ],
+   "size": [
+    303,
+    1008
+   ],
+   "halo": 12.8
+  },
+  {
+   "piece": "torso-front",
+   "sheet": "torso-v2",
+   "box": [
+    146,
+    150,
+    645,
+    863
+   ],
+   "size": [
+    499,
+    713
+   ],
+   "halo": 0.9
+  },
+  {
+   "piece": "hips-front",
+   "sheet": "body-legs",
+   "box": [
+    863,
+    288,
+    1124,
+    496
+   ],
+   "size": [
+    261,
+    208
+   ],
+   "halo": 1.0
+  },
+  {
+   "piece": "thigh-front-1",
+   "sheet": "body-legs",
+   "box": [
+    243,
+    587,
+    382,
+    892
+   ],
+   "size": [
+    139,
+    305
+   ],
+   "halo": 1.9
+  },
+  {
+   "piece": "shin-front-1",
+   "sheet": "body-legs",
+   "box": [
+    513,
+    587,
+    623,
+    994
+   ],
+   "size": [
+    110,
+    407
+   ],
+   "halo": 1.0
+  },
+  {
+   "piece": "thigh-front-2",
+   "sheet": "body-legs",
+   "box": [
+    854,
+    587,
+    991,
+    892
+   ],
+   "size": [
+    137,
+    305
+   ],
+   "halo": 1.6
+  },
+  {
+   "piece": "shin-front-2",
+   "sheet": "body-legs",
+   "box": [
+    1149,
+    587,
+    1259,
+    994
+   ],
+   "size": [
+    110,
+    407
+   ],
+   "halo": 1.0
+  },
+  {
+   "piece": "upper-arm-1",
+   "sheet": "arms",
+   "box": [
+    152,
+    65,
+    318,
+    532
+   ],
+   "size": [
+    166,
+    467
+   ],
+   "halo": 1.8
+  },
+  {
+   "piece": "forearm-1",
+   "sheet": "arms",
+   "box": [
+    498,
+    117,
+    658,
+    519
+   ],
+   "size": [
+    160,
+    402
+   ],
+   "halo": 0.9
+  },
+  {
+   "piece": "upper-arm-2",
+   "sheet": "arms",
+   "box": [
+    883,
+    65,
+    1048,
+    532
+   ],
+   "size": [
+    165,
+    467
+   ],
+   "halo": 2.4
+  },
+  {
+   "piece": "forearm-2",
+   "sheet": "arms",
+   "box": [
+    1220,
+    117,
+    1379,
+    519
+   ],
+   "size": [
+    159,
+    402
+   ],
+   "halo": 0.9
+  },
+  {
+   "piece": "hand-relaxed",
+   "sheet": "arms",
+   "box": [
+    48,
+    694,
+    185,
+    940
+   ],
+   "size": [
+    137,
+    246
+   ],
+   "halo": 0.9
+  },
+  {
+   "piece": "hand-point",
+   "sheet": "arms",
+   "box": [
+    238,
+    746,
+    470,
+    882
+   ],
+   "size": [
+    232,
+    136
+   ],
+   "halo": 0.6
+  },
+  {
+   "piece": "hand-open",
+   "sheet": "arms",
+   "box": [
+    502,
+    677,
+    729,
+    922
+   ],
+   "size": [
+    227,
+    245
+   ],
+   "halo": 1.0
+  },
+  {
+   "piece": "hand-fist",
+   "sheet": "arms",
+   "box": [
+    766,
+    741,
+    916,
+    911
+   ],
+   "size": [
+    150,
+    170
+   ],
+   "halo": 0.0
+  },
+  {
+   "piece": "hand-pen",
+   "sheet": "arms",
+   "box": [
+    950,
+    692,
+    1155,
+    916
+   ],
+   "size": [
+    205,
+    224
+   ],
+   "halo": 0.0
+  },
+  {
+   "piece": "hand-clipboard",
+   "sheet": "arms",
+   "box": [
+    1184,
+    678,
+    1490,
+    925
+   ],
+   "size": [
+    306,
+    247
+   ],
+   "halo": 1.6
+  },
+  {
+   "piece": "head-front",
+   "sheet": "head-face",
+   "box": [
+    258,
+    21,
+    744,
+    509
+   ],
+   "size": [
+    486,
+    488
+   ],
+   "halo": 8.7
+  },
+  {
+   "piece": "head-three-quarter",
+   "sheet": "head-face",
+   "box": [
+    813,
+    21,
+    1276,
+    509
+   ],
+   "size": [
+    463,
+    488
+   ],
+   "halo": 8.6
+  },
+  {
+   "piece": "eye-neutral-1",
+   "sheet": "head-face",
+   "box": [
+    28,
+    565,
+    123,
+    636
+   ],
+   "size": [
+    95,
+    71
+   ],
+   "halo": 3.0
+  },
+  {
+   "piece": "eye-neutral-2",
+   "sheet": "head-face",
+   "box": [
+    131,
+    566,
+    226,
+    636
+   ],
+   "size": [
+    95,
+    70
+   ],
+   "halo": 2.0
+  },
+  {
+   "piece": "eye-half-1",
+   "sheet": "head-face",
+   "box": [
+    249,
+    565,
+    342,
+    635
+   ],
+   "size": [
+    93,
+    70
+   ],
+   "halo": 4.0
+  },
+  {
+   "piece": "eye-half-2",
+   "sheet": "head-face",
+   "box": [
+    350,
+    565,
+    443,
+    635
+   ],
+   "size": [
+    93,
+    70
+   ],
+   "halo": 4.0
+  },
+  {
+   "piece": "eye-closed-1",
+   "sheet": "head-face",
+   "box": [
+    465,
+    570,
+    557,
+    632
+   ],
+   "size": [
+    92,
+    62
+   ],
+   "halo": 4.0
+  },
+  {
+   "piece": "eye-closed-2",
+   "sheet": "head-face",
+   "box": [
+    565,
+    570,
+    657,
+    632
+   ],
+   "size": [
+    92,
+    62
+   ],
+   "halo": 3.0
+  },
+  {
+   "piece": "eye-wide-1",
+   "sheet": "head-face",
+   "box": [
+    679,
+    562,
+    767,
+    640
+   ],
+   "size": [
+    88,
+    78
+   ],
+   "halo": 3.0
+  },
+  {
+   "piece": "eye-wide-2",
+   "sheet": "head-face",
+   "box": [
+    774,
+    562,
+    862,
+    640
+   ],
+   "size": [
+    88,
+    78
+   ],
+   "halo": 3.0
+  },
+  {
+   "piece": "eye-narrow-1",
+   "sheet": "head-face",
+   "box": [
+    885,
+    571,
+    977,
+    633
+   ],
+   "size": [
+    92,
+    62
+   ],
+   "halo": 3.0
+  },
+  {
+   "piece": "eye-narrow-2",
+   "sheet": "head-face",
+   "box": [
+    985,
+    571,
+    1077,
+    633
+   ],
+   "size": [
+    92,
+    62
+   ],
+   "halo": 3.0
+  },
+  {
+   "piece": "eye-look-left-1",
+   "sheet": "head-face",
+   "box": [
+    1101,
+    565,
+    1194,
+    633
+   ],
+   "size": [
+    93,
+    68
+   ],
+   "halo": 3.0
+  },
+  {
+   "piece": "eye-look-left-2",
+   "sheet": "head-face",
+   "box": [
+    1202,
+    565,
+    1295,
+    634
+   ],
+   "size": [
+    93,
+    69
+   ],
+   "halo": 3.0
+  },
+  {
+   "piece": "eye-look-right-1",
+   "sheet": "head-face",
+   "box": [
+    1318,
+    563,
+    1411,
+    633
+   ],
+   "size": [
+    93,
+    70
+   ],
+   "halo": 2.0
+  },
+  {
+   "piece": "eye-look-right-2",
+   "sheet": "head-face",
+   "box": [
+    1420,
+    563,
+    1513,
+    633
+   ],
+   "size": [
+    93,
+    70
+   ],
+   "halo": 3.0
+  },
+  {
+   "piece": "brow-neutral-1",
+   "sheet": "head-face",
+   "box": [
+    47,
+    742,
+    160,
+    785
+   ],
+   "size": [
+    113,
+    43
+   ],
+   "halo": 5.4
+  },
+  {
+   "piece": "brow-neutral-2",
+   "sheet": "head-face",
+   "box": [
+    178,
+    742,
+    292,
+    785
+   ],
+   "size": [
+    114,
+    43
+   ],
+   "halo": 5.0
+  },
+  {
+   "piece": "brow-raised-1",
+   "sheet": "head-face",
+   "box": [
+    347,
+    725,
+    452,
+    782
+   ],
+   "size": [
+    105,
+    57
+   ],
+   "halo": 4.8
+  },
+  {
+   "piece": "brow-raised-2",
+   "sheet": "head-face",
+   "box": [
+    480,
+    724,
+    585,
+    780
+   ],
+   "size": [
+    105,
+    56
+   ],
+   "halo": 3.1
+  },
+  {
+   "piece": "brow-angry-1",
+   "sheet": "head-face",
+   "box": [
+    640,
+    742,
+    762,
+    797
+   ],
+   "size": [
+    122,
+    55
+   ],
+   "halo": 5.9
+  },
+  {
+   "piece": "brow-angry-2",
+   "sheet": "head-face",
+   "box": [
+    771,
+    742,
+    891,
+    798
+   ],
+   "size": [
+    120,
+    56
+   ],
+   "halo": 8.4
+  },
+  {
+   "piece": "brow-skeptical-1",
+   "sheet": "head-face",
+   "box": [
+    947,
+    744,
+    1062,
+    783
+   ],
+   "size": [
+    115,
+    39
+   ],
+   "halo": 5.9
+  },
+  {
+   "piece": "brow-skeptical-2",
+   "sheet": "head-face",
+   "box": [
+    1075,
+    725,
+    1183,
+    774
+   ],
+   "size": [
+    108,
+    49
+   ],
+   "halo": 5.2
+  },
+  {
+   "piece": "brow-worried-1",
+   "sheet": "head-face",
+   "box": [
+    1243,
+    735,
+    1358,
+    792
+   ],
+   "size": [
+    115,
+    57
+   ],
+   "halo": 7.2
+  },
+  {
+   "piece": "brow-worried-2",
+   "sheet": "head-face",
+   "box": [
+    1377,
+    736,
+    1490,
+    792
+   ],
+   "size": [
+    113,
+    56
+   ],
+   "halo": 5.5
+  },
+  {
+   "piece": "mouth-ah",
+   "sheet": "head-face",
+   "box": [
+    52,
+    891,
+    152,
+    987
+   ],
+   "size": [
+    100,
+    96
+   ],
+   "halo": 1.5
+  },
+  {
+   "piece": "mouth-wide",
+   "sheet": "head-face",
+   "box": [
+    198,
+    905,
+    311,
+    977
+   ],
+   "size": [
+    113,
+    72
+   ],
+   "halo": 1.5
+  },
+  {
+   "piece": "mouth-oh",
+   "sheet": "head-face",
+   "box": [
+    362,
+    888,
+    439,
+    988
+   ],
+   "size": [
+    77,
+    100
+   ],
+   "halo": 1.9
+  },
+  {
+   "piece": "mouth-oo",
+   "sheet": "head-face",
+   "box": [
+    508,
+    904,
+    571,
+    975
+   ],
+   "size": [
+    63,
+    71
+   ],
+   "halo": 2.3
+  },
+  {
+   "piece": "mouth-mbp",
+   "sheet": "head-face",
+   "box": [
+    630,
+    925,
+    740,
+    946
+   ],
+   "size": [
+    110,
+    21
+   ],
+   "halo": 3.2
+  },
+  {
+   "piece": "mouth-ee",
+   "sheet": "head-face",
+   "box": [
+    779,
+    908,
+    887,
+    950
+   ],
+   "size": [
+    108,
+    42
+   ],
+   "halo": 0.3
+  },
+  {
+   "piece": "mouth-eh",
+   "sheet": "head-face",
+   "box": [
+    933,
+    903,
+    1036,
+    970
+   ],
+   "size": [
+    103,
+    67
+   ],
+   "halo": 1.5
+  },
+  {
+   "piece": "mouth-rest",
+   "sheet": "head-face",
+   "box": [
+    1083,
+    925,
+    1188,
+    950
+   ],
+   "size": [
+    105,
+    25
+   ],
+   "halo": 2.2
+  },
+  {
+   "piece": "mouth-smile",
+   "sheet": "head-face",
+   "box": [
+    1232,
+    915,
+    1346,
+    957
+   ],
+   "size": [
+    114,
+    42
+   ],
+   "halo": 2.8
+  },
+  {
+   "piece": "mouth-frown",
+   "sheet": "head-face",
+   "box": [
+    1387,
+    911,
+    1498,
+    948
+   ],
+   "size": [
+    111,
+    37
+   ],
+   "halo": 1.1
+  },
+  {
+   "piece": "skirt-front",
+   "sheet": "coat-34",
+   "box": [
+    137,
+    183,
+    502,
+    517
+   ],
+   "size": [
+    365,
+    334
+   ],
+   "halo": 0.8
+  },
+  {
+   "piece": "skirt-front-1",
+   "sheet": "coat-34",
+   "box": [
+    137,
+    183,
+    324,
+    517
+   ],
+   "size": [
+    187,
+    334
+   ],
+   "halo": 0.9
+  },
+  {
+   "piece": "skirt-front-2",
+   "sheet": "coat-34",
+   "box": [
+    312,
+    183,
+    502,
+    517
+   ],
+   "size": [
+    190,
+    334
+   ],
+   "halo": 0.8
+  },
+  {
+   "piece": "torso-three-quarter",
+   "sheet": "torso-v2",
+   "box": [
+    899,
+    149,
+    1388,
+    869
+   ],
+   "size": [
+    489,
+    720
+   ],
+   "halo": 0.9
+  },
+  {
+   "piece": "skirt-three-quarter",
+   "sheet": "coat-34",
+   "box": [
+    1033,
+    182,
+    1375,
+    521
+   ],
+   "size": [
+    342,
+    339
+   ],
+   "halo": 0.9
+  },
+  {
+   "piece": "skirt-three-quarter-1",
+   "sheet": "coat-34",
+   "box": [
+    1033,
+    182,
+    1246,
+    521
+   ],
+   "size": [
+    213,
+    339
+   ],
+   "halo": 1.9
+  },
+  {
+   "piece": "skirt-three-quarter-2",
+   "sheet": "coat-34",
+   "box": [
+    1234,
+    182,
+    1375,
+    521
+   ],
+   "size": [
+    141,
+    339
+   ],
+   "halo": 0.0
+  },
+  {
+   "piece": "thigh-three-quarter-1",
+   "sheet": "coat-34",
+   "box": [
+    212,
+    576,
+    361,
+    889
+   ],
+   "size": [
+    149,
+    313
+   ],
+   "halo": 2.0
+  },
+  {
+   "piece": "shin-three-quarter-1",
+   "sheet": "coat-34",
+   "box": [
+    522,
+    571,
+    670,
+    990
+   ],
+   "size": [
+    148,
+    419
+   ],
+   "halo": 1.0
+  },
+  {
+   "piece": "thigh-three-quarter-2",
+   "sheet": "coat-34",
+   "box": [
+    839,
+    576,
+    991,
+    890
+   ],
+   "size": [
+    152,
+    314
+   ],
+   "halo": 2.0
+  },
+  {
+   "piece": "shin-three-quarter-2",
+   "sheet": "coat-34",
+   "box": [
+    1146,
+    571,
+    1303,
+    988
+   ],
+   "size": [
+    157,
+    417
+   ],
+   "halo": 1.0
+  }
+ ]
+}

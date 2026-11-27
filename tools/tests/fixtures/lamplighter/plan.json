@@ -1,0 +1,720 @@
+{
+ "schema": "ytch.plan/1",
+ "video": {
+  "title": "Paid to Light the City",
+  "look": {
+   "id": null,
+   "name": "Kit default look"
+  },
+  "copy_pacing": false,
+  "target_length_s": 184,
+  "audience_promise": "You will know who the lamplighters were, what the job paid, and why it vanished.",
+  "emotional_arc": {
+   "start": "curious",
+   "peak": "loss as the switch replaces him",
+   "end": "quiet respect"
+  }
+ },
+ "hook": {
+  "visual_0_2s": "A ladder silhouette against an unlit lamp post at dusk.",
+  "question_0_5s": "Why would a city pay a man to climb ladders all night?",
+  "promise_by_30s": "By the end you'll know who they were, what it paid, and why it vanished."
+ },
+ "beats": [
+  {
+   "at_s": 0,
+   "type": "question",
+   "change": "Why pay a man to climb all night?"
+  },
+  {
+   "at_s": 12.9,
+   "type": "pattern_break",
+   "change": "Dawn: every flame goes out."
+  },
+  {
+   "at_s": 30.2,
+   "type": "reveal",
+   "change": "Darkness was dangerous."
+  },
+  {
+   "at_s": 61.2,
+   "type": "pattern_break",
+   "change": "Under a minute per lamp."
+  },
+  {
+   "at_s": 75.0,
+   "type": "escalation",
+   "change": "Every night, every weather."
+  },
+  {
+   "at_s": 104.6,
+   "type": "reveal",
+   "change": "Gas changes the job."
+  },
+  {
+   "at_s": 121.5,
+   "type": "reveal",
+   "change": "One switch lights the street."
+  },
+  {
+   "at_s": 129.5,
+   "type": "escalation",
+   "change": "No ladder, no man."
+  },
+  {
+   "at_s": 150.2,
+   "type": "payoff",
+   "change": "The three answers."
+  },
+  {
+   "at_s": 178.8,
+   "type": "pattern_break",
+   "change": "The opening image returns."
+  }
+ ],
+ "open_loops": [
+  {
+   "id": "Q1",
+   "question": "Who were they?",
+   "opened_at_s": 23.7,
+   "closed_at_s": 150.2
+  },
+  {
+   "id": "Q2",
+   "question": "What did it pay?",
+   "opened_at_s": 23.7,
+   "closed_at_s": 157.5
+  },
+  {
+   "id": "Q3",
+   "question": "Why did it vanish?",
+   "opened_at_s": 23.7,
+   "closed_at_s": 163.9
+  }
+ ],
+ "chapters": [
+  {
+   "id": "C1",
+   "title": "The job",
+   "start_s": 0,
+   "end_s": 92.0
+  },
+  {
+   "id": "C2",
+   "title": "The switch",
+   "start_s": 92.0,
+   "end_s": 184.0
+  }
+ ],
+ "scenes": [
+  {
+   "id": "S1",
+   "chapter_id": "C1",
+   "script_line_ids": [
+    "L001"
+   ],
+   "start_s": 0,
+   "end_s": 5.0,
+   "set": "Dark street at dusk",
+   "continuity": {
+    "from_previous": "none"
+   },
+   "camera": {
+    "start_framing": "black frame, one ladder silhouette",
+    "end_framing": "ladder against a lamp post",
+    "move": "slow push in",
+    "speed_curve": "ease_out"
+   },
+   "energy": 3,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "walks in with the ladder"
+    }
+   ],
+   "props": [
+    "ladder"
+   ],
+   "on_screen_text": [
+    {
+     "text": "Paid to climb all night?",
+     "at_s": 0.6
+    }
+   ],
+   "music_cue": "low pulse, single held note",
+   "sfx": [],
+   "story_reason": "Opens on the question the video answers."
+  },
+  {
+   "id": "S2",
+   "chapter_id": "C1",
+   "script_line_ids": [
+    "L002",
+    "L003",
+    "L004"
+   ],
+   "start_s": 5.0,
+   "end_s": 15.5,
+   "set": "Row of lamp posts",
+   "continuity": {
+    "from_previous": "camera_travel"
+   },
+   "camera": {
+    "start_framing": "wide on the street",
+    "end_framing": "follow the lamplighter post to post",
+    "move": "track right",
+    "speed_curve": "linear"
+   },
+   "energy": 2,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "climbs, lights, climbs down"
+    }
+   ],
+   "props": [
+    "ladder",
+    "lamp posts"
+   ],
+   "on_screen_text": [],
+   "music_cue": null,
+   "sfx": [],
+   "story_reason": "Shows the routine so the viewer feels its repetition."
+  },
+  {
+   "id": "S3",
+   "chapter_id": "C1",
+   "script_line_ids": [
+    "L006"
+   ],
+   "start_s": 15.5,
+   "end_s": 23.6,
+   "set": "Charleston harbor street, 18th-century",
+   "continuity": {
+    "from_previous": "morph"
+   },
+   "camera": {
+    "start_framing": "lamp flame close-up",
+    "end_framing": "wide on the town, map label",
+    "move": "pull back",
+    "speed_curve": "ease_in_out"
+   },
+   "energy": 2,
+   "characters": [],
+   "props": [
+    "map pin"
+   ],
+   "on_screen_text": [
+    {
+     "text": "Charleston",
+     "at_s": 16.1
+    }
+   ],
+   "music_cue": null,
+   "sfx": [],
+   "story_reason": "Anchors the job to the one sourced city."
+  },
+  {
+   "id": "S4",
+   "chapter_id": "C1",
+   "script_line_ids": [
+    "L007"
+   ],
+   "start_s": 23.6,
+   "end_s": 30.0,
+   "set": "Charleston street at night",
+   "continuity": {
+    "from_previous": "camera_travel"
+   },
+   "camera": {
+    "start_framing": "wide on the town",
+    "end_framing": "the lamplighter's face, lit from below",
+    "move": "push in",
+    "speed_curve": "ease_in"
+   },
+   "energy": 3,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "looks up at the lamp"
+    }
+   ],
+   "props": [
+    "lit lamp"
+   ],
+   "on_screen_text": [
+    {
+     "text": "Who? What pay? Why gone?",
+     "at_s": 24.2
+    }
+   ],
+   "music_cue": "pulse rises",
+   "sfx": [],
+   "story_reason": "States the promise while the viewer is still curious."
+  },
+  {
+   "id": "S5",
+   "chapter_id": "C1",
+   "script_line_ids": [
+    "L008",
+    "L009"
+   ],
+   "start_s": 30.0,
+   "end_s": 40.4,
+   "set": "Unlit street",
+   "continuity": {
+    "from_previous": "match_cut"
+   },
+   "camera": {
+    "start_framing": "the lamplighter's face",
+    "end_framing": "dark street, carriages",
+    "move": "hold",
+    "speed_curve": "hold"
+   },
+   "energy": 3,
+   "characters": [],
+   "props": [
+    "carriage"
+   ],
+   "on_screen_text": [],
+   "music_cue": "drop to low strings",
+   "sfx": [
+    {
+     "cue": "carriage wheels pass",
+     "at_s": 36.5
+    }
+   ],
+   "story_reason": "Shows why darkness was a problem."
+  },
+  {
+   "id": "S6",
+   "chapter_id": "C1",
+   "script_line_ids": [
+    "L010",
+    "L011",
+    "L012"
+   ],
+   "start_s": 40.4,
+   "end_s": 61.0,
+   "set": "Workbench under a lamp",
+   "continuity": {
+    "from_previous": "camera_travel"
+   },
+   "camera": {
+    "start_framing": "lamp post",
+    "end_framing": "close-up on the pole's flame and hook",
+    "move": "crane down",
+    "speed_curve": "ease_in_out"
+   },
+   "energy": 2,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "opens the glass door with the hook"
+    }
+   ],
+   "props": [
+    "lamp post",
+    "pole with wick and hook"
+   ],
+   "on_screen_text": [
+    {
+     "text": "One pole: a flame and a hook",
+     "at_s": 47.0
+    }
+   ],
+   "music_cue": null,
+   "sfx": [
+    {
+     "cue": "glass door click",
+     "at_s": 55.0
+    }
+   ],
+   "story_reason": "Explains the tool clearly enough to remember."
+  },
+  {
+   "id": "S7",
+   "chapter_id": "C1",
+   "script_line_ids": [
+    "L013",
+    "L014",
+    "L015"
+   ],
+   "start_s": 61.0,
+   "end_s": 81.3,
+   "set": "Street in rain, then snow",
+   "continuity": {
+    "from_previous": "camera_travel"
+   },
+   "camera": {
+    "start_framing": "close-up on the wick",
+    "end_framing": "wide on a street in snow",
+    "move": "pan left",
+    "speed_curve": "ease_in_out"
+   },
+   "energy": 3,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "lights a lamp without stopping"
+    }
+   ],
+   "props": [
+    "oil can"
+   ],
+   "on_screen_text": [
+    {
+     "text": "Under a minute per lamp",
+     "at_s": 61.6
+    }
+   ],
+   "music_cue": "steady rhythm, light percussion",
+   "sfx": [],
+   "story_reason": "Builds respect for the work before it is lost."
+  },
+  {
+   "id": "S8",
+   "chapter_id": "C1",
+   "script_line_ids": [
+    "L016",
+    "L017"
+   ],
+   "start_s": 81.3,
+   "end_s": 92.0,
+   "set": "Market street by day",
+   "continuity": {
+    "from_previous": "morph"
+   },
+   "camera": {
+    "start_framing": "snowflake",
+    "end_framing": "coin in a palm",
+    "move": "push in",
+    "speed_curve": "ease_out"
+   },
+   "energy": 2,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "counts his pay"
+    }
+   ],
+   "props": [
+    "coins"
+   ],
+   "on_screen_text": [
+    {
+     "text": "A modest, steady wage",
+     "at_s": 81.9
+    }
+   ],
+   "music_cue": null,
+   "sfx": [],
+   "story_reason": "Answers the pay question honestly."
+  },
+  {
+   "id": "S9",
+   "chapter_id": "C2",
+   "script_line_ids": [
+    "L018",
+    "L019"
+   ],
+   "start_s": 92.0,
+   "end_s": 104.5,
+   "set": "Market street by day",
+   "continuity": {
+    "from_previous": "camera_travel"
+   },
+   "camera": {
+    "start_framing": "coin in a palm",
+    "end_framing": "children following him",
+    "move": "pull back",
+    "speed_curve": "ease_in_out"
+   },
+   "energy": 2,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "waves at a shopkeeper"
+    }
+   ],
+   "props": [
+    "clock"
+   ],
+   "on_screen_text": [],
+   "music_cue": "warm theme",
+   "sfx": [],
+   "story_reason": "Shows the social side of the job."
+  },
+  {
+   "id": "S10",
+   "chapter_id": "C2",
+   "script_line_ids": [
+    "L020",
+    "L021",
+    "L022"
+   ],
+   "start_s": 104.5,
+   "end_s": 121.4,
+   "set": "Same street, gas pipes under it",
+   "continuity": {
+    "from_previous": "camera_travel"
+   },
+   "camera": {
+    "start_framing": "street surface",
+    "end_framing": "cutaway of gas pipes, then many lamps",
+    "move": "crane down",
+    "speed_curve": "ease_in"
+   },
+   "energy": 3,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "turns a valve"
+    }
+   ],
+   "props": [
+    "gas line"
+   ],
+   "on_screen_text": [
+    {
+     "text": "Gas: turn a valve",
+     "at_s": 105.1
+    },
+    {
+     "text": "More lamps per man",
+     "at_s": 115.2
+    }
+   ],
+   "music_cue": "tempo lifts",
+   "sfx": [
+    {
+     "cue": "soft gas hiss",
+     "at_s": 110.0
+    }
+   ],
+   "story_reason": "The first change: the job gets faster."
+  },
+  {
+   "id": "S11",
+   "chapter_id": "C2",
+   "script_line_ids": [
+    "L023",
+    "L024"
+   ],
+   "start_s": 121.4,
+   "end_s": 129.4,
+   "set": "Power station",
+   "continuity": {
+    "from_previous": "hard_cut",
+    "reason": "The switch is the shock of the story: the cut is the switch."
+   },
+   "camera": {
+    "start_framing": "switch close-up",
+    "end_framing": "whole street lights at once",
+    "move": "pull back",
+    "speed_curve": "ease_out"
+   },
+   "energy": 4,
+   "characters": [],
+   "props": [
+    "electric street light"
+   ],
+   "on_screen_text": [
+    {
+     "text": "One switch",
+     "at_s": 122.0
+    }
+   ],
+   "music_cue": "music cuts out, then a bright chord",
+   "sfx": [
+    {
+     "cue": "switch clunk",
+     "at_s": 121.6
+    },
+    {
+     "cue": "soft whoosh as the lights come on",
+     "at_s": 124.5
+    }
+   ],
+   "story_reason": "The twist: one switch replaces the job."
+  },
+  {
+   "id": "S12",
+   "chapter_id": "C2",
+   "script_line_ids": [
+    "L025",
+    "L026"
+   ],
+   "start_s": 129.4,
+   "end_s": 138.1,
+   "set": "Street of electric lights",
+   "continuity": {
+    "from_previous": "camera_travel"
+   },
+   "camera": {
+    "start_framing": "wide on the bright street",
+    "end_framing": "the lamplighter alone, small in frame",
+    "move": "track left",
+    "speed_curve": "ease_in_out"
+   },
+   "energy": 5,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "stands still while lights blink on"
+    }
+   ],
+   "props": [
+    "let go notice"
+   ],
+   "on_screen_text": [
+    {
+     "text": "Let go",
+     "at_s": 135.0
+    }
+   ],
+   "music_cue": "pulse peaks",
+   "sfx": [],
+   "story_reason": "The loss lands at the story's peak."
+  },
+  {
+   "id": "S13",
+   "chapter_id": "C2",
+   "script_line_ids": [
+    "L027",
+    "L028"
+   ],
+   "start_s": 138.1,
+   "end_s": 150.1,
+   "set": "Electric company office",
+   "continuity": {
+    "from_previous": "morph"
+   },
+   "camera": {
+    "start_framing": "notice",
+    "end_framing": "office doorway",
+    "move": "push in",
+    "speed_curve": "ease_in"
+   },
+   "energy": 3,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "waits in line"
+    }
+   ],
+   "props": [
+    "gone"
+   ],
+   "on_screen_text": [
+    {
+     "text": "Gone within a few years",
+     "at_s": 143.5
+    }
+   ],
+   "music_cue": "pulse fades",
+   "sfx": [],
+   "story_reason": "Shows what happened to the men."
+  },
+  {
+   "id": "S14",
+   "chapter_id": "C2",
+   "script_line_ids": [
+    "L029",
+    "L030",
+    "L031"
+   ],
+   "start_s": 150.1,
+   "end_s": 171.8,
+   "set": "Montage of the three answers",
+   "continuity": {
+    "from_previous": "match_cut"
+   },
+   "camera": {
+    "start_framing": "ladder",
+    "end_framing": "switch",
+    "move": "orbit right",
+    "speed_curve": "ease_in_out"
+   },
+   "energy": 4,
+   "characters": [
+    {
+     "name": "Lamplighter",
+     "acting": "three answers, three images"
+    }
+   ],
+   "props": [
+    "modest wage",
+    "one switch"
+   ],
+   "on_screen_text": [
+    {
+     "text": "Who: working men",
+     "at_s": 150.7
+    },
+    {
+     "text": "Pay: a modest wage",
+     "at_s": 157.8
+    },
+    {
+     "text": "Why: one switch",
+     "at_s": 164.5
+    }
+   ],
+   "music_cue": "theme returns, full",
+   "sfx": [
+    {
+     "cue": "soft tick on each answer",
+     "at_s": 151.0
+    }
+   ],
+   "story_reason": "Pays off the promise point by point."
+  },
+  {
+   "id": "S15",
+   "chapter_id": "C2",
+   "script_line_ids": [
+    "L032",
+    "L033"
+   ],
+   "start_s": 171.8,
+   "end_s": 184.0,
+   "set": "Modern street at dusk",
+   "continuity": {
+    "from_previous": "camera_travel"
+   },
+   "camera": {
+    "start_framing": "modern streetlight flicking on",
+    "end_framing": "the same ladder silhouette as the opening",
+    "move": "slow push in",
+    "speed_curve": "ease_out"
+   },
+   "energy": 1,
+   "characters": [],
+   "props": [
+    "ladder"
+   ],
+   "on_screen_text": [
+    {
+     "text": "Remember the man with the ladder",
+     "at_s": 172.4
+    }
+   ],
+   "music_cue": "single held note, then out",
+   "sfx": [],
+   "story_reason": "Ends on the opening image."
+  }
+ ],
+ "rules_applied": {
+  "dna": [
+   "Question in the first 5 seconds",
+   "End on an image that echoes the opening",
+   "145 words per minute"
+  ],
+  "look": [
+   "Kit default look",
+   "Signature move: one continuous street the camera travels along",
+   "Signature move: lamp flame as a match-cut and morph anchor"
+  ]
+ }
+}

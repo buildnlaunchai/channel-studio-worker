@@ -1,0 +1,19 @@
+{
+  "name": "ytch-render-agent",
+  "version": "1.1.0",
+  "description": "Renders YT Channel Hub Studio samples on your own Mac or PC (worker contract 24).",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "ytch-render-agent": "bin/agent.mjs"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "start": "node bin/agent.mjs start",
+    "status": "node bin/agent.mjs status",
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "UNLICENSED"
+}

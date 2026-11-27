@@ -1,0 +1,171 @@
+{
+ "schema": "caparison.library/1",
+ "kind": "rig",
+ "id": "background-people",
+ "name": "Extras",
+ "license": {
+  "name": "Caparison's own character (made in the Hub)",
+  "url": "https://caparisonstudio.com/",
+  "file": "LICENSE.md",
+  "commercial_use": true,
+  "attribution_required": false
+ },
+ "credit": "Characters: Caparison's own (generic extras)",
+ "art_style": "Generic background people (hub batch 5): flat shapes, simple faces (dot eyes), rigged at the neck, shoulders, elbows, wrists, hips and knees; front and three-quarter views; walk, run, gestures and holds.",
+ "source": "tools/extras.py (Freestyle designs drawn in code; never a cast member).",
+ "views": [
+  "front"
+ ],
+ "facing": "right",
+ "characters": {
+  "x01-commuter": {
+   "label": "Commuter",
+   "rig": "x01-commuter/rig.json",
+   "default_view": "three-quarter",
+   "thumbs": {
+    "front": "x01-commuter/thumbs/front.png",
+    "three-quarter": "x01-commuter/thumbs/three-quarter.png"
+   }
+  },
+  "x02-shopper": {
+   "label": "Shopper",
+   "rig": "x02-shopper/rig.json",
+   "default_view": "three-quarter",
+   "thumbs": {
+    "front": "x02-shopper/thumbs/front.png",
+    "three-quarter": "x02-shopper/thumbs/three-quarter.png"
+   }
+  },
+  "x03-retiree": {
+   "label": "Retiree",
+   "rig": "x03-retiree/rig.json",
+   "default_view": "three-quarter",
+   "thumbs": {
+    "front": "x03-retiree/thumbs/front.png",
+    "three-quarter": "x03-retiree/thumbs/three-quarter.png"
+   }
+  },
+  "x04-student": {
+   "label": "Student",
+   "rig": "x04-student/rig.json",
+   "default_view": "three-quarter",
+   "thumbs": {
+    "front": "x04-student/thumbs/front.png",
+    "three-quarter": "x04-student/thumbs/three-quarter.png"
+   }
+  },
+  "x05-courier": {
+   "label": "Courier",
+   "rig": "x05-courier/rig.json",
+   "default_view": "three-quarter",
+   "thumbs": {
+    "front": "x05-courier/thumbs/front.png",
+    "three-quarter": "x05-courier/thumbs/three-quarter.png"
+   }
+  },
+  "x06-office": {
+   "label": "Office worker",
+   "rig": "x06-office/rig.json",
+   "default_view": "three-quarter",
+   "thumbs": {
+    "front": "x06-office/thumbs/front.png",
+    "three-quarter": "x06-office/thumbs/three-quarter.png"
+   }
+  },
+  "x07-grandma": {
+   "label": "Older woman",
+   "rig": "x07-grandma/rig.json",
+   "default_view": "three-quarter",
+   "thumbs": {
+    "front": "x07-grandma/thumbs/front.png",
+    "three-quarter": "x07-grandma/thumbs/three-quarter.png"
+   }
+  },
+  "x08-kid": {
+   "label": "Kid",
+   "rig": "x08-kid/rig.json",
+   "default_view": "three-quarter",
+   "thumbs": {
+    "front": "x08-kid/thumbs/front.png",
+    "three-quarter": "x08-kid/thumbs/three-quarter.png"
+   }
+  },
+  "x09-runner": {
+   "label": "Jogger",
+   "rig": "x09-runner/rig.json",
+   "default_view": "three-quarter",
+   "thumbs": {
+    "front": "x09-runner/thumbs/front.png",
+    "three-quarter": "x09-runner/thumbs/three-quarter.png"
+   }
+  },
+  "x10-worker": {
+   "label": "Worker",
+   "rig": "x10-worker/rig.json",
+   "default_view": "three-quarter",
+   "thumbs": {
+    "front": "x10-worker/thumbs/front.png",
+    "three-quarter": "x10-worker/thumbs/three-quarter.png"
+   }
+  }
+ },
+ "actions": {
+  "idle": {
+   "label": "Idle"
+  },
+  "walk": {
+   "label": "Walk",
+   "gait": "walk"
+  },
+  "run": {
+   "label": "Run",
+   "gait": "run"
+  },
+  "point": {
+   "label": "Point",
+   "pose": "point"
+  },
+  "open_palm": {
+   "label": "Open palm",
+   "pose": "open_palm"
+  },
+  "fist": {
+   "label": "Fist",
+   "pose": "fist"
+  },
+  "wave": {
+   "label": "Wave",
+   "pose": "wave",
+   "loop": true
+  },
+  "hand_on_hip": {
+   "label": "Hand on hip",
+   "pose": "hand_on_hip"
+  }
+ },
+ "roles": {
+  "idle": "idle",
+  "walk": "walk",
+  "run": "run"
+ },
+ "tint": {
+  "label": "Color wash",
+  "mode": "wash",
+  "strength": 0.25,
+  "presets": [
+   "#7FB2E5",
+   "#F2C46D",
+   "#E58F7F",
+   "#8FD19E"
+  ]
+ },
+ "defaults": {
+  "character": "x01-commuter",
+  "view": "three-quarter"
+ },
+ "silhouette": {
+  "character": "x01-commuter",
+  "view": "three-quarter"
+ },
+ "extras": true
+}

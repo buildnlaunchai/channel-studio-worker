@@ -1,0 +1,469 @@
+{
+ "figures": [
+  {
+   "schema": "ytch.figure/1",
+   "key": "rosa",
+   "name": "Rosa",
+   "role": "store clerk, she runs the till",
+   "seed": 757,
+   "gender": "female",
+   "age": "adult",
+   "build": "average",
+   "skin": "#E3B58F",
+   "hair": {
+    "style": "bun",
+    "color": "#2E2420"
+   },
+   "facial_hair": null,
+   "glasses": false,
+   "headwear": null,
+   "top": {
+    "kind": "shirt",
+    "color": "#F2F0EA"
+   },
+   "layer": {
+    "kind": "cardigan",
+    "color": "#D1A33E"
+   },
+   "bottom": {
+    "kind": "trousers",
+    "color": "#26344F"
+   },
+   "shoes": "#5A3D2B",
+   "tie": null,
+   "scarf": null,
+   "chest": "badge",
+   "prop": {
+    "kind": "clipboard",
+    "color": "#B8875A"
+   },
+   "style": {
+    "outline": "#1E1E24",
+    "line": 10,
+    "shade": false,
+    "ink": "#1E1E24"
+   },
+   "poses": [
+    "stand",
+    "explain",
+    "point",
+    "wave",
+    "think"
+   ],
+   "actions": [
+    "point",
+    "wave",
+    "think",
+    "explain",
+    "jump"
+   ],
+   "from": {
+    "look": "Curly dark hair in a bun, mustard cardigan over a white shirt, navy trousers, name badge, holds a clipboard.",
+    "role": "store clerk, she runs the till",
+    "age": "30s"
+   },
+   "unshown": []
+  },
+  {
+   "schema": "ytch.figure/1",
+   "key": "frank",
+   "name": "Frank",
+   "role": "grandfather, retired mechanic",
+   "seed": 5664,
+   "gender": "male",
+   "age": "elder",
+   "build": "broad",
+   "skin": "#5A3520",
+   "hair": {
+    "style": "bald",
+    "color": "#9B9B9D"
+   },
+   "facial_hair": "beard",
+   "glasses": true,
+   "headwear": null,
+   "top": {
+    "kind": "sweater",
+    "color": "#26344F"
+   },
+   "layer": {
+    "kind": "jacket",
+    "color": "#6C6A3E"
+   },
+   "bottom": {
+    "kind": "jeans",
+    "color": "#4A6A8F"
+   },
+   "shoes": "#6E4B33",
+   "tie": null,
+   "scarf": null,
+   "chest": null,
+   "prop": {
+    "kind": "wrench",
+    "color": "#9AA0A8"
+   },
+   "style": {
+    "outline": "#1E1E24",
+    "line": 10,
+    "shade": false,
+    "ink": "#1E1E24"
+   },
+   "poses": [
+    "stand",
+    "explain",
+    "point",
+    "wave",
+    "think"
+   ],
+   "actions": [
+    "point",
+    "wave",
+    "think",
+    "explain",
+    "jump"
+   ],
+   "from": {
+    "look": "Bald with grey hair at the sides, grey beard, round glasses, olive work jacket, jeans, brown boots, holds a wrench.",
+    "role": "grandfather, retired mechanic",
+    "age": "70"
+   },
+   "unshown": []
+  },
+  {
+   "schema": "ytch.figure/1",
+   "key": "kyle",
+   "name": "Kyle",
+   "role": "her son",
+   "seed": 6042,
+   "gender": "male",
+   "age": "teen",
+   "build": "average",
+   "skin": "#C98E64",
+   "hair": {
+    "style": "short",
+    "color": "#D8B56E"
+   },
+   "facial_hair": null,
+   "glasses": false,
+   "headwear": null,
+   "top": {
+    "kind": "hoodie",
+    "color": "#C2413A"
+   },
+   "layer": null,
+   "bottom": {
+    "kind": "trousers",
+    "color": "#21242F"
+   },
+   "shoes": "#F2F0EA",
+   "tie": null,
+   "scarf": null,
+   "chest": null,
+   "prop": {
+    "kind": "phone",
+    "color": "#2A2D34"
+   },
+   "style": {
+    "outline": "#1E1E24",
+    "line": 10,
+    "shade": false,
+    "ink": "#1E1E24"
+   },
+   "poses": [
+    "stand",
+    "explain",
+    "point",
+    "wave",
+    "think"
+   ],
+   "actions": [
+    "point",
+    "wave",
+    "think",
+    "explain",
+    "jump"
+   ],
+   "from": {
+    "look": "Messy short blonde hair, red hoodie, black joggers, white sneakers, phone in hand.",
+    "role": "her son",
+    "age": "16"
+   },
+   "unshown": []
+  },
+  {
+   "schema": "ytch.figure/1",
+   "key": "dr_lee",
+   "name": "Dr. Lee",
+   "role": "doctor (she)",
+   "seed": 1454,
+   "gender": "female",
+   "age": "adult",
+   "build": "average",
+   "skin": "#E3B58F",
+   "hair": {
+    "style": "long",
+    "color": "#22201F"
+   },
+   "facial_hair": null,
+   "glasses": false,
+   "headwear": null,
+   "top": {
+    "kind": "scrubs",
+    "color": "#A7CEE7"
+   },
+   "layer": {
+    "kind": "lab_coat",
+    "color": "#F2F0EA"
+   },
+   "bottom": {
+    "kind": "trousers",
+    "color": "#A7CEE7"
+   },
+   "shoes": "#2A2522",
+   "tie": null,
+   "scarf": null,
+   "chest": "stethoscope",
+   "prop": null,
+   "style": {
+    "outline": "#1E1E24",
+    "line": 10,
+    "shade": false,
+    "ink": "#1E1E24"
+   },
+   "poses": [
+    "stand",
+    "explain",
+    "point",
+    "wave",
+    "think",
+    "cross_arms"
+   ],
+   "actions": [
+    "point",
+    "wave",
+    "think",
+    "explain",
+    "cross_arms",
+    "jump"
+   ],
+   "from": {
+    "look": "Long black hair, light blue scrubs, stethoscope, white lab coat.",
+    "role": "doctor (she)",
+    "age": "40s"
+   },
+   "unshown": []
+  },
+  {
+   "schema": "ytch.figure/1",
+   "key": "dale",
+   "name": "Dale",
+   "role": "bank manager, a man",
+   "seed": 1992,
+   "gender": "male",
+   "age": "adult",
+   "build": "broad",
+   "skin": "#5A3520",
+   "hair": {
+    "style": "short",
+    "color": "#5A3D2B"
+   },
+   "facial_hair": "stubble",
+   "glasses": false,
+   "headwear": null,
+   "top": {
+    "kind": "shirt",
+    "color": "#F2F0EA"
+   },
+   "layer": {
+    "kind": "blazer",
+    "color": "#26344F"
+   },
+   "bottom": {
+    "kind": "trousers",
+    "color": "#26344F"
+   },
+   "shoes": "#1F1F24",
+   "tie": "#C2413A",
+   "scarf": null,
+   "chest": null,
+   "prop": {
+    "kind": "briefcase",
+    "color": "#5A3D2B"
+   },
+   "style": {
+    "outline": "#1E1E24",
+    "line": 10,
+    "shade": false,
+    "ink": "#1E1E24"
+   },
+   "poses": [
+    "stand",
+    "explain",
+    "point",
+    "wave",
+    "think"
+   ],
+   "actions": [
+    "point",
+    "wave",
+    "think",
+    "explain",
+    "jump"
+   ],
+   "from": {
+    "look": "Heavyset, short brown hair, stubble, navy suit, red tie, carries a briefcase.",
+    "role": "bank manager, a man",
+    "age": "50s"
+   },
+   "unshown": []
+  },
+  {
+   "schema": "ytch.figure/1",
+   "key": "mia",
+   "name": "Mia",
+   "role": "daughter",
+   "seed": 3093,
+   "gender": "female",
+   "age": "child",
+   "build": "average",
+   "skin": "#C98E64",
+   "hair": {
+    "style": "braids",
+    "color": "#2E2420"
+   },
+   "facial_hair": null,
+   "glasses": false,
+   "headwear": null,
+   "top": {
+    "kind": "dress",
+    "color": "#E9C74A"
+   },
+   "layer": null,
+   "bottom": {
+    "kind": "none",
+    "color": null
+   },
+   "shoes": "#5A3D2B",
+   "tie": null,
+   "scarf": null,
+   "chest": null,
+   "prop": {
+    "kind": "book",
+    "color": "#8C3B3B"
+   },
+   "style": {
+    "outline": "#1E1E24",
+    "line": 10,
+    "shade": false,
+    "ink": "#1E1E24"
+   },
+   "poses": [
+    "stand",
+    "explain",
+    "point",
+    "wave",
+    "think"
+   ],
+   "actions": [
+    "point",
+    "wave",
+    "think",
+    "explain",
+    "jump"
+   ],
+   "from": {
+    "look": "Little girl with braids, yellow dress, holds a book.",
+    "role": "daughter",
+    "age": "7"
+   },
+   "unshown": []
+  },
+  {
+   "schema": "ytch.figure/1",
+   "key": "sam",
+   "name": "Sam",
+   "role": "barista",
+   "seed": 9442,
+   "gender": "neutral",
+   "age": "adult",
+   "build": "average",
+   "skin": "#F2D0B5",
+   "hair": {
+    "style": "bob",
+    "color": "#2E2420"
+   },
+   "facial_hair": null,
+   "glasses": false,
+   "headwear": {
+    "kind": "beanie",
+    "color": "#748A8F"
+   },
+   "top": {
+    "kind": "tshirt",
+    "color": "#748A8F"
+   },
+   "layer": {
+    "kind": "jacket",
+    "color": "#44865A"
+   },
+   "bottom": {
+    "kind": "shorts",
+    "color": "#C4B06E"
+   },
+   "shoes": "#2A2522",
+   "tie": null,
+   "scarf": null,
+   "chest": null,
+   "prop": {
+    "kind": "mug",
+    "color": "#F2F0EA"
+   },
+   "style": {
+    "outline": "#1E1E24",
+    "line": 10,
+    "shade": false,
+    "ink": "#1E1E24"
+   },
+   "poses": [
+    "stand",
+    "explain",
+    "point",
+    "wave",
+    "think"
+   ],
+   "actions": [
+    "point",
+    "wave",
+    "think",
+    "explain",
+    "jump"
+   ],
+   "from": {
+    "look": "Grey beanie, green bomber jacket over a grey t-shirt, khaki shorts, coffee cup.",
+    "role": "barista",
+    "age": "25"
+   },
+   "unshown": []
+  }
+ ],
+ "skipped": [
+  {
+   "key": "narrator",
+   "name": "Narrator",
+   "why": "voice_only"
+  }
+ ],
+ "style": {
+  "palette": [
+   "#26344F",
+   "#E9C74A",
+   "#C2413A",
+   "#F2F0EA",
+   "#2E7C7A",
+   "#6E4B33"
+  ],
+  "outline": "#1E1E24",
+  "line": 10,
+  "shade": false,
+  "ink": "#1E1E24"
+ }
+}

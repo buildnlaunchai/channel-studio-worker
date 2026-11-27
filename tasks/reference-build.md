@@ -1,0 +1,284 @@
+# Task: reference videos (production, contract 21)
+
+`tasks/production-worker.md` sends a claimed card here when `get_episode`
+says `mode: "reference"`: a video of a channel in **Reference mode**. Its
+pinned **Studio Guide is the only rulebook** (`docs/WORKER_CONTRACT.md`
+§3.12). Do the card's one stage below, then go back to
+`tasks/production-worker.md` › "4. Finish" (`finish_stage`, the suggestion
+on a failure, the next card, `finish_run`).
+
+**The path:** `topic → script → [a person, always: "Script ready"] → voice → build
+[→ a person: "Sample ready"] → render → qc → review`. No plan, plan check or
+per-chapter animation: the whole video is built in **one** build run.
+
+**What decides what — only the Guide:**
+- **Ignore** Style Lab looks, Craft Lab techniques, channel skills,
+  `LESSONS.md` and `TASTE.md` for these videos (`get_episode.techniques`,
+  `skills` and `variant` are not used). The channel DNA's narrator voice is
+  not used either: voices come from the Guide's cast.
+- **Each aspect** (hook, pacing, motion, look, text, sound) follows **the
+  reference that owns it** in the pinned Guide; an aspect nobody owns
+  follows the channel kit's default.
+- Then the Guide's **rules**, the **lessons learned** (`learned`, with this
+  video's own `this_video` ones), the **basics** and **style**, and the
+  **golden recipe** when there is one (aim for it).
+- Who wins: the safety rules (`CLAUDE.md`), then a person's notes and review
+  comments on this video, then the Guide's rules and lessons, then the
+  owners' techniques, then the golden recipe, then the kit.
+- **Fonts** (contract 20) still apply: the people's `fonts` beat the kit's.
+- References give **techniques only** — never their footage, characters,
+  logos, music or fonts. Never a real person's likeness or voice.
+
+## Redo video (hub batch 4)
+
+A card whose `get_episode` → `video_version.n` is 2 or more is a **Redo
+video** version (a human note `Redo video V<n> (from: …)`): run
+`python3 tools/redo_video.py plan work/episode.json --stage <stage>` first
+and follow `tasks/production-worker.md` › "Redo video" — the pinned Guide
+is the channel's current one (`video_version.guide_version`), `build` makes
+every scene again, `sfx` / `music` change only that audio on the previous
+version's picture, and the earlier version and its YouTube upload are never
+touched.
+
+## 0. The snapshot
+
+```bash
+EP=<card id>; W=work/$EP; mkdir -p $W
+bin/hub get_episode episode_id=$EP > work/episode.json
+python3 tools/reference.py snapshot work/episode.json --json $W/guide.json
+```
+
+`$W/guide.json` has every aspect's owner (`source: reference` with its
+`analysis` and `recipe`, or `source: kit`), the rules and lessons, the cast
+with each voice, `subtitles` (on/off), the sample state and note, a person's
+`voiceover`, and the kit (`kit.style_kit_url`; the channel's kit folder is
+in `kits/README.md`; a channel with no kit gets the base kit once, as in
+`tasks/production-worker.md` › "A channel with no kit"). Read
+`work/episode.json` → `notes` (a Send back, Rewrite or Redo note says
+exactly what to change) and `review.comments` on a feedback round.
+
+## Script
+
+- A **multi-speaker script with speaker tags from the cast only**: one
+  spoken line per id, `L001 NAME: …` (or `L001 [key] …`), in the channel's
+  voice (basics, style, rules) and its length (basics "Length"; else 8–10
+  min for a long video, 30–50 s for a Short). Start with a short `## Cast`
+  list (who speaks). Tags in [brackets] are not spoken (`[show: …]`,
+  `[pause 0.5]`). A character the story needs but the cast does not have:
+  use a cast member instead and say in the stage note that the Guide could
+  add one — never invent a speaker.
+- **Places** (hub batch 1): `python3 tools/backgrounds.py fetch <channel_id>
+  --out $W/locations.json --public <project>/public`; a scene set in one of
+  the channel's backgrounds draws it with `<LocationScene>` and its people
+  on the ground (`tasks/production-worker.md` › Backgrounds).
+- **Look: 2.5D Depth** (contract 29): when `channel.look_depth` is on,
+  every recipe shot gets a `depth` block and every scene is built on the
+  depth stage (`tasks/production-worker.md` › Look: 2.5D Depth: fetch the
+  backgrounds with `--depth`, `<DepthLocation>`, `<LitFigure>`,
+  `<DepthFinish>`). Off: as before.
+- **On screen** (contract 25): `python3 tools/characters.py fetch
+  <channel_id> --guide $W/episode.json --out $W/characters.json`; every
+  person shown is a cast member drawn with `<LibraryRig>`, a **Look
+  figure** (a Guide cast member with no Character, drawn from its Look:
+  `guide_cast` in the plan, `<FigureRig>`; never one whose Look says voice
+  only), a silhouette or off screen (`tasks/production-worker.md` ›
+  Characters: the channel's cast), and a role that repeats is proposed with
+  `character_propose`. Contract 28: a new person the story needs is designed
+  in the family style and used at once as a draft, a Guide cast member with
+  no Character is designed (the Look figure is the last fallback), and every
+  speaking person's mouth follows `lipSyncFor(line, fps, start)` (Rhubarb,
+  else word times) — `tasks/production-worker.md` › New characters in a
+  script, Lip sync.
+- The **hook** follows the hook owner's analysis (its timings: first line by
+  `first_voice_s`, the hook ending by about `hook_end_s`), the build-up and
+  line lengths the pacing owner's.
+- Check it: `python3 tools/reference.py script $W/script.md --episode
+  work/episode.json --json $W/speakers.json` (exit 1 names every problem).
+- Save: `upload_url file_name=script.md episode_id=$EP kind=script` → PUT →
+  `log_asset kind=script`; **`bin/hub set_speakers episode_id=$EP
+  run_id=$RUN speakers='<the speakers list>'`** (the Hub's preflight then
+  shows the person "N voices will be created in ElevenLabs").
+- **The scene plan** — reference videos have no Plan stage, so this short
+  scene-by-scene visual plan is what the person reviews with the script.
+  Write `$W/scene-plan.json`: `{"episode_id", "run_id", "scenes": [{"lines":
+  "L001–L003", "shows": "…", "camera": "…", "on_screen": "…"}]}` — one scene
+  per beat, in script order, every spoken line in exactly one scene
+  (usually 6–20 scenes for a long video, 3–6 for a Short). `shows` is what
+  we see (1–2 sentences, from the look and motion owners and the Guide's
+  rules; the hook scene follows the hook owner's timings); `camera` the
+  move (the motion owner's); `on_screen` only text that matters (a number,
+  a label; subtitles are separate). Check it, then save it:
+  `python3 tools/reference.py scenes $W/scene-plan.json --script $W/script.md
+  --episode work/episode.json` (exit 1 names every problem), then `bin/hub
+  save_scene_plan @$W/scene-plan.json`. `finish_stage` refuses a script
+  without it.
+- `finish_stage ok=true` → **Script ready**. It **always** waits for a
+  person, also when the channel auto-approves scripts: they read the script
+  with its scene plan, may add their own voice-over, then approve or ask for
+  a rewrite (a rewrite runs this stage again; save a new scene plan).
+
+## Voice
+
+- **A person's voice-over** (`voiceover` set): only **align** it — download
+  it, transcribe it with word timestamps (faster-whisper, as in
+  `tasks/dna-draft.md`), match the words to the script lines, write the
+  timeline in the `assemble` shape (`$W/vo/timeline.json`: lines and words),
+  then the music and the mix as below. Never re-voice it.
+- **Otherwise:**
+  1. **Missing voices** (`voices_to_make` from `tools/reference.py script`):
+     make each with **ElevenLabs Voice Design** from the character's age,
+     accent, personality and speech style (never a real person). The calls
+     as the ElevenLabs docs give them (checked 20 Nov 2026):
+     `POST https://api.elevenlabs.io/v1/text-to-voice/design` with
+     `{"voice_description": "<age, gender, accent, personality, speech style, recording quality>", "model_id": "eleven_multilingual_ttv_v2", "text": "<one of their lines, 100–1000 characters>"}`
+     (`eleven_ttv_v3` is the other model it takes). The answer is JSON:
+     `previews: [{generated_voice_id, audio_base_64, media_type, duration_secs}]`
+     (note `audio_base_64`); listen to the previews, keep the best, then
+     `POST /v1/text-to-voice` with `{"voice_name": "<channel> – <name>", "voice_description": …, "generated_voice_id": …}`
+     → its `voice_id`. A 409 ("a generation for this preview is already in
+     progress") → retry the call once. Save it at once:
+     `bin/hub cast_set_voice channel_id=<id> character_key=<key> voice_id=<id> source=auto name="<name>"`.
+     A voice a person picked from the shared library that is not in the
+     account yet: add it first — a library voice is used only after it is
+     added — with `POST /v1/voices/add/<public_user_id>/<voice_id>` (the
+     library listing's `public_owner_id`) and `{"new_name": …}`, and save the
+     `voice_id` it **returns** (it can differ from the library's) with
+     `source=suggested`. Read `work/episode.json` again afterwards.
+  2. **TTS line by line** (contract 24: `tools/eleven_tts.py`, which follows
+     the docs and never leaves a line silent):
+     `python3 tools/reference.py tts-plan $W/script.md --episode work/episode.json --json $W/vo/jobs.json`
+     (exit 1: a speaker still has no voice), then
+     `python3 tools/eleven_tts.py run $W/vo/jobs.json --out-dir $W/vo --clips-out $W/vo/clips.json --model <model> --fail-json $W/vo/fail.json`.
+     It calls `POST /v1/text-to-speech/<voice_id>/with-timestamps?output_format=mp3_44100_192`
+     (→ `mp3_44100_128` when the plan refuses) with `{"text", "model_id", "voice_settings"?, "previous_text", "next_text"}`
+     — hub batch 3: each line's model is its speaker's (Studio › Guide ›
+     Cast › Model), else the channel default (Guide › Voice model,
+     `basics.voice_model`), else `--model auto` = the account's newest
+     expressive model (`tools/eleven_tts.py models`; eleven_v4 > eleven_v3);
+     never a Flash, Turbo or conversational model. On an expressive model
+     (v3 and newer) the script's directions in brackets become audio tags
+     (`[beat]` → `[short pause]`, `[whispering]` → `[whispers]`, a short
+     delivery note as itself; a stage direction is dropped), so write them
+     in the script where the delivery matters. Every clip is tidied
+     (`tools/vo_tidy.py`): it ends after its last word (a trailing breath or
+     the start of another sound is removed, never the word), fades out and
+     gets a soft room-tone tail — `clips.json` points at the tidied `.wav`.
+     The answer is **JSON, not audio**: `audio_base64` plus `alignment`
+     (`characters`, `character_start_times_seconds`,
+     `character_end_times_seconds`), turned into word times; every clip is
+     checked for speech, and a line already made (same voice, model,
+     settings, text and context) comes from the cache. Exit 5 = a line has
+     no audio: fail the stage with the reason and the suggestion in
+     `$W/vo/fail.json` — never go on without the voice. Never time-stretch
+     or pitch-shift a voice.
+  3. **Assemble** in script order: `python3 tools/reference.py assemble
+     $W/vo/clips.json --gap 0.25 --json $W/vo/timeline.json --wav $W/vo/vo.wav`
+     (the line starts and every word's time in the video: `vo_words` for the
+     build and QC; `--wav` joins the clips into one `vo.wav` and refuses a
+     missing or silent clip). Pauses: `"pauses": {"L003": 0.5}` in clips.json.
+- **Music** (the sound owner's analysis: `music_bed`) — a person's music
+  request first (Review › Add music, `music_requests`), otherwise the
+  **music cues** (hub batch 3, as tasks/production-worker.md › Voice ›
+  Music): decide from the script at most 3 moods (one when one mood covers
+  the story) and a cue list (`python3 tools/music_cues.py plan <a plan
+  with scenes> --length <s>` proposes one; write it to `$W/music/music.json`
+  and `check` it), then `loops` (one 60 s ElevenLabs loop per mood, the
+  channel's library loop first, the cost logged), `build` and `save`
+  (Review › Music cues); a mood ElevenLabs cannot make is composed with code
+  (`tools/music.py`). Never library music by yourself, never Freesound.
+  `log_music_use` after the mix. A music comment redoes only its mood's loop
+  (`music_cues.py redo --at <s>`, `loops --redo`), then remix and mux.
+- Mix and master with `tools/mixdown.py` (`mix --narration planned`, then
+  `master`: −14 LUFS, true peak −1 dB); `mix` refuses a VO with no speech. Upload `vo` and `music` (`log_asset`), with the timeline
+  as an `other` file and an `Voice: …` note (model, voices, who made which).
+- `finish_stage ok=true` → build.
+
+## Build
+
+**Sample first** (`sample.state == "pending"`, the channel's "Make a 30 s
+sample first"): build only the hook and what follows it, 18–32 s
+(`python3 tools/reference.py sample-window $W/build/recipe.json`), with the
+same recipe and project as the full build; render it, upload
+(`upload_url file_name=<ep>-sample.mp4 episode_id=$EP kind=sample` → PUT),
+`bin/hub save_sample episode_id=$EP run_id=$RUN r2_key=<key> duration_s=<s>`,
+then `finish_stage ok=true note="Sample ready: …"` → **Sample ready** (a
+person approves it or asks for a redo; `sample.note` is the redo note: do
+exactly that). Otherwise (no sample, or the sample was approved) build the
+whole video in one run:
+
+1. **`recipe.json` first** (`schema: "ytch.recipe/1"`, §3.12): `hook`
+   (`end_s`, how it opens — from the hook owner), `shots` (every shot with
+   `start_s`, `end_s`, what it shows, its camera move, `texts: [{text,
+   at_s}]` on their spoken words from `$W/vo/timeline.json`, `hold: true`
+   only for a planned still), `motion` (the motion owner's moves), `look`
+   (the look owner's palette, kept with the kit's brand colours), `text`
+   (`subtitles` from the Guide, the text owner's behaviour), `sound` (`cues:
+   [{id, at_s, type}]` for the SFX, the sound owner's density). Shot lengths
+   follow the pacing owner's `shots.avg_s` and `per_section`. Start from the
+   approved scene plan (`work/episode.json` → `scene_plan.scenes`): the
+   recipe's shots refine it, they do not replace what the person approved.
+   `python3 tools/reference.py recipe-check $W/build/recipe.json`, then
+   `bin/hub save_recipe @$W/build/save-recipe.json` (`{"episode_id",
+   "recipe"}`).
+2. **The Remotion project** from the channel kit and `'@motion'`
+   (`pipeline/motion`) as a **starting point** (`docs/ART_DIRECTION.md`:
+   restyle toward the Guide's Look, gradients, glow, blur, soft shadows, rim
+   light and grain when they serve the frame; the pinned toolchain of
+   `tools/toolchain.py`): every shot of the recipe, never a raw pop (eased
+   entrances ≥ 6 frames), subtitles only when the Guide turns them on,
+   the people's fonts. **SFX only from ElevenLabs** through `tools/sfx.py`
+   (`fill`, then `log`), exactly as in `tasks/production-worker.md` › Sound.
+3. **Compare before the full render:** render 6–10 stills across the video
+   (`npx remotion still … --frame=<n>`) and compare them with the owners'
+   analysis numbers: average shot length (the recipe's vs `shots.avg_s`,
+   within ±25 %), the palette (the stills' main colours vs `look.palette`),
+   the text size (text height ÷ frame height vs `type.size_ratio`). Then
+   **look at the stills** (`python3 tools/stills_review.py shoot …`, full
+   size): judge each against `docs/ART_DIRECTION.md` › 2 and fix what is
+   weak. Fix any big gap first and say what you compared in the stage note.
+4. **Finish through `tools/handoff.py finish`**, as Animation does today:
+   write the recipe's shot list as `$W/shots-build.json`, then
+   `python3 tools/handoff.py finish --episode work/episode.json --run $RUN
+   --source $W/project --shots "$W/shots-*.json" --sfx-cues work/sfx_cues.json
+   --sfx-dir work/sfx --stems work/stems --note "<the stage note>"`. It
+   uploads every output, checks them on the Hub and calls `finish_stage`
+   (→ render), or fails the stage with its own suggestion.
+
+## Render
+
+As `tasks/production-worker.md` › Render (unpack the build's
+`animation_source`, render the whole video, the thumbnail in the Heading
+font, `log_asset kind=render` and `kind=thumbnail`, the publish kit), with
+no plan: the recipe is the shot list. `finish_stage ok=true` → qc.
+
+## QC: the safety gates only
+
+```bash
+python3 tools/measure.py audio work/render.mp4 --json $W/qc/audio.json
+python3 tools/reference.py qc work/render.mp4 --episode work/episode.json --audio $W/qc/audio.json \
+    --recipe $W/build/recipe.json --words $W/vo/timeline.json --cues work/sfx_cues.json \
+    --narration planned --vo-stem work/stems/vo.wav --json $W/qc/safety.json
+```
+
+Only these are hard gates: loudness −14 LUFS (± 1) and true peak ≤ −1
+dBTP; photosensitivity (≤ 3 flashes in any second); no frozen frame of 4 s
+or more; no silent planned SFX cue; text on its word within 0.3 s when the
+Guide turns subtitles on; and (contract 24) **speech present**: every
+spoken line's voice is in the final mix (`audio.speech_present`). Every other gate (question and promise times,
+beat gaps, labels, energy, plan adherence) is skipped. A failed safety gate
+is a technical problem: fix it **once** (a new render, `log_asset
+kind=render`), measure again. Then save the QC report (`schema: "ytch.qc/1"`,
+one check per safety gate, `bin/hub save_qc_report`), and `finish_stage
+ok=true` → Review. Still failing after the one fix → `finish_stage ok=false`
+with a suggestion (`retry`, or `send_back` to `build` / `voice` with the exact
+fixes).
+
+## Send back, feedback, failures
+
+A reference video's suggestion targets are `script`, `voice`, `build` or
+`render` (`qc` only as a retry) — never `plan` or `animation`. Pictures and
+SFX are fixed in `build`, narration in `voice`, words in `script`. A
+feedback round changes only what its comments ask (revision rounds, as in
+`tasks/production-worker.md`); a lesson the person wants kept belongs in the
+Guide — say so in your reply to the comment ("Add it in Studio to keep it
+for every video").

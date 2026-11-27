@@ -1,0 +1,567 @@
+#!/usr/bin/env python3
+"""A Studio sample's plumbing in one place (Quality unlock: the prompt is about art and story).
+
+tasks/studio-sample.md tells Claude WHAT to make; this tool does the Hub, cache, voice, sound,
+render and save steps in the right order with the right flags, and keeps the state in
+$W/run.json so every step needs only the sample id.
+
+    python3 tools/sample_run.py start <sample>                       # claim, snapshot, cast, voices -> $W/run.json, a brief
+    python3 tools/sample_run.py step <sample> <step> [--part 0.5] [--detail "…"]   # progress; exit 3 = STOP
+    python3 tools/sample_run.py voice <sample>                       # script check, voice check, TTS (cached), the VO stem
+    python3 tools/sample_run.py sound <sample> [--music-mood "tense, curious"]      # SFX ($W/sfx/cues.json), music, mix, master
+    python3 tools/sample_run.py review <sample> --project <dir> [--pass 1]          # Best: full-size stills + contact sheet
+    python3 tools/sample_run.py render <sample> --project <dir> [--vertical]        # bundle -> your Mac/PC or the cloud
+    python3 tools/sample_run.py check <sample>                       # the safety gates and the speech check
+    python3 tools/sample_run.py save <sample> --title "…" --summary "…"             # upload, timings, sample_save, finish
+    python3 tools/sample_run.py fail <sample> --error "…" --suggestion "…"          # sample_fail, finish
+    python3 tools/sample_run.py stop <sample> --at <step>            # a person cancelled / a newer run took over
+
+$W = work/sample-<sample> (the run's folder; deleted by save, fail and stop).
+
+Exit codes (every subcommand):
+    0  done, go on
+    3  STOP: a person cancelled, or a newer run took over -> `stop` (never save, never fail)
+    4  the step needs you (printed: e.g. voices to design, a script problem to fix); fix it and run the step again
+    5  the sample cannot be made -> `fail` with the printed error and suggestion
+    1  this tool broke (a bug or a missing file): read the message
+The quality option: draft = Fast (720p, about 5 minutes), best = Best (1080p, about 20 minutes, two
+still-review passes before the render; tools/stills_review.py), final = 1080p without the review.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+STOP, NEEDS, FAIL = 3, 4, 5
+BEST_PASSES = 2
+QUALITY_WORDS = {"draft": "Fast (720p)", "final": "Final (1080p)", "best": "Best (1080p, 2 still-review passes)"}
+
+
+class Exit(Exception):
+    def __init__(self, code, message, **extra):
+        super().__init__(message)
+        self.code, self.message, self.extra = code, message, extra
+
+
+def wdir(sample, root=None):
+    return os.path.join(root or os.path.join(REPO, "work"), f"sample-{sample}")
+
+
+def py(tool, *args):
+    return [sys.executable, os.path.join(HERE, tool), *[str(a) for a in args]]
+
+
+class Runner:
+    """Runs the tools; `run` and `hub` are swappable for tests."""
+
+    def __init__(self, sample, root=None, run=None, hub=None, log=None):
+        self.sample = sample
+        self.w = wdir(sample, root)
+        self.run_fn = run or (lambda cmd, **kw: subprocess.run(cmd, cwd=REPO, **kw))
+        self.hub_fn = hub or _hub
+        self.log = log or (lambda m: print(m, file=sys.stderr))
+
+    # ---- state
+    def path(self, *p):
+        return os.path.join(self.w, *p)
+
+    def state(self):
+        try:
+            with open(self.path("run.json"), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            raise Exit(1, f"No run state at {self.path('run.json')}: run `sample_run.py start {self.sample}` first.")
+
+    def save_state(self, st):
+        with open(self.path("run.json"), "w", encoding="utf-8") as fh:
+            json.dump(st, fh, indent=1)
+
+    # ---- one command; exit 3 always means STOP
+    def sh(self, cmd, ok=(0,), what=None, capture=True):
+        r = self.run_fn(cmd, capture_output=capture, text=True)
+        if r.returncode == STOP:
+            raise Exit(STOP, f"{what or cmd[1]}: stopped by the Hub (a person cancelled, or a newer run took over).")
+        if r.returncode not in ok:
+            tail = ((r.stdout or "") + (r.stderr or "")).strip()[-800:]
+            raise Exit(1, f"{what or ' '.join(map(str, cmd[:3]))} failed (exit {r.returncode}): {tail}", rc=r.returncode,
+                       out=r.stdout)
+        return r
+
+    def progress(self, step, part=None, detail=None):
+        st = self.state()
+        args = ["sample", self.sample, st["claim"], step]
+        if part is not None:
+            args += ["--part", part]
+        if detail:
+            args += ["--detail", detail]
+        self.sh(py("progress.py", *args), what=f"progress {step}")
+
+    def tool_flags(self, st):
+        return ["--sample", self.sample, "--claim", st["claim"]]
+
+    # ---- start
+    def start(self, session_url=None):
+        for d in ("stats", "vo", "sfx", "build", "review", "music"):
+            os.makedirs(self.path(d), exist_ok=True)
+        run_id = str(self.hub_fn("start_run", {"task_name": "studio-sample"}) or "").strip('"')
+        try:
+            claim = self.hub_fn("sample_claim", {"sample_id": self.sample, **({"session_url": session_url} if session_url else {})})
+        except RuntimeError as e:          # a refusal: cancelled, already done, another run has it
+            self.hub_fn("finish_run", {"run_id": run_id, "result": f"Sample {self.sample}: nothing to do ({e})."})
+            shutil.rmtree(self.w, ignore_errors=True)
+            raise Exit(STOP, f"Nothing to do: {e}")
+        with open(self.path("claim.json"), "w", encoding="utf-8") as fh:
+            json.dump(claim, fh, indent=1)
+        s = claim["sample"]
+        o = s.get("options") or {}
+        st = {"sample": self.sample, "run": run_id, "claim": s["claim_id"], "channel": s["channel_id"],
+              "guide_version": s["guide_version"], "options": o, "quality": o.get("quality") or "draft",
+              "voice_mode": (o.get("voice") or {}).get("mode", "cast"), "idea": s.get("idea"), "reuse": s.get("reuse"),
+              "render": s.get("render") or claim.get("render") or {}, "started": time.time(), "w": self.w}
+        self.save_state(st)
+        self.sh(py("reference.py", "snapshot", self.path("claim.json"), "--json", self.path("guide.json")), what="snapshot")
+        self.run_fn(py("eleven_tts.py", "voices", "--sync"), capture_output=True, text=True)      # never blocks
+        cast = self.run_fn(py("characters.py", "fetch", st["channel"], "--guide", self.path("claim.json"),
+                              "--out", self.path("characters.json")), capture_output=True, text=True)
+        if cast.returncode != 0:
+            self.log("characters.py fetch failed: the clip has silhouettes or no one on screen")
+        import toolchain
+        import depth_look
+        st["can_3d"] = toolchain.can_3d(claim)
+        st["look_depth"] = depth_look.look_of(claim)          # Look: 2.5D Depth (contract 29), default off
+        self.save_state(st)
+        return {"w": self.w, "run": run_id, "quality": st["quality"], "quality_words": QUALITY_WORDS.get(st["quality"]),
+                "voice": st["voice_mode"], "sfx": bool(o.get("sfx", True)), "music": bool(o.get("music", True)),
+                "idea": st["idea"], "reuse": bool(st["reuse"]), "can_3d": st["can_3d"],
+                "look_depth": st["look_depth"],
+                **({"depth": "Look: 2.5D Depth is ON: give every recipe shot a `depth` block (tools/depth_look.py check), build every "
+                             "scene on <DepthStage> with <DepthPlane>s (backgrounds: <DepthLocation>; fetch with --depth), light the "
+                             "people with <LitFigure> and finish with <DepthFinish> (pipeline/motion/README.md › Look: 2.5D Depth)."}
+                   if st["look_depth"] else {}),
+                "review_passes": BEST_PASSES if st["quality"] == "best" else 0,
+                "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"),
+                          "characters": self.path("characters.json"), "script": self.path("script.md"),
+                          "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
+
+    # ---- voice
+    def voice(self, model=None):
+        st = self.state()
+        self.progress("voicing", detail="No voice" if st["voice_mode"] == "none" else None)
+        if st["voice_mode"] == "none":
+            return {"voice": "none"}
+        claim = self.path("claim.json")
+        r = self.run_fn(py("reference.py", "script", self.path("script.md"), "--episode", claim, "--json", self.path("speakers.json")),
+                        capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Exit(NEEDS, "The script has problems; fix script.md and run voice again: " + (r.stdout or r.stderr)[-800:])
+        with open(self.path("speakers.json"), encoding="utf-8") as fh:
+            speakers = json.load(fh)
+        if speakers.get("voices_to_make"):
+            raise Exit(NEEDS, "Design these voices with ElevenLabs Voice Design (tasks/reference-build.md › Voice), save each "
+                              "with `bin/hub cast_set_voice`, add it to snapshot.cast in claim.json, then run voice again.",
+                       voices_to_make=speakers["voices_to_make"])
+        v = (st["options"].get("voice") or {})
+        if st["voice_mode"] == "voice":
+            r = self.run_fn(py("eleven_tts.py", "check-voice", v.get("voice_id", "")), capture_output=True, text=True)
+            if r.returncode == 1:
+                raise Exit(FAIL, f"The voice {v.get('name') or v.get('voice_id')} is not in your ElevenLabs account.",
+                           suggestion="Pick another voice in the sample's Voice menu (My Voices), then Make sample.")
+        self.sh(py("reference.py", "tts-plan", self.path("script.md"), "--episode", claim, "--json", self.path("vo", "jobs.json")),
+                what="tts-plan")
+        names = {c["voice"]["voice_id"]: c.get("name", "") for c in (_load(claim).get("snapshot") or {}).get("cast", [])
+                 if isinstance(c.get("voice"), dict) and c["voice"].get("voice_id")}
+        r = self.run_fn(py("eleven_tts.py", "run", self.path("vo", "jobs.json"), "--out-dir", self.path("vo"),
+                           "--clips-out", self.path("vo", "clips.json"), "--model", model or "auto",
+                           "--names", json.dumps(names), *self.tool_flags(st), "--channel", st["channel"],
+                           "--guide-version", st["guide_version"], "--fail-json", self.path("vo", "fail.json"),
+                           "--stats", self.path("stats", "tts.json")), capture_output=True, text=True)
+        if r.returncode == STOP:
+            raise Exit(STOP, "voicing: stopped.")
+        if r.returncode == 5:
+            f = _load(self.path("vo", "fail.json")) or {}
+            raise Exit(FAIL, f.get("error") or "A line has no audio.", suggestion=f.get("suggestion") or
+                       "Check the ElevenLabs credits, or pick No voice, then Make sample.")
+        if r.returncode != 0:
+            raise Exit(1, f"eleven_tts run failed (exit {r.returncode}): {(r.stdout or '')[-400:]}{(r.stderr or '')[-400:]}")
+        r = self.run_fn(py("reference.py", "assemble", self.path("vo", "clips.json"), "--gap", "0.25", "--json",
+                           self.path("vo", "timeline.json"), "--wav", self.path("vo", "vo.wav")), capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Exit(FAIL, "No voiceover: a line has no audio (" + (r.stdout or r.stderr or "").strip()[-200:] + ").",
+                       suggestion="Make sample again; if it repeats, pick another voice.")
+        lines = len((_load(self.path("vo", "clips.json")) or {}).get("clips") or [])
+        lip = (_load(self.path("stats", "tts.json")) or {}).get("lipsync") or {}
+        self.progress("voicing", part=1, detail=f"Voice ready · {lines} lines" + (
+            "" if not lip or not lip.get("words") else f" · {lip['words']} with the simple mouth"))
+        return {"vo": self.path("vo", "vo.wav"), "timeline": self.path("vo", "timeline.json"), "clips": self.path("vo", "clips.json")}
+
+    # ---- sound
+    def sound(self, music_mood=None, feel=None):
+        st = self.state()
+        o = st["options"]
+        self.progress("sound")
+        cues = None
+        if o.get("sfx", True) and os.path.exists(self.path("sfx", "cues.json")):
+            r = self.run_fn(py("sfx_cache.py", "fill", self.path("sfx", "cues.json"), "--out-dir", self.path("sfx"),
+                               "--cues-out", self.path("sfx_cues.json"), "--out", self.path("sfx", "fill.json"),
+                               "--feel", feel or "", *self.tool_flags(st), "--channel", st["channel"],
+                               "--guide-version", st["guide_version"], "--fail-json", self.path("sfx", "fail.json"),
+                               "--stats", self.path("stats", "sfx.json")), capture_output=True, text=True)
+            if r.returncode == STOP:
+                raise Exit(STOP, "sound: stopped.")
+            if r.returncode == 4:
+                f = _load(self.path("sfx", "fail.json")) or {}
+                raise Exit(FAIL, f.get("error") or "A sound effect could not be made.",
+                           suggestion=f.get("suggestion") or "Turn SFX off for the sample, then Make sample.")
+            if r.returncode != 0:
+                raise Exit(1, f"sfx_cache fill failed (exit {r.returncode}): {(r.stdout or '')[-400:]}")
+            self.run_fn(py("sfx.py", "log", self.path("sfx", "fill.json"), "--library-only"), capture_output=True, text=True)
+            cues = self.path("sfx_cues.json")
+        elif o.get("sfx", True):
+            self.log("SFX is on but there is no sfx/cues.json: no sound effects in this sample")
+        length = _vo_length(self.path("vo", "timeline.json")) or 30.0
+        music = None
+        if o.get("music", True):
+            plan = {"scenes": [{"id": "S1", "start_s": 0, "end_s": round(length, 2), "energy": 3,
+                                "music_cue": music_mood or "curious, warm"}]}
+            with open(self.path("music", "plan.json"), "w") as fh:
+                json.dump(plan, fh)
+            t0 = time.time()
+            self.sh(py("music.py", "compose", "--plan", self.path("music", "plan.json"), "--length", round(length + 1.5, 2),
+                       "--out", self.path("music", "bed.wav")), what="music compose")
+            self.sh(py("sample_timings.py", "mark", self.path("stats"), "music", "--seconds", round(time.time() - t0, 1)), what="mark")
+            music = self.path("music", "bed.wav")
+        has_vo = st["voice_mode"] != "none"
+        if not (has_vo or music or cues):
+            st["silent"] = True
+            self.save_state(st)
+            return {"mix": None, "note": "nothing is heard (no voice, SFX or music)"}
+        t0 = time.time()
+        cmd = py("mixdown.py", "mix", "--narration", "planned" if has_vo else "none")
+        if has_vo:
+            cmd += ["--vo", self.path("vo", "vo.wav")]
+        if music:
+            cmd += ["--music", music]
+        if cues:
+            cmd += ["--cues", cues]
+        cmd += ["--out", self.path("mix.wav"), "--stems", self.path("stems")]
+        r = self.run_fn(cmd, capture_output=True, text=True)
+        if r.returncode == 5:
+            raise Exit(FAIL, "No voiceover: the voice-over has no speech.", suggestion="Make sample again; if it repeats, pick another voice.")
+        if r.returncode != 0:
+            raise Exit(1, f"mixdown mix failed (exit {r.returncode}): {(r.stdout or '')[-400:]}{(r.stderr or '')[-300:]}")
+        self.sh(py("mixdown.py", "master", self.path("mix.wav"), self.path("master.wav")), what="master")
+        self.sh(py("sample_timings.py", "mark", self.path("stats"), "mix", "--seconds", round(time.time() - t0, 1)), what="mark")
+        return {"master": self.path("master.wav"), "music": music, "sfx_cues": cues}
+
+    # ---- Best: look at the frames
+    def window(self):
+        r = self.sh(py("reference.py", "sample-window", self.path("build", "recipe.json")), what="sample-window")
+        try:
+            w = json.loads(r.stdout)
+            return [int(w["frames"][0]), int(w["frames"][1])] if "frames" in w else [int(round(w["start_s"] * 30)), int(round(w["end_s"] * 30)) - 1]
+        except (ValueError, KeyError, TypeError):
+            raise Exit(1, f"sample-window answered no window: {r.stdout[:300]}")
+
+    def _depth(self, project, st):
+        """The project's switch file (src/depth-look.ts) from the claim; ON -> the render gate (exit 4 when the project
+        does not build on the depth stage). OFF changes nothing."""
+        import depth_look
+        claim = _load(self.path("claim.json")) or {}
+        on = depth_look.look_of(claim)
+        if not on and not os.path.exists(os.path.join(project, "src", "depth-look.ts")):
+            return
+        depth_look.write_project_flag(project, on)
+        g = depth_look.gate(project, claim)
+        if not g["ok"]:
+            raise Exit(NEEDS, " ".join(g["problems"]))
+        recipe = _load(self.path("build", "recipe.json"))
+        if on and recipe:
+            res = depth_look.check(recipe)
+            if not res["ok"]:
+                raise Exit(NEEDS, "The recipe's depth blocks break the Look: 2.5D Depth rules: " + "; ".join(res["problems"]))
+
+    def review(self, project, pass_no=1, count=8):
+        st = self.state()
+        self._depth(project, st)
+        lo, hi = self.window()
+        self.progress("building", part=0.6 + 0.15 * (pass_no - 1), detail=f"Looking at the frames (pass {pass_no} of {BEST_PASSES})")
+        out = self.path("review", f"pass{pass_no}")
+        self.sh(py("stills_review.py", "shoot", "--project", project, "--composition", "Sample", "--frames", f"{lo}-{hi}",
+                   "--recipe", self.path("build", "recipe.json"), "--count", count, "--out", out, "--pass", pass_no),
+                what="stills review")
+        st.setdefault("reviews", [])
+        if pass_no not in st["reviews"]:
+            st["reviews"].append(pass_no)
+        self.save_state(st)
+        return {"sheet": os.path.join(out, "sheet.png"), "notes": os.path.join(out, f"pass{pass_no}.md"),
+                "check": _load(os.path.join(out, "check.json")),
+                "next": "Open the sheet and every still, write the notes, fix the project"
+                        + (f", then review --pass {pass_no + 1}." if pass_no < BEST_PASSES else ", then render.")}
+
+    # ---- render
+    def render(self, project, vertical=False):
+        st = self.state()
+        if st["quality"] == "best":
+            done = [p for p in st.get("reviews", []) if _notes_written(self.path("review", f"pass{p}", f"pass{p}.md"))]
+            if len(done) < BEST_PASSES:
+                raise Exit(NEEDS, f"A Best sample looks at its frames {BEST_PASSES} times before it renders "
+                                  f"(passes with notes: {sorted(done) or 'none'}). Run review --pass N and write passN.md.")
+        self._depth(project, st)
+        lo, hi = self.window()
+        self.progress("rendering")
+        cmd = py("render_job.py", "bundle", "--project", project, "--composition", "Sample", "--frames", f"{lo}-{hi}",
+                 "--quality", st["quality"], "--out", self.path("bundle.tgz"), "--json", self.path("render.json"),
+                 "--stats", self.path("stats", "bundle.json"))
+        if vertical:
+            cmd.append("--vertical")
+        if not st.get("silent"):
+            cmd += ["--audio", self.path("master.wav")]
+        self.sh(cmd, what="bundle")
+        r = self.run_fn(py("render_job.py", "create", "--bundle", self.path("bundle.tgz"), *self.tool_flags(st),
+                           "--channel", st["channel"], "--guide-version", st["guide_version"], "--json", self.path("job.json"),
+                           "--stats", self.path("stats", "upload.json")), capture_output=True, text=True)
+        if r.returncode == STOP:
+            raise Exit(STOP, "rendering: stopped.")
+        if r.returncode not in (0, 10):
+            raise Exit(1, f"render_job create failed (exit {r.returncode}): {(r.stdout or '')[-400:]}")
+        job = (_load(self.path("job.json")) or {}).get("job_id")
+        st["job"] = job
+        moved = False
+        if r.returncode == 0:
+            w = self.run_fn(py("render_job.py", "wait", "--job", job, *self.tool_flags(st), "--download", self.path("sample.mp4"),
+                               "--json", self.path("wait.json"), "--stats", self.path("stats", "wait.json")),
+                            capture_output=True, text=True)
+            if w.returncode == STOP:
+                raise Exit(STOP, "rendering: stopped.")
+            if w.returncode == 0:
+                st["where"], st["output_key"] = "agent", (_load(self.path("wait.json")) or {}).get("output_key")
+                self.save_state(st)
+                return {"where": "agent", "mp4": self.path("sample.mp4")}
+            if w.returncode != 10:
+                raise Exit(1, f"render_job wait failed (exit {w.returncode}): {(w.stdout or '')[-400:]}")
+            moved = True
+        for attempt in (1, 2):
+            cmd = py("render_job.py", "render-here", "--bundle", self.path("bundle.tgz"), "--out", self.path("sample.mp4"),
+                     *self.tool_flags(st), "--remotion-dir", project, "--stats", self.path("stats", "render.json"))
+            if moved:
+                cmd.append("--moved")
+            h = self.run_fn(cmd, capture_output=True, text=True)
+            if h.returncode == STOP:
+                raise Exit(STOP, "rendering: stopped.")
+            if h.returncode == 0:
+                break
+            if attempt == 2:
+                raise Exit(FAIL, "The render failed twice: " + ((h.stdout or "") + (h.stderr or "")).strip()[-300:],
+                           suggestion="Make sample again; if it repeats, tell Claude in the Studio chat what the sample should show.")
+            self.log("render-here failed once; trying again")
+        st["where"], st["moved"] = "cloud", moved
+        self.save_state(st)
+        return {"where": "cloud", "moved": moved, "mp4": self.path("sample.mp4")}
+
+    # ---- check
+    def check(self):
+        st = self.state()
+        self.progress("checking")
+        mp4 = self.path("sample.mp4")
+        cmd = py("reference.py", "qc", mp4, "--episode", self.path("claim.json"), "--recipe", self.path("build", "recipe.json"))
+        if st.get("silent"):
+            cmd += ["--no-audio"]
+        else:
+            self.sh(py("measure.py", "audio", mp4, "--json", self.path("audio.json")), ok=(0, 1), what="audio")
+            cmd += ["--audio", self.path("audio.json")]
+        if st["voice_mode"] == "none":
+            cmd += ["--narration", "none"]
+        else:
+            cmd += ["--words", self.path("vo", "timeline.json"), "--narration", "planned", "--vo-stem", self.path("stems", "vo.wav")]
+        if os.path.exists(self.path("sfx_cues.json")):
+            cmd += ["--cues", self.path("sfx_cues.json")]
+        cmd += ["--json", self.path("safety.json")]
+        r = self.run_fn(cmd, capture_output=True, text=True)
+        rep = _load(self.path("safety.json")) or {}
+        speech = rep.get("speech") or {}
+        if st["voice_mode"] != "none" and speech.get("speech_present") is False:
+            raise Exit(FAIL, f"No voiceover in the final mix: {speech.get('lines_voiced', 0)} of {speech.get('lines', 0)} lines are heard.",
+                       suggestion="Make sample again; if it repeats, pick another voice.")
+        if r.returncode != 0:
+            raise Exit(NEEDS, "A safety gate failed; fix it once (the mix: sound again; the picture: the project, then render) "
+                              "and check again: " + (r.stdout or "")[-600:], report=rep)
+        return {"ok": True, "speech": speech, "seconds": rep.get("duration_s")}
+
+    # ---- save / fail / stop
+    def save(self, title, summary, script_text=None):
+        st = self.state()
+        self.progress("uploading")
+        if st.get("where") == "agent" and st.get("output_key"):
+            key = st["output_key"]
+        else:
+            up = self.hub_fn("upload_url", {"file_name": f"sample-{self.sample}.mp4", "kind": "sample", "channel_id": st["channel"]})
+            self.sh(["curl", "-sf", "-X", "PUT", "-H", f"Content-Type: {up['contentType']}", "--upload-file", self.path("sample.mp4"),
+                     up["signedUrl"]], what="upload")
+            key = up["key"]
+        self.sh(py("sample_timings.py", "collect", self.path("stats"), "--json", self.path("timings.json")), what="timings")
+        self.progress("uploading", part=1, detail="Saving")
+        rep = _load(self.path("safety.json")) or {}
+        qc = rep.get("speech") or ({"narration": "none"} if st["voice_mode"] == "none" else {})
+        if script_text is None:
+            p = self.path("script.md")
+            script_text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+        body = {"sample_id": self.sample, "claim_id": st["claim"], "r2_key": key,
+                "duration_s": rep.get("duration_s") or _probe(self.path("sample.mp4")), "title": title[:120],
+                "script": script_text[:20000], "summary": summary[:2000], "qc": qc,
+                "timings": _load(self.path("timings.json")) or {}, "render_job_id": st.get("job")}
+        try:
+            self.hub_fn("sample_save", body)
+        except RuntimeError as e:
+            m = str(e)
+            if "cancelled" in m or "Another run" in m:
+                raise Exit(STOP, m)
+            raise Exit(NEEDS, f"sample_save refused: {m}")
+        total = round(time.time() - st.get("started", time.time()))
+        where = "your computer" if st.get("where") == "agent" else ("the cloud (moved)" if st.get("moved") else "the cloud")
+        self.hub_fn("finish_run", {"run_id": st["run"], "result": f"Sample {self.sample} ready: {title}, {body['duration_s']} s, "
+                                   f"Guide v{st['guide_version']}, {total} s in all ({where}, {QUALITY_WORDS.get(st['quality'])})."})
+        shutil.rmtree(self.w, ignore_errors=True)
+        return {"saved": True, "r2_key": key}
+
+    def fail(self, error, suggestion):
+        st = self.state()
+        try:
+            self.hub_fn("sample_fail", {"sample_id": self.sample, "claim_id": st["claim"], "error": error[:500],
+                                        "suggestion": suggestion[:500]})
+        except RuntimeError as e:
+            if "cancelled" in str(e):
+                return self.stop("fail", str(e))
+            raise
+        self.hub_fn("finish_run", {"run_id": st["run"], "error": error[:500]})
+        shutil.rmtree(self.w, ignore_errors=True)
+        return {"failed": True}
+
+    def stop(self, at, why=None):
+        st = self.state()
+        self.hub_fn("finish_run", {"run_id": st["run"], "result": f"Sample {self.sample}: stopped at {at} — "
+                                   f"{why or 'cancelled by a person or a newer run took over'}; nothing saved."})
+        shutil.rmtree(self.w, ignore_errors=True)
+        return {"stopped": True}
+
+
+def _hub(tool, args):
+    import sfx
+    return sfx.hub(tool, args)
+
+
+def _load(p):
+    try:
+        with open(p, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def _vo_length(timeline):
+    t = _load(timeline)
+    if not t:
+        return None
+    for k in ("duration_s", "end_s", "length_s"):
+        if isinstance(t.get(k), (int, float)):
+            return float(t[k])
+    ends = [float(x.get("end_s", x.get("end", 0))) for x in (t.get("lines") or t.get("clips") or []) if isinstance(x, dict)]
+    return max(ends) if ends else None
+
+
+def _probe(mp4):
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp4],
+                           capture_output=True, text=True, timeout=60)
+        return round(float(r.stdout.strip()), 2)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _notes_written(p):
+    """A review pass counts once its notes say something under every frame ("- Weak:" filled in)."""
+    try:
+        text = open(p, encoding="utf-8").read()
+    except OSError:
+        return False
+    weak = [ln for ln in text.splitlines() if ln.strip().startswith("- Weak:")]
+    return bool(weak) and all(len(ln.split(":", 1)[1].strip()) >= 3 for ln in weak)
+
+
+def main(argv=None, runner=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("start")
+    p.add_argument("sample")
+    p.add_argument("--session-url")
+    p = sub.add_parser("step")
+    p.add_argument("sample")
+    p.add_argument("step")
+    p.add_argument("--part", type=float)
+    p.add_argument("--detail")
+    p = sub.add_parser("voice")
+    p.add_argument("sample")
+    p.add_argument("--model")
+    p = sub.add_parser("sound")
+    p.add_argument("sample")
+    p.add_argument("--music-mood")
+    p.add_argument("--feel")
+    p = sub.add_parser("review")
+    p.add_argument("sample")
+    p.add_argument("--project", required=True)
+    p.add_argument("--pass", dest="pass_no", type=int, default=1)
+    p.add_argument("--count", type=int, default=8)
+    p = sub.add_parser("render")
+    p.add_argument("sample")
+    p.add_argument("--project", required=True)
+    p.add_argument("--vertical", action="store_true")
+    p = sub.add_parser("check")
+    p.add_argument("sample")
+    p = sub.add_parser("save")
+    p.add_argument("sample")
+    p.add_argument("--title", required=True)
+    p.add_argument("--summary", required=True)
+    p = sub.add_parser("fail")
+    p.add_argument("sample")
+    p.add_argument("--error", required=True)
+    p.add_argument("--suggestion", required=True)
+    p = sub.add_parser("stop")
+    p.add_argument("sample")
+    p.add_argument("--at", required=True)
+    a = ap.parse_args(argv)
+    r = runner or Runner(a.sample)
+    try:
+        if a.cmd == "start":
+            out = r.start(a.session_url)
+        elif a.cmd == "step":
+            r.progress(a.step, a.part, a.detail)
+            out = {"ok": True}
+        elif a.cmd == "voice":
+            out = r.voice(a.model)
+        elif a.cmd == "sound":
+            out = r.sound(a.music_mood, a.feel)
+        elif a.cmd == "review":
+            out = r.review(os.path.abspath(a.project), a.pass_no, a.count)
+        elif a.cmd == "render":
+            out = r.render(os.path.abspath(a.project), a.vertical)
+        elif a.cmd == "check":
+            out = r.check()
+        elif a.cmd == "save":
+            out = r.save(a.title, a.summary)
+        elif a.cmd == "fail":
+            out = r.fail(a.error, a.suggestion)
+        else:
+            out = r.stop(a.at)
+        print(json.dumps(out, indent=1, default=str))
+        return 0
+    except Exit as e:
+        print(json.dumps({"exit": e.code, "message": e.message, **{k: v for k, v in e.extra.items() if k != "out"}}, indent=1, default=str))
+        return e.code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

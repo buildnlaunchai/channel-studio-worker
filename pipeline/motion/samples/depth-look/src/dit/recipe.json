@@ -1,0 +1,18 @@
+{
+ "schema": "ytch.recipe/1",
+ "title": "The object on desk X-0417 (Look: 2.5D Depth proof, 10 s)",
+ "shots": [
+  {"id": "S1", "start_s": 0, "end_s": 6.3, "what": "Wide: the night office, Mira behind the desk, the object glowing",
+   "depth": {"planes": ["far", "distant", "middle", "subject", "foreground"],
+             "camera": {"push": 0.03, "truck": 90},
+             "occlusion": {"at_s": 3.4, "for_s": 2.2, "from": "right", "y": 0.5},
+             "focus": {"x": 0.56, "y": 0.52}}},
+  {"id": "S2", "start_s": 6.3, "end_s": 10, "what": "Closer: Mira on her feet by the object, the one tilt of the video",
+   "depth": {"planes": ["far", "distant", "middle", "subject", "foreground"],
+             "camera": {"push": 0.04, "truck": -60},
+             "tilt": {"deg": 6, "axis": "y", "at_s": 0.5, "for_s": 1.0, "hold_s": 1.0},
+             "rack": {"to": "subject", "at_s": 0.1, "px": 4},
+             "occlusion": {"at_s": 2.4, "for_s": 1.2, "from": "left", "y": 0.55},
+             "focus": {"x": 0.55, "y": 0.6}}}
+ ]
+}

@@ -1,0 +1,96 @@
+{
+ "schema": "caparison.backgrounds/1",
+ "generated_by": "tools/backgrounds.py json (do not edit; edit tools/backgrounds.py)",
+ "layers": [
+  {
+   "id": "sky",
+   "words": "the far background: sky and anything far away",
+   "depth": 0.08
+  },
+  {
+   "id": "mid",
+   "words": "the middle: the buildings, shop fronts or trees",
+   "depth": 0.35
+  },
+  {
+   "id": "ground",
+   "words": "the ground plane the characters stand on",
+   "depth": 1.0
+  },
+  {
+   "id": "fore",
+   "words": "one foreground prop at the left or right edge",
+   "depth": 1.4
+  }
+ ],
+ "horizon": 0.58,
+ "words_max": 300,
+ "fore_default": "a prop that belongs to the place (a lamp post, a fire hydrant, a potted plant, a mailbox)",
+ "prompt": "Make FOUR separate pictures, one after the other, for a 2D animated video background: {place}.\nThey are LAYERS of the same scene that will be stacked on top of each other and moved for parallax, so draw\nthem as one scene: the same camera (eye level, straight on, landscape 3:2, 1536x1024), the same light, the same\nperspective and the same horizon line at {horizon}% down from the top.\n\nArt style: {style}. Flat 2D cartoon background art, clean shapes, no photo texture.\nNO characters: no people, no animals, no faces, no hands. No text except signs that belong to the place.\nNo watermark, no frame, no border, no labels.\n\nPicture 1, SKY / FAR BACKGROUND: only the sky and what is far away (far skyline, far hills, the moon, clouds).\nIt fills the WHOLE picture edge to edge (nothing transparent). Nothing near.\n\nPicture 2, MIDDLE: the main buildings / shop fronts / trees of the place, standing on the horizon line at {horizon}%\ndown, spanning the whole width. Everything ABOVE and AROUND them is TRANSPARENT (if you cannot make it transparent,\nplain pure white #FFFFFF). Below the horizon line: nothing (transparent or white). Windows and lamps may glow.\n\nPicture 3, GROUND PLANE: only the floor the characters will stand on (street, sidewalk, floor, grass), seen from\nthe same camera, from the horizon line at {horizon}% down to the bottom edge, the whole width, with a few\ndetails on it (cracks, puddles, tiles, a curb) but nothing standing up. Everything above the horizon line is\nTRANSPARENT (or plain pure white).\n\nPicture 4, ONE FOREGROUND PROP: {fore}, close to the camera, standing on the bottom edge at the {side} edge of the\npicture, about half the picture's height, cut off by the bottom edge. Everything else TRANSPARENT (or plain pure\nwhite). Only this one object.\n\nKeep the four pictures in exactly the same style, palette and light. Download each one.",
+ "examples": [
+  {
+   "words": "the Extra Cheese pizzeria street at night",
+   "name": "Pizzeria street",
+   "style": "flat cartoon, warm neon on deep blue",
+   "fore": null,
+   "side": "left",
+   "plan": {
+    "schema": "caparison.location_plan/1",
+    "key": "pizzeria_street",
+    "name": "Pizzeria street",
+    "words": "the Extra Cheese pizzeria street at night",
+    "layers": [
+     {
+      "id": "sky",
+      "words": "the far background: sky and anything far away"
+     },
+     {
+      "id": "mid",
+      "words": "the middle: the buildings, shop fronts or trees"
+     },
+     {
+      "id": "ground",
+      "words": "the ground plane the characters stand on"
+     },
+     {
+      "id": "fore",
+      "words": "one foreground prop at the left or right edge"
+     }
+    ],
+    "prompt": "Make FOUR separate pictures, one after the other, for a 2D animated video background: the Extra Cheese pizzeria street at night.\nThey are LAYERS of the same scene that will be stacked on top of each other and moved for parallax, so draw\nthem as one scene: the same camera (eye level, straight on, landscape 3:2, 1536x1024), the same light, the same\nperspective and the same horizon line at 58% down from the top.\n\nArt style: flat cartoon, warm neon on deep blue. Flat 2D cartoon background art, clean shapes, no photo texture.\nNO characters: no people, no animals, no faces, no hands. No text except signs that belong to the place.\nNo watermark, no frame, no border, no labels.\n\nPicture 1, SKY / FAR BACKGROUND: only the sky and what is far away (far skyline, far hills, the moon, clouds).\nIt fills the WHOLE picture edge to edge (nothing transparent). Nothing near.\n\nPicture 2, MIDDLE: the main buildings / shop fronts / trees of the place, standing on the horizon line at 58%\ndown, spanning the whole width. Everything ABOVE and AROUND them is TRANSPARENT (if you cannot make it transparent,\nplain pure white #FFFFFF). Below the horizon line: nothing (transparent or white). Windows and lamps may glow.\n\nPicture 3, GROUND PLANE: only the floor the characters will stand on (street, sidewalk, floor, grass), seen from\nthe same camera, from the horizon line at 58% down to the bottom edge, the whole width, with a few\ndetails on it (cracks, puddles, tiles, a curb) but nothing standing up. Everything above the horizon line is\nTRANSPARENT (or plain pure white).\n\nPicture 4, ONE FOREGROUND PROP: a prop that belongs to the place (a lamp post, a fire hydrant, a potted plant, a mailbox), close to the camera, standing on the bottom edge at the left edge of the\npicture, about half the picture's height, cut off by the bottom edge. Everything else TRANSPARENT (or plain pure\nwhite). Only this one object.\n\nKeep the four pictures in exactly the same style, palette and light. Download each one."
+   }
+  },
+  {
+   "words": "a quiet school hallway after hours",
+   "name": null,
+   "style": null,
+   "fore": "a water fountain",
+   "side": "right",
+   "plan": {
+    "schema": "caparison.location_plan/1",
+    "key": "quiet_school_hallway_after_hours",
+    "name": "A quiet school hallway after hours",
+    "words": "a quiet school hallway after hours",
+    "layers": [
+     {
+      "id": "sky",
+      "words": "the far background: sky and anything far away"
+     },
+     {
+      "id": "mid",
+      "words": "the middle: the buildings, shop fronts or trees"
+     },
+     {
+      "id": "ground",
+      "words": "the ground plane the characters stand on"
+     },
+     {
+      "id": "fore",
+      "words": "one foreground prop at the left or right edge"
+     }
+    ],
+    "prompt": "Make FOUR separate pictures, one after the other, for a 2D animated video background: a quiet school hallway after hours.\nThey are LAYERS of the same scene that will be stacked on top of each other and moved for parallax, so draw\nthem as one scene: the same camera (eye level, straight on, landscape 3:2, 1536x1024), the same light, the same\nperspective and the same horizon line at 58% down from the top.\n\nArt style: the channel's style (match the attached style pictures). Flat 2D cartoon background art, clean shapes, no photo texture.\nNO characters: no people, no animals, no faces, no hands. No text except signs that belong to the place.\nNo watermark, no frame, no border, no labels.\n\nPicture 1, SKY / FAR BACKGROUND: only the sky and what is far away (far skyline, far hills, the moon, clouds).\nIt fills the WHOLE picture edge to edge (nothing transparent). Nothing near.\n\nPicture 2, MIDDLE: the main buildings / shop fronts / trees of the place, standing on the horizon line at 58%\ndown, spanning the whole width. Everything ABOVE and AROUND them is TRANSPARENT (if you cannot make it transparent,\nplain pure white #FFFFFF). Below the horizon line: nothing (transparent or white). Windows and lamps may glow.\n\nPicture 3, GROUND PLANE: only the floor the characters will stand on (street, sidewalk, floor, grass), seen from\nthe same camera, from the horizon line at 58% down to the bottom edge, the whole width, with a few\ndetails on it (cracks, puddles, tiles, a curb) but nothing standing up. Everything above the horizon line is\nTRANSPARENT (or plain pure white).\n\nPicture 4, ONE FOREGROUND PROP: a water fountain, close to the camera, standing on the bottom edge at the right edge of the\npicture, about half the picture's height, cut off by the bottom edge. Everything else TRANSPARENT (or plain pure\nwhite). Only this one object.\n\nKeep the four pictures in exactly the same style, palette and light. Download each one."
+   }
+  }
+ ]
+}
