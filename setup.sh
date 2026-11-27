@@ -18,11 +18,10 @@ python3 -m pip install --help 2>/dev/null | grep -q -- --break-system-packages &
 # tools/analyze_video.py
 python3 -m pip install $PIP_FLAGS imageio-ffmpeg opencv-python-headless numpy
 # pipeline/vo and pipeline/audio, kit audio scripts
-python3 -m pip install $PIP_FLAGS kokoro misaki[en] \
-  || echo "WARN: kokoro failed to install; voices then need an ElevenLabs key"   # Channel Studio
 python3 -m pip install $PIP_FLAGS soundfile scipy fonttools pocketsphinx \
   || echo "WARN: some pipeline Python packages failed to install"
 
+if [ "${1:-}" = "full" ] && [ ! -f /tmp/cs-setup-full ]; then
 # tools/sound_index.py: CLAP (laion/larger_clap_general, Apache-2.0) on CPU.
 # torch from the CPU-only index first (small), PyPI as the fallback.
 python3 -m pip install $PIP_FLAGS torch --index-url https://download.pytorch.org/whl/cpu \
@@ -32,6 +31,8 @@ python3 -m pip install $PIP_FLAGS transformers "huggingface_hub[hf_xet]" \
   || echo "WARN: transformers failed to install; sound indexing will not work"
 
 # tasks/dna-draft.md: local transcription with faster-whisper (CPU).
+python3 -m pip install $PIP_FLAGS kokoro misaki[en] \
+  || echo "WARN: kokoro failed to install; voices then need an ElevenLabs key"   # Channel Studio
 python3 -m pip install $PIP_FLAGS faster-whisper \
   || echo "WARN: faster-whisper failed to install; DNA drafts cannot transcribe"
 
@@ -54,6 +55,10 @@ WhisperModel("small.en", device="cpu", compute_type="int8")
 print("Whisper model ready")
 PY
 chmod -R a+rwX /opt/hf-cache 2>/dev/null || true
+touch /tmp/cs-setup-full
+else
+  echo "== heavy tools skipped (run: bash setup.sh full, once there is real work)"
+fi
 
 if ! command -v ffmpeg >/dev/null; then
   FF=$(python3 -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())' 2>/dev/null) \
