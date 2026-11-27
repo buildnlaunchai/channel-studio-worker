@@ -10,11 +10,11 @@ import { redact } from '../lib/util.mjs';
 import { TOKEN } from './helpers.mjs';
 
 test('config folder per platform', () => {
-  assert.equal(configDir({ platform: 'darwin', env: {}, home: '/Users/z' }), '/Users/z/.ytch-render-agent');
-  assert.equal(configDir({ platform: 'linux', env: {}, home: '/home/z' }), '/home/z/.ytch-render-agent');
+  assert.equal(configDir({ platform: 'darwin', env: {}, home: '/Users/z' }), '/Users/z/.channel-studio-render-agent');
+  assert.equal(configDir({ platform: 'linux', env: {}, home: '/home/z' }), '/home/z/.channel-studio-render-agent');
   assert.equal(configDir({ platform: 'win32', env: { APPDATA: 'C:\\Users\\z\\AppData\\Roaming' }, home: 'C:\\Users\\z' }),
-    'C:\\Users\\z\\AppData\\Roaming\\ytch-render-agent');
-  assert.equal(configDir({ platform: 'win32', env: {}, home: 'C:\\Users\\z' }), 'C:\\Users\\z\\AppData\\Roaming\\ytch-render-agent', 'no APPDATA: the roaming folder');
+    'C:\\Users\\z\\AppData\\Roaming\\channel-studio-render-agent');
+  assert.equal(configDir({ platform: 'win32', env: {}, home: 'C:\\Users\\z' }), 'C:\\Users\\z\\AppData\\Roaming\\channel-studio-render-agent', 'no APPDATA: the roaming folder');
   assert.equal(configDir({ platform: 'darwin', env: { YTCH_AGENT_HOME: '/tmp/a' } }), '/tmp/a');
 });
 
@@ -44,10 +44,10 @@ test('redaction: the token and anything shaped like one', () => {
 });
 
 test('macOS LaunchAgent: keeps running, logs to the agent folder, no token in it', () => {
-  const p = servicePlan({ action: 'install', platform: 'darwin', node: '/opt/homebrew/bin/node', script: '/x/bin/agent.mjs', dir: '/Users/z/.ytch-render-agent', home: '/Users/z', uid: 501 });
+  const p = servicePlan({ action: 'install', platform: 'darwin', node: '/opt/homebrew/bin/node', script: '/x/bin/agent.mjs', dir: '/Users/z/.channel-studio-render-agent', home: '/Users/z', uid: 501 });
   const f = p.files[0];
-  assert.equal(f.path, '/Users/z/Library/LaunchAgents/com.caparison.ytch-render-agent.plist');
-  for (const s of ['<key>RunAtLoad</key><true/>', '<key>KeepAlive</key><true/>', '/Users/z/.ytch-render-agent/logs/agent.log', '<string>start</string>']) assert.ok(f.content.includes(s), s);
+  assert.equal(f.path, '/Users/z/Library/LaunchAgents/com.buildnlaunchai.channel-studio-render-agent.plist');
+  for (const s of ['<key>RunAtLoad</key><true/>', '<key>KeepAlive</key><true/>', '/Users/z/.channel-studio-render-agent/logs/agent.log', '<string>start</string>']) assert.ok(f.content.includes(s), s);
   assert.ok(!/ytra_/.test(f.content));
   assert.deepEqual(p.commands[1], ['launchctl', 'bootstrap', 'gui/501', f.path]);
 });

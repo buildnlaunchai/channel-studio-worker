@@ -50,7 +50,7 @@ export function createAgent({
   hub, info, jobsDir, remotionRoot, remotionDir = null, platform = process.platform, cpus = 4, nvenc = false, ffmpeg = 'ffmpeg',
   heartbeatMs = 5000, pollMs = 3000, progressGapMs = 2000,
   deps = {}, now = () => Date.now(), setIntervalFn = setInterval, clearIntervalFn = clearInterval, log = () => {},
-  onBeat = () => {},
+  onBeat = () => {}, compute = null,
 }) {
   const d = {
     download: deps.download ?? ((url, file, o) => dl(url, file, o)),
@@ -173,7 +173,7 @@ export function createAgent({
     noteGpu(c?.use_gpu);
     noteOnly(c?.only_owner);
     try { onBeat({ use_gpu: c?.use_gpu ?? null, only_owner: c?.only_owner ?? null, job: c?.job?.id ?? null }); } catch { /* status only */ }
-    if (!c?.job) return null;
+    if (!c?.job) return compute ? compute.runOnce() : null;  // Channel Studio: no render → heavy-work jobs
     return runJob(c.job);
   }
 

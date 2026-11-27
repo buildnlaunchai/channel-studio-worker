@@ -24,8 +24,9 @@ import { createHub, HubError } from '../lib/hub.mjs';
 import { renderBundle } from '../lib/render.mjs';
 import { ensureRemotion } from '../lib/remotion.mjs';
 import { createAgent } from '../lib/runner.mjs';
+import { createCompute } from '../lib/compute.mjs';
 import { applyServicePlan, servicePlan } from '../lib/service.mjs';
-import { detect, machineWord } from '../lib/system.mjs';
+import { detect, machineWord, systemFfmpeg } from '../lib/system.mjs';
 import { extract, redact, removeDir, round, run, teeConsole } from '../lib/util.mjs';
 import { remotionRoot } from '../lib/render.mjs';
 import { RHUBARB, ensureRhubarb, findRhubarb, lipsync } from '../lib/rhubarb.mjs';
@@ -183,6 +184,7 @@ async function main() {
       hub, info, jobsDir: p.jobs, remotionRoot: p.remotion,
       remotionDir: typeof flags['remotion-dir'] === 'string' ? resolve(flags['remotion-dir']) : null, platform: info.platform, cpus: info.cpus, nvenc: info.nvenc, ffmpeg: info.ffmpeg ?? 'ffmpeg',
       log: (m) => say(`${stamp()} ${m}`), onBeat: beat,
+      compute: createCompute({ hub, root: join(p.dir, 'compute'), ffmpeg: info.ffmpeg ?? systemFfmpeg(), log: (m) => say(`${stamp()} ${m}`) }),
     });
     say(`${stamp()} ytch-render-agent ${info.version} on this ${machineWord(info.platform)} (${info.cpus} cores, GPU: ${info.gpu ?? 'unknown'})`);
     await agent.loop(ac.signal);

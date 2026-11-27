@@ -11,11 +11,13 @@ The Hub knows this worker by its token: a network secret on the environment adds
 1. `bin/hub worker_heartbeat note="run started"`. On 401 stop: the token is wrong or was replaced (Channel Studio ›
    Get started › Make a new worker token). Say so in one line.
 2. **Queued jobs.** Loop: `bin/hub next_job`; `null` → step 3. Otherwise `python3 tools/routing.py "<the job's text>"`
-   (no task → `bin/hub job_done job_id=<id>`, continue). The first time in this run there is real work:
-   `bash setup.sh full`. Do the task file exactly, with the job's text as its `<routine-fire-payload>`, then
+   (no task → `bin/hub job_done job_id=<id>`, continue). Heavy tools: `bin/hub has_work` says
+   `computer_online`. **Online** → voice and sound go to the person's computer (`tools/kokoro_tts.py` does it
+   through `agent_job_create`): no `setup.sh full`. **Offline**, or the task needs CLAP/Whisper here (sound index,
+   DNA draft, reference analysis) → `bash setup.sh full` once in this run. Do the task file exactly, with the job's text as its `<routine-fire-payload>`, then
    `bin/hub job_done job_id=<id>` (also when it ended by reporting a failure).
 3. **Video stages.** Do `tasks/production-worker.md`. Its `claim_episode` answers `null` when nothing is due: go to
-   step 4. A real card: `bash setup.sh full` first (once per run), do the stage, finish it as the task file says,
+   step 4. A real card: the heavy-tools rule of step 2 first, do the stage, finish it as the task file says,
    and then **do `tasks/production-worker.md` again at once** (a new `start_run` and `claim_episode`): the next stage
    of the same video, or another video, is usually ready now.
 4. `bin/hub has_work`. `"work": true` → back to step 2 (a job or a card came in while you worked). `false` → step 5.

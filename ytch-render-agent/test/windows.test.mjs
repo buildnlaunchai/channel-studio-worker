@@ -14,7 +14,7 @@ import { pickWindowsGpu } from '../lib/system.mjs';
 import { tarCommand } from '../lib/util.mjs';
 import { SPEC } from './helpers.mjs';
 
-const WIN_DIR = 'C:\\Users\\Zahid O\'Neil\\AppData\\Roaming\\ytch-render-agent';
+const WIN_DIR = 'C:\\Users\\Zahid O\'Neil\\AppData\\Roaming\\channel-studio-render-agent';
 const WIN_NODE = 'C:\\Program Files\\nodejs\\node.exe';
 const WIN_SCRIPT = 'C:\\Users\\Zahid O\'Neil\\ytch-render-agent\\bin\\agent.mjs';
 
@@ -89,7 +89,7 @@ test('Windows task: at logon for this user only, no 3-day limit, also on battery
 
 test('Windows loop script: quotes every path (spaces, apostrophes), logs through the agent, stops after a revoked token', () => {
   const s = windowsScript({ node: WIN_NODE, script: WIN_SCRIPT, dir: WIN_DIR });
-  assert.ok(s.includes(`$env:YTCH_AGENT_HOME = 'C:\\Users\\Zahid O''Neil\\AppData\\Roaming\\ytch-render-agent'`), 'PowerShell single quotes doubled');
+  assert.ok(s.includes(`$env:YTCH_AGENT_HOME = 'C:\\Users\\Zahid O''Neil\\AppData\\Roaming\\channel-studio-render-agent'`), 'PowerShell single quotes doubled');
   assert.ok(s.includes(`& 'C:\\Program Files\\nodejs\\node.exe' 'C:\\Users\\Zahid O''Neil\\ytch-render-agent\\bin\\agent.mjs' start`));
   assert.ok(s.includes(`$env:YTCH_AGENT_LOG = '${WIN_DIR.replace(/'/g, "''")}\\logs\\agent.log'`));
   assert.ok(s.includes('if ($LASTEXITCODE -eq 4)') && s.includes('Start-Sleep -Seconds 15'));
@@ -101,14 +101,14 @@ test('Windows loop script: quotes every path (spaces, apostrophes), logs through
 
 test('Windows install plan: writes the script and a UTF-16 task XML, stops an old copy, creates and runs the task', () => {
   const p = servicePlan({ action: 'install', platform: 'win32', node: WIN_NODE, script: WIN_SCRIPT, dir: WIN_DIR, env: { USERDOMAIN: 'PC', USERNAME: 'z' } });
-  assert.deepEqual(p.files.map((f) => f.path), [`${WIN_DIR}\\run-agent.ps1`, `${WIN_DIR}\\ytch-render-agent-task.xml`]);
+  assert.deepEqual(p.files.map((f) => f.path), [`${WIN_DIR}\\run-agent.ps1`, `${WIN_DIR}\\channel-studio-render-agent-task.xml`]);
   assert.equal(p.files[1].encoding, 'utf16le');
   assert.ok(p.files[1].content.startsWith('\ufeff<?xml version="1.0" encoding="UTF-16"?>'));
-  assert.deepEqual(p.commands, [['schtasks', '/End', '/TN', 'ytch-render-agent'],
-    ['schtasks', '/Create', '/F', '/TN', 'ytch-render-agent', '/XML', `${WIN_DIR}\\ytch-render-agent-task.xml`], ['schtasks', '/Run', '/TN', 'ytch-render-agent']]);
+  assert.deepEqual(p.commands, [['schtasks', '/End', '/TN', 'channel-studio-render-agent'],
+    ['schtasks', '/Create', '/F', '/TN', 'channel-studio-render-agent', '/XML', `${WIN_DIR}\\channel-studio-render-agent-task.xml`], ['schtasks', '/Run', '/TN', 'channel-studio-render-agent']]);
   assert.ok(p.killAgent);
   const u = servicePlan({ action: 'uninstall', platform: 'win32', script: WIN_SCRIPT, dir: WIN_DIR });
-  assert.deepEqual(u.commands[1], ['schtasks', '/Delete', '/F', '/TN', 'ytch-render-agent']);
+  assert.deepEqual(u.commands[1], ['schtasks', '/Delete', '/F', '/TN', 'channel-studio-render-agent']);
   assert.deepEqual(u.ignoreFailure, [0, 1], 'uninstall twice is fine');
   assert.ok(u.killAgent);
 });

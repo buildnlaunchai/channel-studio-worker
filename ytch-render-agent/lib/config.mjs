@@ -12,8 +12,8 @@ export const TOKEN_SHAPE = /^ytra_[0-9a-f]{64}$/;
 export function configDir({ platform = process.platform, env = process.env, home = homedir() } = {}) {
   if (env.YTCH_AGENT_HOME) return env.YTCH_AGENT_HOME;
   const P = pathFor(platform);
-  if (platform === 'win32') return P.join(env.APPDATA || P.join(home, 'AppData', 'Roaming'), 'ytch-render-agent');
-  return P.join(home, '.ytch-render-agent');
+  if (platform === 'win32') return P.join(env.APPDATA || P.join(home, 'AppData', 'Roaming'), 'channel-studio-render-agent');
+  return P.join(home, '.channel-studio-render-agent');
 }
 
 export const paths = (dir, platform = process.platform) => {

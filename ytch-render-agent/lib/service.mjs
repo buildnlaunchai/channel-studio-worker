@@ -14,10 +14,10 @@ import { homedir, userInfo } from 'node:os';
 import { paths } from './config.mjs';
 import { pathFor } from './util.mjs';
 
-export const LABEL = 'com.caparison.ytch-render-agent';
-export const TASK = 'ytch-render-agent';
+export const LABEL = 'com.buildnlaunchai.channel-studio-render-agent';
+export const TASK = 'channel-studio-render-agent';
 export const WIN_SCRIPT = 'run-agent.ps1';
-export const WIN_XML = 'ytch-render-agent-task.xml';
+export const WIN_XML = 'channel-studio-render-agent-task.xml';
 
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;   // a PowerShell single-quoted string

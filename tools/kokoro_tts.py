@@ -94,11 +94,7 @@ def synth(text, voice):
 
 def to_mp3(samples):
     import soundfile as sf
-    try:
-        import imageio_ffmpeg
-        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:  # noqa: BLE001
-        ffmpeg = "ffmpeg"
+    ffmpeg = _ffmpeg()
     with tempfile.TemporaryDirectory() as d:
         wav, mp3 = os.path.join(d, "a.wav"), os.path.join(d, "a.mp3")
         sf.write(wav, samples, RATE)
@@ -117,8 +113,73 @@ def alignment(words):
     return {"characters": chars, "character_start_times_seconds": st, "character_end_times_seconds": en}
 
 
+def _hub(tool, args):
+    """bin/hub <tool> '<json>' → its JSON answer, or raises with the Hub's words."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    p = subprocess.run([sys.executable, os.path.join(here, "..", "bin", "hub"), tool, json.dumps(args)],
+                       capture_output=True, text=True, env={**os.environ, "HUB_RETRIES": "3"})
+    try:
+        ans = json.loads(p.stdout or "null")
+    except ValueError:
+        ans = None
+    if p.returncode != 0:
+        err = (ans or {}).get("error") if isinstance(ans, dict) else None
+        raise RuntimeError(err or (p.stdout or p.stderr or "bin/hub failed").strip()[-300:])
+    return ans
+
+
+class NoComputer(RuntimeError):
+    pass
+
+
+def speak_on_computer(job, wait_s=600, poll_s=2):
+    """The line is voiced on the person's own computer (render agent, 017). → (mp3 bytes, format, alignment)."""
+    import time
+    import urllib.request
+    try:
+        made = _hub("agent_job_create", {"kind": "tts", "input": {
+            "text": str(job.get("text") or ""), "voice_id": job.get("voice_id"), "speaker": job.get("speaker")}})
+    except RuntimeError as e:
+        if "No computer is online" in str(e):
+            raise NoComputer(str(e))
+        raise
+    job_id = made["job_id"]
+    t0 = time.monotonic()
+    while True:
+        st = _hub("agent_job_get", {"job_id": job_id}) or {}
+        if st.get("status") == "done":
+            out = st.get("output") or {}
+            break
+        if st.get("status") == "failed":
+            raise RuntimeError(st.get("error") or "The computer could not voice this line.")
+        if time.monotonic() - t0 > wait_s:
+            raise RuntimeError("The computer did not voice this line within 10 minutes (is it asleep?).")
+        time.sleep(poll_s)
+    with tempfile.TemporaryDirectory() as d:
+        wav = os.path.join(d, "line.wav")
+        with urllib.request.urlopen(out["url"], timeout=120) as r, open(wav, "wb") as f:
+            f.write(r.read())
+        mp3 = os.path.join(d, "line.mp3")
+        subprocess.run([_ffmpeg(), "-y", "-loglevel", "error", "-i", wav, "-ar", "44100", "-b:a", "192k", mp3], check=True)
+        data = open(mp3, "rb").read()
+    return data, FORMAT, alignment(out.get("words") or [])
+
+
+def _ffmpeg():
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:  # noqa: BLE001
+        return "ffmpeg"
+
+
 def speak(job):
-    """One line, the eleven_tts.speak way: -> (mp3 bytes, output_format, alignment)."""
+    """One line, the eleven_tts.speak way: -> (mp3 bytes, output_format, alignment).
+    On the person's computer when its agent is online (installed once there); else here (needs setup.sh full)."""
+    try:
+        return speak_on_computer(job)
+    except NoComputer:
+        pass
     samples, words = synth(str(job.get("text") or ""), voice_for(job.get("voice_id"), job.get("speaker")))
     return to_mp3(samples), FORMAT, alignment(words)
 
