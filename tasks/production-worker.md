@@ -422,7 +422,10 @@ python3 tools/backgrounds.py fetch <channel_id> --out work/<ep>/locations.json -
   `scenes[].location: "<key>"` (with `set` saying what part of it, e.g.
   "the pizzeria door"). Prefer the channel's own place over a new set drawn
   in code when the story is there; a place the channel does not have is
-  drawn in code as before.
+  drawn in code as before. Channel Studio: when the final plan draws a place in code in 2 or more scenes
+  (or the story will clearly come back to it), add ONE note per such place, at most 2 per video, never for a
+  place the channel has: `bin/hub add_note episode_id=<id> body="Place idea: <short name>: <one line on how it
+  looks>. Drawn in code in <N> scenes."`. The Hub turns it into a Make it a Place button.
 - **Animation**: draw it with `<LocationScene location={…} base={…}
   camera={{ pan, push }}>` (`kits/libraries/LocationScene.tsx`): the plates
   move with parallax by their depth, fog drifts, the lights breathe (never a
