@@ -1,5 +1,18 @@
+# Video and audio never go in git (they live in R2).
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.wav
+*.mp3
+*.m4a
+
 node_modules/
-__pycache__/
+build/
 out/
 work/
+__pycache__/
+*.pyc
+.env
+.env.*
 .DS_Store

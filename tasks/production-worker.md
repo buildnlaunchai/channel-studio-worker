@@ -488,6 +488,15 @@ characters, palette and fonts never change.
 
 ### Characters: the channel's cast (contract 25)
 
+**Channel Studio: who draws the characters.** `bin/hub has_work` → `claude_draws_characters` lists the channels
+where the person chose "Claude draws everything". For a video of such a channel, skip this whole section: do not
+fetch or use the cast's rigs, do not build, propose or draft characters, and do not use `<LibraryRig>`. Draw
+every person yourself in code in the scene (SVG/canvas in the composition), in the channel's look from the Guide,
+keep each person looking the same in every scene of the video, and animate them your own way (walks, gestures,
+faces, lip movement on their lines). Names, roles and voices still come from the Guide's cast. Every other channel
+(the default, "Use my characters"): this section as written: the cast with the rig, and a person the cast has no
+character for is designed and rigged as below.
+
 Every person on screen is **a member of the channel's cast**, drawn with
 `<LibraryRig>` from `kits/libraries/` (never a person from a reference or a
 look's frames), **a Look figure** (Reference mode only, below), **a
