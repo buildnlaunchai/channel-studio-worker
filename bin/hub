@@ -50,12 +50,13 @@ import urllib.request
 import uuid
 
 TOOLS = {
-    "worker_heartbeat": "[note=...]   (Channel Studio: say the worker is alive; answers {queued})",
-    "next_job": "   (Channel Studio: the oldest queued job {job_id, text}, or null)",
+    "worker_heartbeat": "[note=...]   (Snowy Studio: say the worker is alive; answers {queued})",
+    "next_job": "   (Snowy Studio: the oldest queued job {job_id, text}, or null)",
     "job_done": "job_id",
-    "has_work": "   (Channel Studio: {work, jobs, cards}; also a heartbeat)",
-    "render_place": "episode_id   (Channel Studio: where the next chunk renders, computer or cloud)",
+    "has_work": "   (Snowy Studio: {work, jobs, cards}; also a heartbeat)",
+    "render_place": "episode_id   (Snowy Studio: where the next chunk renders, computer or cloud)",
     "agent_job_cancel": "job_id",
+    "channel_music": "channel_id   (Snowy Studio: the channel's own music, for Settings › Music = library)",
     "list_channels": "",
     "get_channel": "channel_id",
     "list_competitors": "channel_id",
@@ -332,7 +333,7 @@ def call(tool, args):
         fail("YTCH_WORKER_URL is not set.")
     headers = {"Content-Type": "application/json", "User-Agent": "channel-studio-worker/1"}
     token = os.environ.get("YTCH_WORKER_TOKEN", "").strip()
-    if token:  # Channel Studio: the routine's YTCH_WORKER_TOKEN (Get started › Worker)
+    if token:  # Snowy Studio: the routine's YTCH_WORKER_TOKEN (Get started › Worker)
         headers["Authorization"] = f"Bearer {token}"
     if tool in WRITE_TOOLS and not args.get("request_id"):
         args["request_id"] = str(uuid.uuid4())

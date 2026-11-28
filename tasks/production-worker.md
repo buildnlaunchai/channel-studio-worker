@@ -422,7 +422,7 @@ python3 tools/backgrounds.py fetch <channel_id> --out work/<ep>/locations.json -
   `scenes[].location: "<key>"` (with `set` saying what part of it, e.g.
   "the pizzeria door"). Prefer the channel's own place over a new set drawn
   in code when the story is there; a place the channel does not have is
-  drawn in code as before. Channel Studio: when the final plan draws a place in code in 2 or more scenes
+  drawn in code as before. Snowy Studio: when the final plan draws a place in code in 2 or more scenes
   (or the story will clearly come back to it), add ONE note per such place, at most 2 per video, never for a
   place the channel has: `bin/hub add_note episode_id=<id> body="Place idea: <short name>: <one line on how it
   looks>. Drawn in code in <N> scenes."`. The Hub turns it into a Make it a Place button.
@@ -488,7 +488,7 @@ characters, palette and fonts never change.
 
 ### Characters: the channel's cast (contract 25)
 
-**Channel Studio: who draws the characters.** `bin/hub has_work` → `claude_draws_characters` lists the channels
+**Snowy Studio: who draws the characters.** `bin/hub has_work` → `claude_draws_characters` lists the channels
 where the person chose "Claude draws everything". For a video of such a channel, skip this whole section: do not
 fetch or use the cast's rigs, do not build, propose or draft characters, and do not use `<LibraryRig>`. Draw
 every person yourself in code in the scene (SVG/canvas in the composition), in the channel's look from the Guide,
@@ -1301,7 +1301,14 @@ one cue line per stretch first, e.g. `0:00–1:35 calm, curious, soft piano`,
 
 1. **A music request of this round** (`get_episode.music_requests`): the
    person's own music, for its range, as its `mode` says (below).
-2. **Everywhere else, the music cues** (hub batch 3, `tools/music_cues.py`):
+2. **Everywhere else, the music cues** (hub batch 3, `tools/music_cues.py`). Snowy Studio: Settings › Music
+   decides who makes them (`bin/hub has_work` → `music_maker`), and `loops` follows it by itself: `elevenlabs`
+   as written below; `claude` composes every mood in code (free); `library` uses the channel's own uploaded
+   music (Studio › Music; `bin/hub channel_music channel_id=<id>`), one track per mood, composed in code when the
+   channel has none. With own music, after `build` run `python3 tools/music_cues.py uses <music> --loops
+   work/music/loops.json` and log that list with `log_music_use` (together with any music request's music, in
+   one call), so the video's credits name it. That is the one case where library music is picked without a
+   request.
    the final plan's `music` block (Plan decides it: at most 3 moods, one when
    one mood covers the story; a cue list with start, end, mood, tempo,
    instruments, intensity and planned silences). Each mood gets **one
@@ -1706,7 +1713,7 @@ needed) and put the stills contact sheet (`kind=frame`) URL in `--note`.
   `npm install`, `npx remotion bundle`. If it is gone (404), rebuild it from
   the script, the VO cue sheet and the look (the Animation stage's steps) in
   this run and upload it again, then render.
-- Render **video only** in chunks of about 1,500 frames. Sound is mixed and muxed at the end. Channel Studio:
+- Render **video only** in chunks of about 1,500 frames. Sound is mixed and muxed at the end. Snowy Studio:
   every chunk goes through `tools/chunk_render.py`, which sends it to the person's computer when it is online
   and renders it here when it is not (or when the computer goes away mid-chunk); never `npx remotion render`
   for a chunk. Once per source: `python3 tools/chunk_render.py bundle --project <the animation source>
@@ -2066,7 +2073,7 @@ train and a phone like two glasses clinking.
    shared), CLAP ≥ 0.08, not much shorter than the cue, **and its name,
    description, prompt and tags are the same object and action** (CLAP
    alone never decides). Its `to_add_name` names the need. `reused`.
-4. **Make it.** Channel Studio: Settings › Sound effects decides who (`bin/hub has_work` → `sfx_maker`).
+4. **Make it.** Snowy Studio: Settings › Sound effects decides who (`bin/hub has_work` → `sfx_maker`).
    `claude` (the default, free): `tools/sfx_claude.py` makes it in code (a recipe per sound type and per
    cue words). When a made sound does not fit its cue (the cue is unusual: a robot beep, a cat purr, a
    squeaky toy), write your own recipe `work/sfx/recipes/<slug>.py` with `def render(sr, length_s, np, rng)`

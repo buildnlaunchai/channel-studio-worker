@@ -685,7 +685,7 @@ def library_search(hub_fn=None):
         if q not in cache:
             try:
                 emb = [float(v) for v in si.embed_text([q])[0]]
-            except Exception as e:  # noqa: BLE001 — Channel Studio
+            except Exception as e:  # noqa: BLE001 — Snowy Studio
                 return None, f"library search not available ({str(e)[:80]})"
             res = hub_fn("search_sounds", {"query_embedding": emb, "kind": "sfx", "source": "elevenlabs", "limit": 10}) or []
             cache[q] = res.get("results", res) if isinstance(res, dict) else res
@@ -702,7 +702,7 @@ def eleven_make(workdir, feel=None):
 
 
 def sfx_maker(hub_fn=None):
-    """Settings › Sound effects (Channel Studio): "claude" (free, made in code) or "elevenlabs"."""
+    """Settings › Sound effects (Snowy Studio): "claude" (free, made in code) or "elevenlabs"."""
     try:
         return ((hub_fn or hub)("has_work", {}) or {}).get("sfx_maker") or "claude"
     except Exception:  # noqa: BLE001
@@ -787,7 +787,7 @@ def log(fill_report, episode_id, hub_fn=None, upload_fn=None, index_fn=None, lib
                 item_ids[norm_name(row.get("name"))] = row["item_id"]
     saved = {}
     for s in fill_report.get("new_sounds", []):
-        key, url = upload_fn(s["file"], s["name"], episode_id)  # Channel Studio: first, so the computer can embed it
+        key, url = upload_fn(s["file"], s["name"], episode_id)  # Snowy Studio: first, so the computer can embed it
         try:
             m = index_fn(s["file"], url)
         except TypeError:
@@ -1086,7 +1086,7 @@ def main(argv=None):
     if a.cmd == "fill":
         filler = Filler(ep, a.workdir, items=_items(a.items), feel=a.feel, limit=a.limit)
         filler.library_fn = library_search()
-        filler.make_fn = make_for(a.workdir, filler.feel)  # Channel Studio: Settings › Sound effects
+        filler.make_fn = make_for(a.workdir, filler.feel)  # Snowy Studio: Settings › Sound effects
         try:
             rep = filler.fill(_load(a.cues))
         except StageFailed as e:

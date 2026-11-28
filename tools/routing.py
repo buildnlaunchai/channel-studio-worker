@@ -14,7 +14,7 @@ import re
 import sys
 
 ROUTES = {
-    "ideas": "tasks/daily-trends-and-ideas.md",   # Channel Studio: "ideas <channel uuid>"
+    "ideas": "tasks/daily-trends-and-ideas.md",   # Snowy Studio: "ideas <channel uuid>"
     "style_ref": "tasks/style-analyze.md",
     "dna_draft": "tasks/dna-draft.md",
     "craft_ref": "tasks/craft-analyze.md",
@@ -28,7 +28,7 @@ UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RX = re.compile(rf"\A({'|'.join(ROUTES)}) ({UUID})\Z", re.I)
 
 
-BARE = {"production": "tasks/production-worker.md", "sound_index": "tasks/sound-index.md"}  # Channel Studio
+BARE = {"production": "tasks/production-worker.md", "sound_index": "tasks/sound-index.md"}  # Snowy Studio
 
 
 def route(payload):

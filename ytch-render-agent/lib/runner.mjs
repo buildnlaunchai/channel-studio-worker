@@ -173,7 +173,7 @@ export function createAgent({
     noteGpu(c?.use_gpu);
     noteOnly(c?.only_owner);
     try { onBeat({ use_gpu: c?.use_gpu ?? null, only_owner: c?.only_owner ?? null, job: c?.job?.id ?? null }); } catch { /* status only */ }
-    if (!c?.job) return compute ? compute.runOnce() : null;  // Channel Studio: no render → heavy-work jobs
+    if (!c?.job) return compute ? compute.runOnce() : null;  // Snowy Studio: no render → heavy-work jobs
     return runJob(c.job);
   }
 

@@ -1,9 +1,9 @@
-# Channel Studio worker
+# Snowy Studio worker
 
-The worker behind [Channel Studio](https://buildnlaunchai.com): your own Claude makes your videos with it, as a
+The worker behind [Snowy Studio](https://buildnlaunchai.com): your own Claude makes your videos with it, as a
 scheduled task in your Claude account. It started as Caparison Studio's YT Channel Hub worker.
 
-Set it up from Channel Studio › **Get started** › **Worker**: it gives you the prompt and your worker token.
+Set it up from Snowy Studio › **Get started** › **Worker**: it gives you the prompt and your worker token.
 The scheduled task runs `tasks/channel-studio-worker.md` in this repo with two environment variables:
 
 - `YTCH_WORKER_TOKEN` — your workspace's worker token (`ytcw_…`), from Get started;

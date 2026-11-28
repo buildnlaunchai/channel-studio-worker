@@ -281,6 +281,32 @@ def make_loops(music, channel_id, out_dir, hub_fn=None, post_fn=None, credits_fn
     credits_fn = credits_fn or (lambda: el.remaining_credits()["remaining"])
     os.makedirs(out_dir, exist_ok=True)
     out = {}
+    maker = music_maker(hub_fn)
+    if maker == "claude":
+        for t in music.get("tracks") or []:
+            fb = os.path.join(out_dir, f"loop-{t['mood']}-composed.wav")
+            (fallback_fn or compose_fallback)(t, fb, length or LOOP_S)
+            out[t["id"]] = {"file": fb, "source": "composed", "sound_id": None, "mood": t["mood"], "credits": 0,
+                             "why": "Settings › Music: made by Claude in code"}
+        return out
+    if maker == "library":
+        own = (hub_fn("channel_music", {"channel_id": channel_id}) or {}).get("tracks") or []
+        own = [x for x in own if str(x.get("id")) not in set(map(str, exclude or []))]
+        used = set()
+        for t in music.get("tracks") or []:
+            pick = pick_own(own, t, used)
+            if not pick:
+                fb = os.path.join(out_dir, f"loop-{t['mood']}-composed.wav")
+                (fallback_fn or compose_fallback)(t, fb, length or LOOP_S)
+                out[t["id"]] = {"file": fb, "source": "composed", "sound_id": None, "mood": t["mood"], "credits": 0,
+                                 "why": "The channel's Music library is empty: made by Claude in code"}
+                continue
+            used.add(str(pick["id"]))
+            ext = os.path.splitext(str(pick.get("r2_url") or "").split("?")[0])[1] or ".mp3"
+            path = download(pick["r2_url"], os.path.join(out_dir, f"own-{t['mood']}-{str(pick['id'])[:8]}{ext}"))
+            out[t["id"]] = {"file": path, "source": "own", "sound_id": pick["id"], "mood": t["mood"], "credits": 0,
+                             "title": pick.get("title"), "artist": pick.get("artist")}
+        return out
     for t in music.get("tracks") or []:
         tid, mood = t["id"], t["mood"]
         again = redo == tid
@@ -328,6 +354,37 @@ def make_loops(music, channel_id, out_dir, hub_fn=None, post_fn=None, credits_fn
             out[tid] = {"file": fb, "source": "fallback", "sound_id": None, "mood": mood, "credits": 0,
                         "why": f"ElevenLabs Music failed ({reason}): composed with code (tools/music.py)"}
     return out
+
+
+def music_maker(hub_fn=None):
+    """Settings › Music (Snowy Studio): elevenlabs | claude | library."""
+    from sfx import hub as default_hub
+    try:
+        return ((hub_fn or default_hub)("has_work", {}) or {}).get("music_maker") or "elevenlabs"
+    except Exception:  # noqa: BLE001 — an older Hub: as before
+        return "elevenlabs"
+
+
+def pick_own(own, track, used):
+    """The channel's own track for a mood: words of the mood in its title, description or tags first, then one not
+    used yet in this video, then any."""
+    if not own:
+        return None
+    words = set(str(track.get("mood", "")).replace("_", " ").lower().split())
+    def score(x):
+        text = " ".join([str(x.get("title") or ""), str(x.get("description") or ""), " ".join(x.get("tags") or [])]).lower()
+        return (sum(w in text for w in words), str(x.get("id")) not in used)
+    return max(own, key=score)
+
+
+def own_uses(music, loops):
+    """log_music_use's list for the channel's own music: each track's sound with the cues' time ranges."""
+    out = {}
+    for c in music.get("cues") or []:
+        lp = (loops or {}).get(c.get("track")) or {}
+        if lp.get("source") == "own" and lp.get("sound_id"):
+            out.setdefault(str(lp["sound_id"]), []).append({"start_s": round(float(c["start_s"]), 2), "end_s": round(float(c["end_s"]), 2)})
+    return [{"sound_id": k, "ranges": v} for k, v in out.items()]
 
 
 def compose_fallback(track, out_path, length):
@@ -461,7 +518,8 @@ def notes(music, loops):
         t = next(t for t in music["tracks"] if t["id"] == c["track"])
         lp = loops.get(c["track"]) or {}
         src = {"library": "the channel's loop" if lp.get("here") else "a library loop", "elevenlabs": f"new ElevenLabs loop, {lp.get('credits')} credits"
-               + ("" if lp.get("credits_measured") else " (estimate)"), "fallback": "composed with code (ElevenLabs Music failed)"}.get(lp.get("source"), "?")
+               + ("" if lp.get("credits_measured") else " (estimate)"), "fallback": "composed with code (ElevenLabs Music failed)",
+               "composed": "made by Claude in code", "own": f"your music: {lp.get('title') or 'a track'}"}.get(lp.get("source"), "?")
         out.append(f"Music: {a}–{b} {t['mood'].replace('_', ' ')} ({t.get('tempo')} bpm, {c.get('intensity', 'medium')}) · {src}")
     return out
 
@@ -495,6 +553,7 @@ def main(argv=None):
     b.add_argument("--out", required=True); b.add_argument("--report"); b.add_argument("--seed", type=int, default=1)
     r = sub.add_parser("redo"); r.add_argument("music"); r.add_argument("--at", type=float, required=True)
     s = sub.add_parser("save"); s.add_argument("music"); s.add_argument("--loops", required=True); s.add_argument("--episode-id", required=True)
+    u = sub.add_parser("uses"); u.add_argument("music"); u.add_argument("--loops", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "plan":
         doc = _load(a.plan)
@@ -528,6 +587,9 @@ def main(argv=None):
             json.dump(res, fh, indent=1)
         print(json.dumps({"loops": loops_path, "sources": {k: v["source"] for k, v in res.items()},
                           "credits": sum(v.get("credits") or 0 for v in res.values()), "notes": notes(music, res)}, indent=1))
+        return 0
+    if a.cmd == "uses":
+        print(json.dumps(own_uses(_music(a.music), _load(a.loops)), indent=1))
         return 0
     if a.cmd == "build":
         rep = build(_music(a.music), _load(a.loops), a.length, a.out, a.seed, a.report)

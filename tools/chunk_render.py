@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A video's render, chunk by chunk, on the person's computer or here in the cloud (Channel Studio, 021).
+"""A video's render, chunk by chunk, on the person's computer or here in the cloud (Snowy Studio, 021).
 
     python3 tools/chunk_render.py bundle --project <remotion project> --composition <id> --frames 0-8999 \\
         --episode-id <id> [--fps 30] [--quality final|best] [--vertical] [--entry src/index.ts] [--webgl] \\

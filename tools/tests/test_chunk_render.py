@@ -1,4 +1,4 @@
-"""Channel Studio: a video's chunks render on the person's computer or in the cloud (tools/chunk_render.py)."""
+"""Snowy Studio: a video's chunks render on the person's computer or in the cloud (tools/chunk_render.py)."""
 import json
 import os
 import sys

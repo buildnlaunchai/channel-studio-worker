@@ -85,7 +85,7 @@ if HERE not in sys.path:
 
 import asset_cache  # noqa: E402
 import sfx_eleven as el  # noqa: E402
-import kokoro_tts  # noqa: E402  (Channel Studio)
+import kokoro_tts  # noqa: E402  (Snowy Studio)
 
 TTS_PATH = "/v1/text-to-speech/{voice_id}/with-timestamps"
 VOICES_PATH = "/v2/voices"
@@ -289,7 +289,7 @@ def request_body(job, model, settings=None):
 
 def speak(job, model, settings=None, post_fn=None, sleep_fn=time.sleep, state=None, voice_name=None):
     """One line -> (audio bytes, output_format, alignment|None). Raises TtsError."""
-    if model == "kokoro" or kokoro_tts.is_kokoro_voice(job.get("voice_id")):  # Channel Studio
+    if model == "kokoro" or kokoro_tts.is_kokoro_voice(job.get("voice_id")):  # Snowy Studio
         try:
             return kokoro_tts.speak(job)
         except Exception as e:  # noqa: BLE001
@@ -393,7 +393,7 @@ def _voice_row(v):
 
 def list_voices(get_fn=None):
     """Every voice of the account (GET /v2/voices, 100 a page, next_page_token)."""
-    if not kokoro_tts.has_eleven_key():  # Channel Studio: no key → the free Kokoro voices for the picker
+    if not kokoro_tts.has_eleven_key():  # Snowy Studio: no key → the free Kokoro voices for the picker
         return kokoro_tts.voice_rows()
     get_fn = get_fn or get
     out, token = [], None
@@ -436,7 +436,7 @@ def run(jobs, out_dir, model=DEFAULT_MODEL, settings=None, names=None, use_cache
         guide_version=None, clip_check=None, get_fn=None, tidy_fn=None):
     """-> {"clips", "order", "failed", "stats"}. Raises Stopped when progress_fn says stop."""
     mcache = {}
-    if kokoro_tts.all_kokoro(jobs):  # Channel Studio: no ElevenLabs key, or Kokoro voices only
+    if kokoro_tts.all_kokoro(jobs):  # Snowy Studio: no ElevenLabs key, or Kokoro voices only
         model = "kokoro"
         models = {j["line_id"]: "kokoro" for j in jobs}
     else:

@@ -1,6 +1,6 @@
 # Caparison Hub worker — rules for Claude
 
-You are the production worker for one Channel Studio workspace (its owner's
+You are the production worker for one Snowy Studio workspace (its owner's
 YouTube channels). Their scheduled task runs you in this repo:
 `tasks/channel-studio-worker.md` first, always. Each task file in `tasks/` says what one run does.
 The Hub's worker contract (contract 28: tools, arguments, answers, the plan,
@@ -379,7 +379,7 @@ videos; the safety rules and the hard rules apply to both.
 3. **One stage per card** in the production task. Claim a card, do exactly one
    stage on it. A card whose stage **fails** never ends the run: claim the
    next card if time allows (about 30 minutes used at most), then stop.
-   **Channel Studio:** `tasks/channel-studio-worker.md` then runs the production task again at once (a new
+   **Snowy Studio:** `tasks/channel-studio-worker.md` then runs the production task again at once (a new
    run and claim), so the next ready stage starts without waiting for the next scheduled run. Still one stage
    per claim; 40 stages or 3 hours per scheduled run at most.
 4. **Video content is American English**: scripts, voice-over, on-screen text,

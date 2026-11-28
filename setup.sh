@@ -32,7 +32,7 @@ python3 -m pip install $PIP_FLAGS transformers "huggingface_hub[hf_xet]" \
 
 # tasks/dna-draft.md: local transcription with faster-whisper (CPU).
 python3 -m pip install $PIP_FLAGS kokoro misaki[en] \
-  || echo "WARN: kokoro failed to install; voices then need an ElevenLabs key"   # Channel Studio
+  || echo "WARN: kokoro failed to install; voices then need an ElevenLabs key"   # Snowy Studio
 python3 -m pip install $PIP_FLAGS faster-whisper \
   || echo "WARN: faster-whisper failed to install; DNA drafts cannot transcribe"
 

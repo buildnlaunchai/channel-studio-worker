@@ -1,4 +1,4 @@
-"""Channel Studio: sound effects made by Claude (tools/sfx_claude.py) and the maker choice (tools/sfx.py make_for)."""
+"""Snowy Studio: sound effects made by Claude (tools/sfx_claude.py) and the maker choice (tools/sfx.py make_for)."""
 import os
 import sys
 import tempfile

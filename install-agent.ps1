@@ -1,4 +1,4 @@
-# Channel Studio: install the agent on this Windows PC in one go (PowerShell).
+# Snowy Studio: install the agent on this Windows PC in one go (PowerShell).
 #   $t='<agent token>'; irm https://raw.githubusercontent.com/buildnlaunchai/channel-studio-worker/main/install-agent.ps1 | iex
 # It gets a private Node.js when the PC has none, the agent, signs it in with the token, gets its render tools once
 # and starts it at every logon. Running it again updates the agent.
@@ -20,7 +20,7 @@ if ($have) {
 }
 if (-not $Node) {
   $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
-  Say "Getting Node.js $NodeVersion (once, only for Channel Studio)..."
+  Say "Getting Node.js $NodeVersion (once, only for Snowy Studio)..."
   $zip = Join-Path $env:TEMP 'cs-node.zip'
   Invoke-WebRequest "https://nodejs.org/dist/$NodeVersion/node-$NodeVersion-win-$arch.zip" -OutFile $zip -UseBasicParsing
   $tmp = Join-Path $Dir 'node.new'
@@ -34,7 +34,7 @@ if (-not $Node) {
   $Node = Join-Path $nodeDir 'node.exe'
 }
 
-Say 'Getting the Channel Studio agent...'
+Say 'Getting the Snowy Studio agent...'
 $zip = Join-Path $env:TEMP 'cs-agent.zip'
 Invoke-WebRequest $RepoZip -OutFile $zip -UseBasicParsing
 $tmp = Join-Path $Dir 'repo.new'
@@ -47,7 +47,7 @@ Set-Location $App
 
 $token = if ($t) { $t } else { $null }
 if (-not $token -and -not (Test-Path (Join-Path $Dir 'token'))) {
-  $s = Read-Host -AsSecureString 'Paste your agent token from Channel Studio'
+  $s = Read-Host -AsSecureString 'Paste your agent token from Snowy Studio'
   $token = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
 }
 if ($token) { $token | & $Node bin\agent.mjs login --url $HubUrl; Remove-Variable token; Remove-Variable t -ErrorAction SilentlyContinue }
@@ -57,4 +57,4 @@ Say 'Getting the render tools (once, a few minutes)...'
 Say 'Starting it at every logon...'
 & $Node bin\agent.mjs install-service
 & $Node bin\agent.mjs status
-Say 'Done. Your PC is connected to Channel Studio. You can close this window.'
+Say 'Done. Your PC is connected to Snowy Studio. You can close this window.'

@@ -1,4 +1,4 @@
-"""The person's own computer does heavy work for the worker (Channel Studio, 017 agent jobs).
+"""The person's own computer does heavy work for the worker (Snowy Studio, 017 agent jobs).
 
 run(kind, input) asks the render agent on the person's computer to do one job (tts, transcribe, clap_text,
 clap_audio) and waits for its answer. -> the job's output dict, or None when no computer is online or the Hub

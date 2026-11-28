@@ -146,7 +146,7 @@ def clap():
         try:
             proc = ClapProcessor.from_pretrained(MODEL_ID)
             model = ClapModel.from_pretrained(MODEL_ID)
-        except Exception as e:  # noqa: BLE001 — Channel Studio: no model here (network): CLAP is skipped
+        except Exception as e:  # noqa: BLE001 — Snowy Studio: no model here (network): CLAP is skipped
             raise ImportError(f"CLAP model not available here: {str(e)[:120]}")
         model.eval()
         _model = (proc, model)
@@ -180,7 +180,7 @@ def _norm(v):
 
 
 def embed_text(texts):
-    import computer  # Channel Studio: the person's computer first (017 agent jobs)
+    import computer  # Snowy Studio: the person's computer first (017 agent jobs)
     texts = list(texts)
     out = []
     for i in range(0, len(texts), 64):
@@ -201,7 +201,7 @@ def embed_text(texts):
 
 def embed_audio(audio, url=None):
     """Average of up to MAX_WINDOWS 10-second windows spread over the file."""
-    if url:  # Channel Studio: the person's computer embeds the uploaded file
+    if url:  # Snowy Studio: the person's computer embeds the uploaded file
         import computer
         got = computer.run("clap_audio", {"url": url})
         if got is not None:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sound effects made by Claude, in code (Channel Studio): free, no ElevenLabs key.
+"""Sound effects made by Claude, in code (Snowy Studio): free, no ElevenLabs key.
 
 Every cue becomes a sound synthesised with numpy: a recipe per sound type (hit, pop, tick, click, coin, whoosh,
 riser, swell, chime, paper, ambience, other) plus recipes picked by the cue's words (meow, footsteps, knock,

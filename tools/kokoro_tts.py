@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kokoro voice (Apache-2.0, runs on the worker's CPU, no key) — Channel Studio's default when the person has no
+"""Kokoro voice (Apache-2.0, runs on the worker's CPU, no key) — Snowy Studio's default when the person has no
 ElevenLabs key (Onboarding & Setup Plan, 27 Nov 2026). tools/eleven_tts.py calls speak() for every line when
 all_kokoro(jobs) is true, so the rest of the voice path (cache, clip check, tidy, word times, lip sync) is unchanged.
 

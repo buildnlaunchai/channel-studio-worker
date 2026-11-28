@@ -1,4 +1,4 @@
-// Channel Studio: the agent's heavy-work side (lib/compute.mjs). No models here: the libraries are faked.
+// Snowy Studio: the agent's heavy-work side (lib/compute.mjs). No models here: the libraries are faked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCompute, resample, voiceFor, voiceIdOf, wavBytes, wordsFrom } from '../lib/compute.mjs';

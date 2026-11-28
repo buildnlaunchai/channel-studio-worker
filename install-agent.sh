@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Channel Studio: install the agent on this Mac (or Linux) in one go.
+# Snowy Studio: install the agent on this Mac (or Linux) in one go.
 #   curl -fsSL https://raw.githubusercontent.com/buildnlaunchai/channel-studio-worker/main/install-agent.sh | bash -s -- <agent token>
 # It gets a private Node.js when the computer has none, the agent, signs it in with the token, gets its render tools
 # once and starts it at every login. Running it again updates the agent. Nothing outside ~/.channel-studio-render-agent
@@ -31,14 +31,14 @@ else
     Linux-aarch64 | Linux-arm64) PLAT=linux-arm64 ;;
     *) echo "This computer is not supported yet ($(uname -s) $(uname -m))."; exit 1 ;;
   esac
-  say "Getting Node.js $NODE_VERSION (once, only for Channel Studio)…"
+  say "Getting Node.js $NODE_VERSION (once, only for Snowy Studio)…"
   rm -rf "$DIR/node.new" && mkdir -p "$DIR/node.new"
   curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-$PLAT.tar.gz" | tar -xz -C "$DIR/node.new" --strip-components=1
   rm -rf "$DIR/node" && mv "$DIR/node.new" "$DIR/node"
   NODE="$DIR/node/bin/node"
 fi
 
-say "Getting the Channel Studio agent…"
+say "Getting the Snowy Studio agent…"
 rm -rf "$APP.new" && mkdir -p "$APP.new"
 curl -fsSL "$REPO_TGZ" | tar -xz -C "$APP.new" --strip-components=2 "channel-studio-worker-main/ytch-render-agent"
 rm -rf "$APP" && mv "$APP.new" "$APP"
@@ -47,7 +47,7 @@ cd "$APP"
 if [ -n "$TOKEN" ]; then
   printf %s "$TOKEN" | "$NODE" bin/agent.mjs login --url "$HUB_URL"
 elif [ ! -s "$DIR/token" ]; then
-  printf 'Paste your agent token from Channel Studio, then press Enter: '
+  printf 'Paste your agent token from Snowy Studio, then press Enter: '
   read -rs T < /dev/tty; echo
   printf %s "$T" | "$NODE" bin/agent.mjs login --url "$HUB_URL"
   unset T
@@ -63,4 +63,4 @@ else
   echo "On Linux, keep it running with: $NODE $APP/bin/agent.mjs start (systemd or tmux)."
 fi
 "$NODE" bin/agent.mjs status || true
-say "Done. Your computer is connected to Channel Studio. You can close this window."
+say "Done. Your computer is connected to Snowy Studio. You can close this window."

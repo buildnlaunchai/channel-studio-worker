@@ -1,4 +1,4 @@
-# Channel Studio worker run (the scheduled task)
+# Snowy Studio worker run (the scheduled task)
 
 This is the only task your scheduled task runs. Every other task file is reached from here.
 One run does **everything that is ready**, one stage after another, so a video goes script → voice → plan → build →
@@ -8,7 +8,7 @@ script approval, review, upload).
 The Hub knows this worker by its token: a network secret on the environment adds it to every request to the Hub, or
 `YTCH_WORKER_TOKEN` from the environment / this run's prompt (then `export YTCH_WORKER_TOKEN=...` first). Never print it.
 
-1. `bin/hub worker_heartbeat note="run started"`. On 401 stop: the token is wrong or was replaced (Channel Studio ›
+1. `bin/hub worker_heartbeat note="run started"`. On 401 stop: the token is wrong or was replaced (Snowy Studio ›
    Get started › Make a new worker token). Say so in one line.
 2. **Queued jobs.** Loop: `bin/hub next_job`; `null` → step 3. Otherwise `python3 tools/routing.py "<the job's text>"`
    (no task → `bin/hub job_done job_id=<id>`, continue). Heavy tools: `bin/hub has_work` says

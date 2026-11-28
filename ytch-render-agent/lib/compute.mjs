@@ -1,4 +1,4 @@
-// Channel Studio: heavy work on this computer (017 ytch_agent_jobs; docs/CAPARISON-PORT-PLAN.md, 27–28 Nov).
+// Snowy Studio: heavy work on this computer (017 ytch_agent_jobs; docs/CAPARISON-PORT-PLAN.md, 27–28 Nov).
 //
 // The worker (the person's Claude) runs on a fresh cloud machine every time, so voice, word times, transcription and
 // sound embeddings run here instead, installed once:
