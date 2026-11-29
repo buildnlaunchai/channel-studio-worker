@@ -112,6 +112,11 @@ exactly what to change) and `review.comments` on a feedback round.
   --episode work/episode.json` (exit 1 names every problem), then `bin/hub
   save_scene_plan @$W/scene-plan.json`. `finish_stage` refuses a script
   without it.
+- **Who is on screen** (Snowy Studio): `bin/hub set_cast_needs episode_id=$EP people=@$W/cast-needs.json`,
+  one entry per person seen in the video, in order of first appearance: `{name, kind, cast_key?, role?,
+  scenes}` — `kind` is `cast` (a channel cast member, with its `cast_key`), `repertory` (a Repertory
+  character plays them) or `new` (nobody has a character for them yet); `scenes` = in how many scenes.
+  A voice-only narrator is left out. The video panel and the card show it: "3 characters · 2 new".
 - `finish_stage ok=true` → **Script ready**. It **always** waits for a
   person, also when the channel auto-approves scripts: they read the script
   with its scene plan, may add their own voice-over, then approve or ask for

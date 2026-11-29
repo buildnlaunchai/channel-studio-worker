@@ -57,6 +57,7 @@ TOOLS = {
     "render_place": "episode_id   (Snowy Studio: where the next chunk renders, computer or cloud)",
     "agent_job_cancel": "job_id",
     "channel_music": "channel_id   (Snowy Studio: the channel's own music, for Settings › Music = library)",
+    "set_cast_needs": "episode_id people=[{name, kind: cast|repertory|new, cast_key?, role?, scenes?}]  (Snowy Studio: who is on screen)",
     "list_channels": "",
     "get_channel": "channel_id",
     "list_competitors": "channel_id",

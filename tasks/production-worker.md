@@ -556,7 +556,9 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
   A person approves it in Studio › Characters; the next video can cast it.
 - **New characters in a script** (contract 28; contract 30 = hub batch 2,
   WORKER_CONTRACT.md §3.19 and §3.22): someone the story needs who is not in
-  the cast is never a reason to stop. Snowy Studio: a person's note "Cast: I make these characters
+  the cast is never a reason to stop. Snowy Studio: after the plan is saved, save who is on screen:
+  `bin/hub set_cast_needs episode_id=<id> people=@<file>` (one `{name, kind: cast|repertory|new, cast_key?,
+  role?, scenes}` per person; a voice-only narrator left out). A person's note "Cast: I make these characters
   myself: <names>" means do NOT make those: use each one once it is in the channel's cast
   (characters.json); before Voice, if one is still missing, stop the stage with the note "Waiting for
   <names> in Studio › Characters" and the next run goes on. "Cast: Claude makes …" (or no Cast note):
