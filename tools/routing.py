@@ -15,6 +15,7 @@ import sys
 
 ROUTES = {
     "ideas": "tasks/daily-trends-and-ideas.md",   # Snowy Studio: "ideas <channel uuid>"
+    "cast_needs": "tasks/cast-needs.md",          # Snowy Studio: "cast_needs <episode uuid>" (who is on screen)
     "style_ref": "tasks/style-analyze.md",
     "dna_draft": "tasks/dna-draft.md",
     "craft_ref": "tasks/craft-analyze.md",
