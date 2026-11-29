@@ -20,7 +20,9 @@ import { run } from './util.mjs';
 export const COMPUTE_VERSION = '1';
 const PACKAGES = ['kokoro-js@^1.2.0', '@huggingface/transformers@^3.5.0'];
 const KOKORO_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
-const WHISPER_MODEL = 'onnx-community/whisper-base.en';
+// The _timestamped export keeps the cross attentions that word times need (the plain export fails with
+// "Model outputs must contain cross attentions to extract timestamps").
+const WHISPER_MODEL = 'onnx-community/whisper-base.en_timestamped';
 const CLAP_MODEL = 'Xenova/larger_clap_general';
 
 // Kokoro English voices, the same table as the worker's tools/kokoro_tts.py.
@@ -75,6 +77,25 @@ export function wordsFrom(chunks) {
     out.push({ word, start: Math.round(s * 1000) / 1000, end: Math.round((typeof e === 'number' ? e : s) * 1000) / 1000 });
   }
   return out;
+}
+
+/** Word times estimated from the text alone (longer words take longer), spread over the line: used when Whisper
+ *  cannot time a line, so the voice is never lost for its word times. */
+export function estimateWords(text, durationS) {
+  const words = String(text ?? '').split(/\s+/).map((w) => w.trim()).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  if (!words.length || !(durationS > 0)) return [];
+  const pad = Math.min(0.15, durationS * 0.05);
+  const span = Math.max(0, durationS - 2 * pad);
+  const weight = words.map((w) => w.replace(/[^\p{L}\p{N}]/gu, '').length + 2);
+  const total = weight.reduce((a, b) => a + b, 0);
+  const r = (x) => Math.round(x * 1000) / 1000;
+  let t = pad;
+  return words.map((w, i) => {
+    const d = (span * weight[i]) / total;
+    const out = { word: w, start: r(t), end: r(t + d * 0.92) };
+    t += d;
+    return out;
+  });
 }
 
 /** Installs kokoro-js and transformers.js once into <root>/<version>, then loads them. */
@@ -191,8 +212,18 @@ export function createCompute({ hub, root, ffmpeg = null, log = () => {}, deps =
     const audio = await tts.generate(text, { voice, speed: Number(job.input?.speed) > 0 ? Number(job.input.speed) : 1 });
     const rate = audio.sampling_rate ?? 24000;
     const samples = audio.audio;
-    const asrOut = await (await whisper(signal))(resample(samples, rate, 16000), { return_timestamps: 'word' });
-    const words = wordsFrom(asrOut?.chunks);
+    const durationS = samples.length / rate;
+    // Word times: Whisper listens to the line; if it cannot (a model problem), estimate them from the text, so the
+    // voice itself still goes to the video.
+    let words = [], wordsEstimated = false;
+    try {
+      const asrOut = await (await whisper(signal))(resample(samples, rate, 16000), { return_timestamps: 'word' });
+      words = wordsFrom(asrOut?.chunks);
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      log(`word times: Whisper failed (${e?.message ?? e}); estimating them from the text`);
+    }
+    if (!words.length) { words = estimateWords(text, durationS); wordsEstimated = true; }
     const up = await hub.call('agent_job_upload_url', { job_id: job.job_id, file_name: `tts-${job.job_id}.wav` });
     const bytes = wavBytes(samples, rate);
     if (d.upload) await d.upload(up, bytes);
@@ -200,7 +231,7 @@ export function createCompute({ hub, root, ffmpeg = null, log = () => {}, deps =
       const res = await fetch(up.signedUrl, { method: 'PUT', headers: { 'Content-Type': 'audio/wav' }, body: bytes, signal });
       if (!res.ok) throw new Error(`upload refused: HTTP ${res.status}`);
     }
-    return { key: up.key, url: up.publicUrl, format: 'wav', sample_rate: rate, duration_s: Math.round((samples.length / rate) * 1000) / 1000, voice, words };
+    return { key: up.key, url: up.publicUrl, format: 'wav', sample_rate: rate, duration_s: Math.round(durationS * 1000) / 1000, voice, words, ...(wordsEstimated ? { words_estimated: true } : {}) };
   }
 
   async function doTranscribe(job, signal) {

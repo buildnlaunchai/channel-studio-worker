@@ -1,7 +1,7 @@
 // Snowy Studio: the agent's heavy-work side (lib/compute.mjs). No models here: the libraries are faked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCompute, resample, voiceFor, voiceIdOf, wavBytes, wordsFrom } from '../lib/compute.mjs';
+import { createCompute, estimateWords, resample, voiceFor, voiceIdOf, wavBytes, wordsFrom } from '../lib/compute.mjs';
 
 test('voices: a Kokoro id is itself; any other id always maps to the same Kokoro voice', async () => {
   assert.equal(await voiceFor(voiceIdOf('bm_george')), 'bm_george');
@@ -123,4 +123,23 @@ test('a render whose bundle cannot be fetched fails, in words, and nothing is up
   const r = await c.runOnce();
   assert.deepEqual(r, { kind: 'render', ok: false });
   assert.equal(uploaded, false);
+});
+
+test('estimated word times: every spoken word, in order, inside the line', () => {
+  const w = estimateWords('Hello there, little owl!', 2);
+  assert.deepEqual(w.map((x) => x.word), ['Hello', 'there,', 'little', 'owl!']);
+  assert.ok(w[0].start >= 0 && w[w.length - 1].end <= 2);
+  for (let i = 1; i < w.length; i++) assert.ok(w[i].start >= w[i - 1].end);
+  assert.deepEqual(estimateWords('', 2), []);
+  assert.deepEqual(estimateWords('Hi', 0), []);
+});
+
+test('Whisper cannot time the line → the voice still goes, with estimated word times', async () => {
+  const hub = fakeHub({ job_id: '11111111-2222-3333-4444-555555555555', kind: 'tts', input: { text: 'Hi there', voice_id: voiceIdOf('af_heart') } });
+  const libs = async () => ({ ...(await fakeLibs()), hf: { env: {}, pipeline: async () => async () => { throw new Error('Model outputs must contain cross attentions to extract timestamps.'); } } });
+  const c = createCompute({ hub, root: '/tmp/x', deps: { loadLibs: libs, upload: async () => {} } });
+  assert.deepEqual(await c.runOnce(), { kind: 'tts', ok: true });
+  const done = hub.calls.find(([t]) => t === 'agent_job_done')[1];
+  assert.equal(done.output.words_estimated, true);
+  assert.deepEqual(done.output.words.map((w) => w.word), ['Hi', 'there']);
 });
