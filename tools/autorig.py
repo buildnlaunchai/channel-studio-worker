@@ -141,8 +141,11 @@ def face_off_of(*sources):
 def without_face_parts(rig, off):
     """Snowy Studio: no view draws the turned-off face parts (talking moves the head; blinks and looks skip them)."""
     gone = {b for p in off for b in FACE_BONES.get(p, ())}
+    # a bone stays in the view (draw lists every bone) but is a prop no pose shows: never drawn, never sizes
     for v in rig.get("views", {}).values():
-        v["draw"] = [b for b in v.get("draw", []) if b not in gone]
+        for b in v.get("bones", []):
+            if b.get("id") in gone:
+                b["prop"] = True
     rig.setdefault("face", {})["off"] = sorted(off)
     if "mouth" in off:
         rig["face"]["mouth"] = "none"
