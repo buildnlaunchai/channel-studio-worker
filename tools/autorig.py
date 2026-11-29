@@ -236,7 +236,58 @@ def hand_joints(m):
     return {"wrist": [_cx(m, y0, y0 + max(2, 0.1 * h)), y0 + 0.07 * h]}
 
 
-def head_joints(m):
+def skin_chin(rgba, m, skin):
+    """Snowy Studio: the chin found on the face's skin, so hair hanging below the chin (long hair, a hood) never moves it.
+    -> {"chin": [x, y], "neck": [x, y], "neckless": bool} on the face's own middle, or None (no clear face skin: a mask)."""
+    a = _flat(rgba)
+    y0, y1, x0, x1 = _rows(m)
+    h = max(1, y1 - y0)
+    sk = (np.linalg.norm(a[..., :3] - np.asarray(skin, dtype=float), axis=2) < 0.14) & m
+    lab, n = ndi.label(sk)
+    if n == 0:
+        return None
+    sizes = ndi.sum(sk, lab, range(1, n + 1))
+    comp = lab == (int(np.argmax(sizes)) + 1)
+    if comp.sum() < 0.04 * m.sum():
+        return None
+    rows = np.where(comp.any(axis=1))[0]
+    cy0, cy1 = int(rows[0]), int(rows[-1])
+    widths = comp.sum(axis=1).astype(float)
+    wmax = float(widths[cy0:cy1 + 1].max())
+    # a neck drawn on the head: a stretch at the bottom of the skin that is narrow and about as wide all the way
+    band = widths[max(cy0, cy1 - int(0.08 * h)):cy1 + 1]
+    neck = bool(band.size >= 3 and band.max() < 0.6 * wmax and band.min() > 0.2 * wmax and band.std() < 0.12 * band.mean())
+    chin = cy1
+    if neck:
+        nw = float(np.median(band))
+        for y in range(cy1, cy0, -1):
+            if widths[y] > CHIN_WIDEN * 1.15 * nw:
+                chin = y
+                break
+    lo = max(cy0, chin - int(0.15 * h))
+    cols = np.where(comp[lo:chin + 1].any(axis=0))[0]
+    cx = float((cols[0] + cols[-1]) / 2.0) if cols.size else float((x0 + x1) / 2.0)
+    chin_y = float(min(y1, chin + CHIN_MARGIN * h))
+    return {"chin": [cx, chin_y], "neck": [cx, float(cy1 - 0.07 * h) if neck else chin_y - 0.03 * h], "neckless": not neck}
+
+
+def head_joints(m, rgba=None, skin=None):
+    """Snowy Studio: the chin and neck from the face's skin when there is one (head_joints_shape otherwise)."""
+    base = head_joints_shape(m)
+    if rgba is None or skin is None:
+        return base
+    try:
+        found = skin_chin(rgba, m, skin)
+    except Exception:
+        found = None
+    y0, y1, _, _ = _rows(m)
+    # only when the shape was fooled: the face's skin ends well above the chin it found (hair or a hood hangs below)
+    if not found or base["chin"][1] - found["chin"][1] < 0.15 * (y1 - y0):
+        return base
+    return {"neck": found["neck"], "chin": found["chin"], "neckless": found["neckless"]}
+
+
+def head_joints_shape(m):
     """The neck point (the middle of the neck's bottom, a little inside it) and the chin line: the tip of
     the chin, where the head first gets wider than its neck (plus its outline), so the whole chin is
     drawn over the collar; only the neck below it goes behind the torso. A head drawn with no neck
@@ -410,7 +461,7 @@ def seat_neck(torso_m, head_m, tj, hj):
     above = hj["neck"][1] - hj["chin"][1]                 # pivot -> chin
     below = hy1 - hj["neck"][1]                           # pivot -> the neck's bottom
     head_h = hj["chin"][1] - hy0
-    if neck_len < 0.06 * head_h:      # Snowy Studio: a head drawn with no neck: the chin onto the collar, never above it
+    if hj.get("neckless") or neck_len < 0.06 * head_h:      # Snowy Studio: a head drawn with no neck: the chin onto the collar, never above it
         return [tj["neck"][0], float(collar + NECK_OVERLAP_MIN * head_h + above)]
     gap = max(min(NECK_SHOW * neck_len, NECK_VISIBLE * head_h), 0.03 * head_h)
     y = min(tj["neck"][1], collar - gap + above)
@@ -618,7 +669,7 @@ def measure(pieces, drawn_neck=False, neck_show=None):
             top = [round(float(cols.mean()), 1), round(float(rows[0] if rows.size else 0) + (3 if p == COAT_LOWER else 0), 1)]
             out[p]["joints"] = {"waist" if p == COAT_LOWER else "grip": top}
     for p in ("head-front", "head-side"):
-        out[p]["joints"] = head_joints(masks[p])
+        out[p]["joints"] = head_joints(masks[p], pieces[p], skin_of(pieces["head-front"]))
     arm_w = _body_width(masks["upper-arm"])
     cap = out["upper-arm"]["joints"]["top"][1] - _rows(masks["upper-arm"])[0]       # the sleeve's top above its pivot
     for p, hd in (("torso-front", "head-front"), ("torso-side", "head-side")):
@@ -715,7 +766,7 @@ def face_height(pieces, face=None):
     on the face reference (find_face). Hair, a hat, a bald dome, glasses or a moustache never change it."""
     hm = _mask(pieces["head-front"])
     y0 = _rows(hm)[0]
-    chin = head_joints(hm)["chin"][1]
+    chin = head_joints(hm, pieces["head-front"], skin_of(pieces["head-front"]))["chin"][1]
     head = chin - y0
     if face is None:
         try:
