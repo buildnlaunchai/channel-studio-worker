@@ -156,6 +156,8 @@ def assemble(out_root, key, name, source, parts, face, write_piece, build_id=Non
         rig = quadruped.solve_poses(rig, rl.piece_sizes(os.path.join(cdir, "pieces")), under or {})
     else:
         rig = autorig.build_rig(parts, face, name=name, feature_scale=feature_scale)
+        if (extra or {}).get("face_off"):                 # Snowy Studio: a mask or helmet hides some face parts
+            rig = autorig.without_face_parts(rig, extra["face_off"])
     with open(os.path.join(cdir, "rig.json"), "w", encoding="utf-8") as fh:
         json.dump(rig, fh, indent=1)
     for v in rig["views"]:
@@ -189,7 +191,7 @@ def build_manifest(folder):
 # ---------------------------------------------------------------- sources
 
 def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, fixes=None, parts_dir=None, log=print,
-               torso_path=None, changes=None, body="biped"):
+               torso_path=None, changes=None, body="biped", face_input=None):
     """A parts sheet (uploaded, or made by the Hub with OpenAI) -> the built library folder. `torso_path` (optional):
     a picture of the two torsos WITH their necks as the artist drew them (front, three-quarter); they replace the
     sheet's row-1 torsos, scaled to them, and the head goes on top of that neck. `changes`: what Claude decided
@@ -296,7 +298,7 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
                 png_io.write_png(os.path.join(pdir, f"{p}.png"), autorig.bleed(rgba))   # its own colors under its edges
 
     extra = {"cut": report, "proportions": proportions, "face_parts_made": made, "replaced": replaced, "fixes": fixes or {},
-             "neck": neck, "brows_moved": brows_moved}
+             "neck": neck, "brows_moved": brows_moved, "face_off": autorig.face_off_of(face_input, ch)}
     if note is not None:
         extra["note"] = {"note": note["note"], "changes": ch, "changed": done + note["said"], "not_done": not_done}
     folder = assemble(out_root, key, name, source, {p: v for p, v in parts.items() if not p.startswith("face-")}, face, write,
@@ -962,7 +964,7 @@ def job(build_id, design_path=None, work=None, hub_fn=None, log=print, changes_p
                 torso = _download(tu, os.path.join(work, "torso" + os.path.splitext(tu.split("?")[0])[1]))
             body = quadruped.BODY if (b.get("input") or {}).get("body") == quadruped.BODY else "biped"
             folder = from_sheet(sheet, out_root, key, name, src, build_id, b.get("fixes"), pdir, log, torso_path=torso, changes=changes,
-                                body=body)
+                                body=body, face_input=b.get("input"))
         elif src == "freestyle":
             if not design_path:
                 raise BuildError("No design was made.", "Claude makes a new design (Regenerate).")

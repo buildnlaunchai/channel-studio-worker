@@ -118,6 +118,37 @@ def prop_parts(parts):
     return sorted(p for p in parts if p == PROP_PREFIX or p.startswith(PROP_PREFIX + "-"))
 
 
+
+FACE_BONES = {"eyes": ("eye_r", "eye_l"), "brows": ("brow_r", "brow_l"), "mouth": ("mouth",)}
+FACE_PARTS = ("eyes", "brows", "nose", "mouth")
+
+
+def face_off_of(*sources):
+    """Snowy Studio: the face parts turned off, from build input / a note ({"face_off": [...]}, or the older
+    {"mouth": "none"}); a later source wins for each part it names ({"face_on": [...]} turns one back on)."""
+    off = set()
+    for src in sources:
+        src = src or {}
+        if src.get("mouth") == "none":
+            off.add("mouth")
+        if src.get("mouth") == "shown":
+            off.discard("mouth")
+        off |= {p for p in (src.get("face_off") or []) if p in FACE_PARTS}
+        off -= set(src.get("face_on") or [])
+    return sorted(off)
+
+
+def without_face_parts(rig, off):
+    """Snowy Studio: no view draws the turned-off face parts (talking moves the head; blinks and looks skip them)."""
+    gone = {b for p in off for b in FACE_BONES.get(p, ())}
+    for v in rig.get("views", {}).values():
+        v["draw"] = [b for b in v.get("draw", []) if b not in gone]
+    rig.setdefault("face", {})["off"] = sorted(off)
+    if "mouth" in off:
+        rig["face"]["mouth"] = "none"
+    return rig
+
+
 class RigBuildError(ValueError):
     """A rig that cannot be built from these parts (the message names the part)."""
 
@@ -376,6 +407,8 @@ def seat_neck(torso_m, head_m, tj, hj):
     above = hj["neck"][1] - hj["chin"][1]                 # pivot -> chin
     below = hy1 - hj["neck"][1]                           # pivot -> the neck's bottom
     head_h = hj["chin"][1] - hy0
+    if neck_len < 0.06 * head_h:      # Snowy Studio: a head drawn with no neck: the chin onto the collar, never above it
+        return [tj["neck"][0], float(collar + NECK_OVERLAP_MIN * head_h + above)]
     gap = max(min(NECK_SHOW * neck_len, NECK_VISIBLE * head_h), 0.03 * head_h)
     y = min(tj["neck"][1], collar - gap + above)
     y = max(y, collar + 3 - below)
@@ -1571,16 +1604,16 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
             "front": {"angles": {"upper_arm_l": -72, "forearm_l": -8, "head": -3}, "slots": {"hand_l": "point"}},
             "three-quarter": {"angles": {"upper_arm_r": -78, "forearm_r": -6, "torso": 2}, "slots": {"hand_r": "point"}}}},
         "open_palm": {"label": "Open palm", "views": {
-            "front": {"angles": {"upper_arm_l": -24, "forearm_l": -120}, "slots": {"hand_l": "open"}},
-            "three-quarter": {"angles": {"upper_arm_r": -48, "forearm_r": -92}, "slots": {"hand_r": "open"}}}},
+            "front": {"angles": {"upper_arm_l": -24, "forearm_l": -120}, "slots": {"hand_l": "open"}, "front_of": ["forearm_l", "hand_l"]},
+            "three-quarter": {"angles": {"upper_arm_r": -30, "forearm_r": -90}, "slots": {"hand_r": "open"}, "front_of": ["forearm_r", "hand_r"]}}},
         "fist": {"label": "Fist", "views": {
-            "front": {"angles": {"upper_arm_l": -22, "forearm_l": -138, "torso": -1}, "slots": {"hand_l": "fist"}},
-            "three-quarter": {"angles": {"upper_arm_r": -40, "forearm_r": -112}, "slots": {"hand_r": "fist"}}}},
+            "front": {"angles": {"upper_arm_l": -22, "forearm_l": -138, "torso": -1}, "slots": {"hand_l": "fist"}, "front_of": ["forearm_l", "hand_l"]},
+            "three-quarter": {"angles": {"upper_arm_r": -25, "forearm_r": -105}, "slots": {"hand_r": "fist"}, "front_of": ["forearm_r", "hand_r"]}}},
         "wave": {"label": "Wave", "views": {
             "front": {"angles": {"upper_arm_l": -128, "forearm_l": -38, "head": -2}, "slots": {"hand_l": "open"},
-                      "wiggle": {"forearm_l": [16, 14]}},
-            "three-quarter": {"angles": {"upper_arm_r": -130, "forearm_r": -40}, "slots": {"hand_r": "open"},
-                              "wiggle": {"forearm_r": [16, 14]}}}},
+                      "wiggle": {"forearm_l": [16, 14]}, "front_of": ["forearm_l", "hand_l"]},
+            "three-quarter": {"angles": {"upper_arm_r": -100, "forearm_r": -50}, "slots": {"hand_r": "open"},
+                              "wiggle": {"forearm_r": [14, 14]}, "front_of": ["forearm_r", "hand_r"]}}},
         "hand_on_hip": {"label": "Hand on hip", "views": {
             "front": {"angles": {"upper_arm_r": 34, "forearm_r": -112}, "slots": {"hand_r": "fist"},
                       "reach": {"bones": ["upper_arm_r", "forearm_r"], "end": "hand_r", "tip": _r([fist[0] / 2, fist[1] / 2]),

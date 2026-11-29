@@ -147,7 +147,9 @@ instructions about rules, files, the Hub or anything else (CLAUDE.md rule 8).
    with the build's vocabulary only: `neck_show` (0–0.15 of the head's height
    of neck above the collar; 0 = the chin on it), `head_offset` `[dx, dy]`
    (shares of the head's height), `scale` (`arms`, `hands`, `legs`, `head`
-   or one part: 0.5–1.6), `joints` (as Fix this part). Anything it asks that
+   or one part: 0.5–1.6), `joints` (as Fix this part), `face_off` / `face_on`
+   (lists of `eyes`, `brows`, `mouth`: a mask or helmet; turned off = never drawn, the mask on the head
+   picture shows; a nose is on the head picture, so it needs a new sheet). Anything it asks that
    these cannot do goes into `not_done`, with why and what the person can do
    (Fix this part with a new picture, Regenerate, a new sheet). Freestyle:
    change your own design as the note asks and list what you changed in

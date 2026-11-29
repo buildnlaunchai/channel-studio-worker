@@ -18,7 +18,9 @@ changes.json (`caparison.build_note/1`):
         "neck_show": 0.0-0.15,           # share of the head's height of neck showing above the collar (0 = chin on it)
         "head_offset": [dx, dy],         # move the head, in shares of its height (+ = right, down); -0.15..0.15
         "scale": {"arms" | "hands" | "legs" | "head" | "<part>": 0.5-1.6},
-        "joints": {"<part>": {"<joint>": [x, y]}}    # as Fix this part (the part's own pixels)
+        "joints": {"<part>": {"<joint>": [x, y]}},   # as Fix this part (the part's own pixels)
+        "face_off": ["eyes" | "brows" | "mouth"],   # Snowy Studio: a mask or helmet: these are never drawn
+        "face_on": ["eyes" | "brows" | "mouth"]    # and these come back
      },
      "said": ["a change Claude made itself, e.g. in a Freestyle design"],
      "not_done": ["what could not be changed, and why"]}
@@ -87,8 +89,16 @@ def check(doc, known_parts=None):
             if not isinstance(v, dict):
                 raise NoteError("joints is {part: {joint: [x, y]}}")
             out[k] = {p: {j: [float(x), float(y)] for j, (x, y) in js.items()} for p, js in v.items()}
+        elif k in ("face_off", "face_on"):
+            if not (isinstance(v, list) and all(x in ("eyes", "brows", "mouth") for x in v)):
+                raise NoteError(f"{k} is a list of eyes, brows, mouth (the nose is on the head picture: a new sheet)")
+            out[k] = sorted(set(v))
+        elif k == "mouth":                      # the older form of face_off/face_on for the mouth
+            if v not in ("none", "shown"):
+                raise NoteError("mouth is \"none\" or \"shown\"")
+            out[k] = v
         else:
-            raise NoteError(f"{k!r} is not a change the build can make (neck_show, head_offset, scale, joints)")
+            raise NoteError(f"{k!r} is not a change the build can make (neck_show, head_offset, scale, joints, face_off, face_on)")
     lines = lambda key: [str(x)[:300] for x in (doc.get(key) or []) if str(x).strip()][:10]   # noqa: E731
     return {"schema": SCHEMA, "note": str(doc.get("note") or "")[:NOTE_MAX], "changes": out,
             "said": lines("said"), "not_done": lines("not_done")}
@@ -116,6 +126,13 @@ def advise(note):
     """A note -> a changes document from common wording (Claude reads the note and edits this)."""
     t = " ".join(str(note or "").lower().split())
     changes, why = {}, []
+    off = [p for p, rx in (("mouth", r"\bno mouth|without (a |the )?mouth|remove (the |all )?mouths?|mouths? off"),
+                           ("eyes", r"\bno eyes|without (the )?eyes|remove (the )?eyes|eyes off"),
+                           ("brows", r"\bno (eye)?brows|without (the )?(eye)?brows|remove (the )?(eye)?brows|(eye)?brows off"))
+           if re.search(rx, t)]
+    if off:
+        changes["face_off"] = off
+        why.append(f"no {', '.join(off)} drawn (a mask or helmet); the head moves when talking")
     if ("neck" in t or "head" in t or "chin" in t) and _GAP.search(t):
         changes["neck_show"] = 0.0
         why.append("close the gap: the chin on the neck, its flat top hidden")
