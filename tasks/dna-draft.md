@@ -91,7 +91,7 @@ to read; it never goes into the draft and is never committed.
 ## 3. Voices: candidates from the account's own voices
 
 ```bash
-curl -s "https://api.elevenlabs.io/v2/voices?page_size=100" > work/dna/voices.json
+curl -s "https://vlriwrwboanzghwydvuu.supabase.co/functions/v1/ytch-worker/el/v2/voices?page_size=100" > work/dna/voices.json
 ```
 
 (The network secret adds the `xi-api-key` header — send no key yourself.

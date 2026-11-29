@@ -149,7 +149,7 @@ an earlier one). Search the shared library (first
 the network secret adds the `xi-api-key` header; never print it):
 
 ```bash
-curl -s "https://api.elevenlabs.io/v1/shared-voices?page_size=20&search=<a few words>&gender=<female|male>&age=<young|middle_aged|old>&accent=<american|british|…>&language=en"
+curl -s "https://vlriwrwboanzghwydvuu.supabase.co/functions/v1/ytch-worker/el/v1/shared-voices?page_size=20&search=<a few words>&gender=<female|male>&age=<young|middle_aged|old>&accent=<american|british|…>&language=en"
 ```
 
 Pick 3 that fit the character (age, accent, personality) and differ from

@@ -129,7 +129,7 @@ exactly what to change) and `review.comments` on a feedback round.
      make each with **ElevenLabs Voice Design** from the character's age,
      accent, personality and speech style (never a real person). The calls
      as the ElevenLabs docs give them (checked 20 Nov 2026):
-     `POST https://api.elevenlabs.io/v1/text-to-voice/design` with
+     `POST https://vlriwrwboanzghwydvuu.supabase.co/functions/v1/ytch-worker/el/v1/text-to-voice/design` with
      `{"voice_description": "<age, gender, accent, personality, speech style, recording quality>", "model_id": "eleven_multilingual_ttv_v2", "text": "<one of their lines, 100–1000 characters>"}`
      (`eleven_ttv_v3` is the other model it takes). The answer is JSON:
      `previews: [{generated_voice_id, audio_base_64, media_type, duration_secs}]`

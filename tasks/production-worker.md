@@ -1182,8 +1182,8 @@ note with `Still fails after two fix passes: …`. The card then stops at
 auto-approves).
 
 ### Voice
-- Voices: ElevenLabs at `https://api.elevenlabs.io` (the network secret adds
-  the `xi-api-key` header — send no key yourself). List them with
+- Voices: ElevenLabs at `https://vlriwrwboanzghwydvuu.supabase.co/functions/v1/ytch-worker/el` (Snowy Studio's relay: it adds the
+  person's key from Settings › ElevenLabs — send no key yourself). List them with
   `python3 tools/eleven_tts.py voices` (`GET /v2/voices?page_size=100`, paged
   with `next_page_token`; contract 24).
 - **Casting** (from the script's Cast list):

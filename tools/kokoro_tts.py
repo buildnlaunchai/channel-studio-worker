@@ -38,8 +38,25 @@ RATE = 24000
 FORMAT = "mp3_44100_192"
 
 
+_HAS_EL = None
+
+
 def has_eleven_key():
-    return bool(os.environ.get("ELEVENLABS_API_KEY", "").strip())
+    """True when ElevenLabs can be used: a local ELEVENLABS_API_KEY, or the person's key in Snowy Studio
+    (Settings › ElevenLabs), asked once per run through the Hub's relay. Only a missing or refused key is False:
+    a key without some permission still counts (that call's own error says why)."""
+    global _HAS_EL
+    if os.environ.get("ELEVENLABS_API_KEY", "").strip():
+        return True
+    if _HAS_EL is None:
+        try:
+            import sfx_eleven as el
+            status, body = el.http("GET", "/v1/models", timeout=20)
+            code, _ = el.error_code(body) if status and status != 200 else ("", "")
+            _HAS_EL = status == 200 or (status in (401, 403) and code not in ("missing_api_key", "invalid_api_key"))
+        except Exception:
+            _HAS_EL = False
+    return _HAS_EL
 
 
 def is_kokoro_voice(voice_id):

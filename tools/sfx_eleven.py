@@ -55,7 +55,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-API = "https://api.elevenlabs.io"
+# Snowy Studio: through the Hub's relay (it adds your key from Settings › ElevenLabs); a local key goes direct.
+API = ("https://api.elevenlabs.io" if os.environ.get("ELEVENLABS_API_KEY", "").strip()
+       else (os.environ.get("YTCH_WORKER_URL", "").strip().rstrip("/") or "https://vlriwrwboanzghwydvuu.supabase.co/functions/v1/ytch-worker") + "/el")
 SFX_PATH = "/v1/sound-generation"
 MODEL = "eleven_text_to_sound_v3"
 DEPRECATED_MODELS = {"eleven_text_to_sound_v2"}
