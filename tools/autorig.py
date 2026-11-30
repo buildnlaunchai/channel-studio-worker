@@ -1358,6 +1358,8 @@ def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, ne
         if e2[0] < min_score * 0.6:
             found = False
     if not found:
+        if near and view != "front":
+            return _side_from_near(hm, near, (hx1 - hx0) / max(1, fw))   # Snowy Studio
         return _proportional(hm, view)
     eyes = sorted([e1, e2], key=lambda e: e[1])
     eh = s * np.asarray(eye).shape[0]
@@ -1389,6 +1391,19 @@ def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, ne
                     "mouth_y": round(float((mo[2] - fy0) / max(1, fh)), 4),
                     "eye_h": round(float(eh / max(1, fh)), 4), "eye_w": round(float(tw / max(1, fw)), 4)},
             "scores": {"eyes": [round(eyes[0][0], 2), round(eyes[1][0], 2)], "mouth": round(mo[0], 2)}}
+
+
+def _side_from_near(hm, near, k):
+    """Snowy Studio: the three-quarter face from the front one when it is not found on its reference head: the
+    front's eye, brow and mouth heights and its feature size, across where a face sits in three-quarter."""
+    y0, y1, x0, x1 = _rows(hm)
+    h, w = y1 - y0, x1 - x0
+    ey = y0 + near["y"] * h
+    by = y0 + near.get("brow_y", near["y"] - 0.07) * h
+    my = y0 + near.get("mouth_y", near["y"] + 0.14) * h
+    ex = [x0 + 0.48 * w, x0 + 0.76 * w]
+    return {"eyes": [[ex[0], ey], [ex[1], ey]], "brows": [[ex[0], by], [ex[1], by]], "mouth": [x0 + 0.66 * w, my],
+            "scale": round(float(near["s"]) * k, 4), "found": False, "method": "the front face's heights and size"}
 
 
 def _proportional(hm, view):

@@ -285,6 +285,9 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
     if note is not None:
         done, not_done = _note_neck_words(ch, neck, before, done, not_done)
     pieces = autorig.round_joints(pieces, parts)          # round, overlapping ends at the shoulders, elbows, hips and knees
+    if face["front"].get("scale") and not face["side"].get("scale"):
+        # Snowy Studio: a three-quarter face with no size of its own takes the front one's (heads drawn at one scale)
+        face["side"]["scale"] = round(face["front"]["scale"] * parts["head-side"]["size"][1] / max(1, parts["head-front"]["size"][1]), 4)
     fsc = face["front"].get("scale")
     if not fsc:
         hw = parts["head-front"]["size"][0]
@@ -356,6 +359,9 @@ def from_quadruped_sheet(sheet_path, out_root, key, name, source="upload", build
             done.append("Moved " + ", ".join(f"the {j} of {p}" for p, js in ch["joints"].items() for j in js) + ".")
     except (autorig.RigBuildError, build_notes.NoteError) as e:
         raise BuildError(f"The rig could not be built: {e}", "Fix that part (Fix this part), or make the sheet again.")
+    if face["front"].get("scale") and not face["side"].get("scale"):
+        # Snowy Studio: a three-quarter face with no size of its own takes the front one's (heads drawn at one scale)
+        face["side"]["scale"] = round(face["front"]["scale"] * parts["head-side"]["size"][1] / max(1, parts["head-front"]["size"][1]), 4)
     fsc = face["front"].get("scale")
     if not fsc:
         fsc = round(0.16 * parts["head-front"]["size"][0] / max(1, parts["eye-open"]["size"][0]), 4)
