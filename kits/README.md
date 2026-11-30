@@ -99,3 +99,5 @@ long compositions are untouched. Render with
 `npx remotion render src/shorts/index.ts Short <out.mp4>`. A run writes its
 own `src/shorts/ShortScene.tsx` and never commits it. For a new kit run
 `pipeline/shorts/install.sh kits/<kit>`. Details: `pipeline/shorts/README.md`.
+
+| Quick · <any style> (Snowy Studio) | `kits/quick-start/` | shared Quick Start kit | No look of its own: each video copies it to `work/<episode>/kit` and writes the style channel's Guide Style into its theme; never committed per channel |

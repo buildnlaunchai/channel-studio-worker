@@ -686,6 +686,10 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
 
 ### A channel with no kit: build the base kit once
 
+**Snowy Studio: a Quick Start channel** (its name starts with "Quick · ") never gets its own kit and never
+pushes: it uses the shared `kits/quick-start/` copied to `work/<episode>/kit` with the Guide's Style written into
+it (`tasks/reference-build.md` › Quick Start videos). Everything below is for other channels.
+
 A new channel often has no kit and no approved look, and a card's look is
 fixed from Script on, so without a kit its cards could never pass Animation.
 The first Animation run for such a channel builds the kit; every later card

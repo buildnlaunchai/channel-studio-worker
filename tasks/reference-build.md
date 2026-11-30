@@ -64,8 +64,13 @@ ready-made style (this channel is that style's channel, "Quick · <style>"), a s
 Everything below still applies; the note decides these four things (it wins over Basics):
 
 - **The look** is the Guide's Style section (Look, Characters, Motion, On-screen text, Sound, Avoid, Palette,
-  Fonts). Follow it closely: it is the whole point of the style. A channel with no kit gets the base kit once,
-  with its palette and fonts taken from that Style.
+  Fonts). Follow it closely: it is the whole point of the style.
+- **The kit: `kits/quick-start/`, shared, never pushed.** A Quick Start channel ("Quick · <style>") never gets
+  a kit of its own and nothing is ever committed or pushed for it ("A channel with no kit" does not apply).
+  For each video: `rm -rf $W/kit && rsync -a --exclude node_modules kits/quick-start/ $W/kit/ && (cd $W/kit && npm
+  install)`, then write `$W/kit/src/theme.ts` and `$W/kit/src/motion-theme.ts` from the Guide's Style (Palette
+  colours, the two Fonts loaded with `@remotion/google-fonts`, line, texture, grade), and build, render and
+  upload the video from `$W/kit`. `kits/quick-start/README.md` says what lives where.
 - **People** (the note's "People" line): when it says to add them, do it at the start of the script stage,
   before writing: one entry per person the story needs (never a real person or a famous character; make an
   original one) in `$W/quick-cast.json`: `[{key, name, role, age, look, personality, speech_style}]`, where

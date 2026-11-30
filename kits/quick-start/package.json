@@ -1,0 +1,16 @@
+{
+  "name": "quick-start",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Snowy Studio: the shared Quick Start kit (the look comes from each style channel's Guide)",
+  "license": "ISC",
+  "dependencies": {
+    "@remotion/bundler": "^4.0.541",
+    "@remotion/cli": "^4.0.541",
+    "@remotion/google-fonts": "^4.0.541",
+    "@remotion/renderer": "^4.0.541",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.541"
+  }
+}

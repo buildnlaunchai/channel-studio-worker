@@ -1,0 +1,1 @@
+# Lessons: Quick Start\n\nShort, general rules learned from people's notes on Quick Start videos.\n
