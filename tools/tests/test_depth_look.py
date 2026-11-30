@@ -108,7 +108,7 @@ class SceneRules(unittest.TestCase):
         res = dl.check(recipe({"planes": ["far", "subject"], "occlusion": {"at_s": 1}}))
         self.assertTrue(any("needs the foreground plane" in p for p in res["problems"]))
         res = dl.check(recipe({**FULL, "occlusion": None}))
-        self.assertTrue(res["ok"] and any("no crossing" in n for n in res["notes"]), res)   # advice, not a block
+        self.assertTrue(res["ok"] and not any("crossing" in n for n in res["notes"]), res)   # never asked for (Snowy Studio)
         racks = [{**FULL, "rack": {"to": "subject", "at_s": 1}} for _ in range(3)]
         res = dl.check(recipe(*racks))
         self.assertTrue(any("rack focuses" in p for p in res["problems"]), res["problems"])

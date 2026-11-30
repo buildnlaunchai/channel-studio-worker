@@ -65,6 +65,8 @@ exactly what to change) and `review.comments` on a feedback round.
   look: do not write them again. After the build: `push … --made-by reference`. This video's scenes go in
   `src/this-video/`.
 
+- **Look options** (`CLAUDE.md` › Look options): this channel's Texture, Space, Camera, Movement and Extras from `bin/hub has_work` → `look_options`, used as direction.
+
 ## Quick Start videos (Snowy Studio)
 
 A card with a person's note that starts **"Quick Start video"** was made on the Quick Start page: an idea, a

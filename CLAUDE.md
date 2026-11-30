@@ -260,10 +260,11 @@ videos; the safety rules and the hard rules apply to both.
 - **Look: 2.5D Depth** (contract 29): a per-channel switch, **off by
   default** (`get_episode` → `channel.look_depth`, a sample claim →
   `look.depth`; `tools/depth_look.py`). Off, nothing changes. On, every
-  scene of the channel's samples and videos is a stage of up to five planes
-  (far 0.15, distant 0.35, middle 0.6, subject 1.0, foreground 1.4) under
-  an eased camera (2–4 % push, trucks, one tilt per video ≤ 10°, an
-  occasional rack focus, one foreground crossing per scene), its people lit
+  scene of the channel's samples and videos is built in a REAL 3D space
+  with a real camera (Snowy Studio: `<DepthSpace>`, `space.tsx`; see
+  "Look: 2.5D Depth, the real camera" below; the older five planes
+  far 0.15 · distant 0.35 · middle 0.6 · subject 1.0 · foreground 1.4 of
+  `<DepthStage>` stay for older projects), its people lit
   by the scene's lights (key + rim masked to their alpha, contact shadows),
   haze and blur on the far planes, grain, vignette and a gentle flicker:
   `pipeline/motion` `depth.tsx` (`<DepthStage>`, `<DepthPlane>`,
@@ -398,6 +399,32 @@ over any wording above or in a task file that says otherwise (for example
 - A person who is seen but does not speak never needs to be in the cast.
   Who speaks follows the task file (speakers need voices).
 
+## Snowy Studio: Look: 2.5D Depth, the real camera
+
+With 2.5D Depth on, build every scene with `<DepthSpace>` (`pipeline/motion/src/space.tsx`), not the five fixed
+planes. The browser projects a real 3D space, so depth comes from the camera, not from speed factors:
+
+- **Everything at its own depth.** `sky={…}` (at infinity), `<SpaceLayer z>` for backdrops (mountains, a skyline,
+  a back wall; drawn in frame px, cut at the floor line automatically), `<SpaceGround>` for a real floor that
+  recedes to the horizon (`floor` = px below the horizon), `<SpaceItem x y z w h>` for anything standing (people,
+  trees, lamps; it shrinks as it goes away and grows as it comes near, with a contact shadow), `<SpaceBox>` for
+  solid things (buildings, crates, tables) whose sides turn into view, `<SpaceParticles>` (dust, rain, snow,
+  embers) and `<SpaceLight>` (sunbeams) spread through the depth. Spread things out in z (a few hundred px near,
+  thousands far): strong parallax needs real distances (`DEPTHS`).
+- **A real camera move per scene**, chosen for the moment: `move={{type, amount, from, to}}` with `dolly_in` /
+  `dolly_out` (tension, intimacy / reveal), `truck_left` / `truck_right` (follow, survey), `crane_up` /
+  `crane_down` (reveal a place, an ending), `orbit_left` / `orbit_right` (show an object or a person all round),
+  `dolly_zoom` (a shock, a realisation), `push_through` (into a window, a door, a picture), `tilt_up` /
+  `tilt_down`; several in a row with `moves`. Moves are bigger than the old 2–4 % push: amount 0.3–0.8 reads well.
+  A still shot is fine when the moment needs stillness. `handheld` (0–1) only when the Camera group says Handheld.
+- **Focus**: `focus={{ z, aperture }}` puts the depth of field on what matters; `rack={{ to: z }}` moves it when
+  the story moves (a few times per video).
+- **No foreground crossings by rule.** Put something near the lens only when the place really has it (a branch,
+  a window frame, a railing) or the story sends something past the camera. Never add one just to show depth.
+- The plan's `depth` block for such a scene: `{"space": true, "move": {...}, "handheld": 0..1}`
+  (`tools/depth_look.py check` checks it); finish with `<DepthFinish />`. `<LitFigure>` still lights a library
+  character; people you draw in code may carry their own light and shadow.
+
 ## Snowy Studio: look packs (speed)
 
 Every run starts in a fresh copy of this repo, so the channel's look (theme, the characters you drew, sets, props,
@@ -408,7 +435,7 @@ channel's **look pack** (`tools/look_pack.py`, Hub tools `look_pack_get` / `look
   <channel_id> --kit <kit dir> --guide <the Guide file> --json $W/lookpack.json`. Its `status`:
   `same_look` = use the pack as it is and write only this video's scenes; `changed` / `starter` = keep what fits
   and change **only** the parts in `changed` (`style`: theme, palette, fonts, line, texture, sets; `cast`: the
-  characters whose Look changed; `mode`: who draws the characters, and 2.5D Depth on or off); `none` = build the look as the task says.
+  characters whose Look changed; `mode`: who draws the characters, 2.5D Depth and the other Look options); `none` = build the look as the task says.
 - **Keep the look in the kit, the story in `src/this-video/`.** Everything reusable (theme, `motion-theme`, each
   character's drawing and moves, sets, props, title cards, lower thirds, transitions) goes in the kit folder; the
   scenes of this one video go in `src/this-video/` (the pack leaves that folder out, so the next video tells its
@@ -419,6 +446,32 @@ channel's **look pack** (`tools/look_pack.py`, Hub tools `look_pack_get` / `look
 - A Quick Start channel with no pack of its own gets its style's pack (`starter`): the admin's look, ready.
 - `look_pack <channel id>` (a queued job, `tasks/look-pack.md`): the Guide's Style changed, so build the pack
   now, in the background, before anyone asks for a sample.
+
+## Snowy Studio: Look options (Texture, Space, Camera, Movement, Extras)
+
+A channel's Look options come in `bin/hub has_work` → `look_options` → `<channel id>`:
+`{"texture", "space", "camera", "movement", "extras": [...]}`. One choice per group, so they do not fight;
+`auto` = you choose for this video from the Guide's Look and the story. Like the rest of the Guide they are
+**direction**: use each where it helps the shot, tone one down where two clash (say so in the stage note or the
+sample summary), and never let one hide the story. They are part of the look (the look pack keeps them).
+
+- **Texture** — `clean`: flat fills, crisp edges. `paper`: cut-out paper: slightly irregular edges, a paper-grain
+  overlay, a soft drop shadow between stacked pieces (6–12 px, darker when pieces are far apart), pieces a hair off
+  straight (±1°), the light catching an edge. `wobble`: hand-drawn line boil: an SVG `feTurbulence` +
+  `feDisplacementMap` (scale 1.5–3) whose seed changes every 3 frames, on lines and shapes, never on text you must
+  read. `film`: grain, a tiny gate weave (≤ 0.5 px), vignette, a slow light leak now and then, slightly faded
+  blacks; for VHS add a soft chroma shift and faint scanlines. Never more than 3 flashes in a second.
+- **Space** — `depth` = 2.5D Depth with the real camera (`CLAUDE.md` › Look: 2.5D Depth, the real camera);
+  `flat` = no depth stage (the camera can still pan and push a flat frame).
+- **Camera** — `smooth`: eased moves only. `handheld`: a slow drift (`<DepthSpace handheld={0.3–0.7}>`, or the
+  same drift on a flat frame), stronger in tense moments, almost none in calm ones. `auto`: your call per scene.
+- **Movement** — `natural`: eases, overlap and follow-through, weight. `cartoon`: anticipation, squash and stretch,
+  overshoot and settle, smear frames on fast moves, exaggerated poses. `stopmotion`: animate on twos (hold every
+  drawing for 2 frames: quantize the frame you animate from), a ±1 px jitter per hold, the camera still smooth.
+- **Extras** (any mix) — `atmosphere`: rain, snow, dust in light, fog, sunbeams where the place or the weather has
+  them (`<SpaceParticles>`, `<SpaceLight>`, or 2D equivalents), with their ambience sound. `kinetic_text`: key
+  words animate on the spoken word (`'@motion'` text), a few per minute, never a wall of words. `map`: animated
+  map moments (routes drawing on, borders, a pin dropping) whenever the story goes somewhere.
 
 ## Hard rules
 

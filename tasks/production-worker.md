@@ -450,6 +450,9 @@ virtual camera, built with the components in `pipeline/motion` `depth.tsx`
 (`pipeline/motion/README.md` › Look: 2.5D Depth); the channel's own
 characters, palette and fonts never change.
 
+- **Snowy Studio: the real camera first.** Build scenes with `<DepthSpace>` (`CLAUDE.md` › Look: 2.5D Depth,
+  the real camera); a scene's block is then `{"space": true, "move": …}` and the five-plane rules below do not
+  apply to it (no push limit, no occlusion). The rest of this section is the older five-plane stage.
 - **Plan**: every scene gets a `depth` block (a sample recipe: every shot):
   `planes` (2–5 of `far` 0.15 · `distant` 0.35 · `middle` 0.6 · `subject`
   1.0 · `foreground` 1.4, back to front, always `subject`; the full five
@@ -683,6 +686,10 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
 - When a cast member speaks, its `voice` is used (else the DNA's or Guide's
   voice for the same key). The libraries' credit lines may go into the
   publish kit's description with the other credits.
+
+### Look options (Snowy Studio)
+
+Plan and Animation follow the channel's Look options (`CLAUDE.md` › Look options; `bin/hub has_work` → `look_options`) as direction.
 
 ### A channel with no kit: build the base kit once
 

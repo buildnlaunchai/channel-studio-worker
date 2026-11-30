@@ -140,8 +140,10 @@ class Runner:
                 "idea": st["idea"], "reuse": bool(st["reuse"]), "can_3d": st["can_3d"],
                 "look_depth": st["look_depth"],
                 **({"depth": "Look: 2.5D Depth is ON: give every recipe shot a `depth` block (tools/depth_look.py check), build every "
-                             "scene on <DepthStage> with <DepthPlane>s (backgrounds: <DepthLocation>; fetch with --depth), light the "
-                             "people with <LitFigure> and finish with <DepthFinish> (pipeline/motion/README.md › Look: 2.5D Depth)."}
+                             "scene in a real 3D space with <DepthSpace> (CLAUDE.md › Look: 2.5D Depth, the real camera: a real camera "
+                             "move per shot, things at their own depth, a real floor, no foreground crossing by rule; the older "
+                             "<DepthStage> with <DepthPlane>s still works), light library people with <LitFigure> and finish with "
+                             "<DepthFinish> (pipeline/motion/README.md › Look: 2.5D Depth)."}
                    if st["look_depth"] else {}),
                 "review_passes": BEST_PASSES if st["quality"] == "best" else 0,
                 "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"),

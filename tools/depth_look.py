@@ -133,12 +133,41 @@ def scenes_of(doc):
     return [(str(s.get("id") or s.get("scene_id") or f"#{i + 1}"), s) for i, s in enumerate(items) if isinstance(s, dict)]
 
 
+SPACE_MOVES = ("still", "dolly_in", "dolly_out", "truck_left", "truck_right", "crane_up", "crane_down", "orbit_left",
+               "orbit_right", "dolly_zoom", "push_through", "tilt_down", "tilt_up")
+
+
+def space_problems(sid, d):
+    """A real-camera scene block (Snowy Studio, space.tsx): {"space": true, "move": {type, amount, from, to} or
+    "moves": [...], "handheld": 0..1, "focus": {"z", "aperture"}, "rack": {"to": z}}. Nothing is required but a sane
+    move; a foreground crossing is never asked for."""
+    p, n = [], []
+    moves = d.get("moves") if isinstance(d.get("moves"), list) else ([d["move"]] if isinstance(d.get("move"), dict) else [])
+    for m in moves:
+        if not isinstance(m, dict) or m.get("type") not in SPACE_MOVES:
+            p.append(f"{sid}: depth.move.type is one of {', '.join(SPACE_MOVES)}")
+            continue
+        for k in ("amount", "from", "to"):
+            if k in m and (isinstance(m[k], bool) or not isinstance(m[k], (int, float)) or not 0 <= m[k] <= 1):
+                p.append(f"{sid}: depth.move.{k} is a number from 0 to 1")
+    if len(moves) > 3:
+        p.append(f"{sid}: {len(moves)} camera moves in one scene: at most 3 (one clear move reads best)")
+    hh = d.get("handheld", 0)
+    if isinstance(hh, bool) or not isinstance(hh, (int, float)) or not 0 <= hh <= 1:
+        p.append(f"{sid}: depth.handheld is a number from 0 to 1")
+    if not moves:
+        n.append(f"{sid}: no camera move: a still shot is fine when the moment needs stillness")
+    return p, n
+
+
 def scene_problems(sid, d):
     """One scene's `depth` block -> (problems, notes). Problems block a build; notes are advice."""
     p, n = [], []
     c = RULES["camera"]
     if not isinstance(d, dict):
         return [f"{sid}: no `depth` block (Look: 2.5D Depth is on: say the scene's planes and camera)"], n
+    if d.get("space") or "move" in d or "moves" in d:
+        return space_problems(sid, d)
     planes = d.get("planes")
     if not isinstance(planes, list) or not planes:
         p.append(f"{sid}: depth.planes is missing (2 to 5 of {', '.join(PLANE_NAMES)})")
@@ -197,8 +226,6 @@ def scene_problems(sid, d):
         p.append(f"{sid}: {len(occ)} foreground crossings: one per scene is enough")
     if occ and "foreground" not in planes:
         p.append(f"{sid}: an occlusion needs the foreground plane")
-    if "foreground" in planes and not occ:
-        n.append(f"{sid}: a foreground plane with no crossing: one occlusion moment makes the depth read")
     return p, n
 
 
@@ -228,6 +255,7 @@ def check(doc):
 # ── the render gate ──────────────────────────────────────────────────────────
 
 USES = ("DepthStage", "DepthPlane", "LitFigure", "DepthFinish")
+SPACE_USES = ("DepthSpace",)
 
 
 def project_uses(project):
@@ -242,7 +270,7 @@ def project_uses(project):
                 continue
             with open(os.path.join(dp, fn), encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
-            for u in USES:
+            for u in USES + SPACE_USES:
                 if re.search(r"<\s*" + u + r"\b", text):
                     found.add(u)
     return found
@@ -255,7 +283,10 @@ def gate(project, doc):
     if not on:
         return {"ok": True, "on": False, "missing": []}
     used = project_uses(project)
-    missing = [u for u in USES if u not in used]
+    if "DepthSpace" in used:   # Snowy Studio: the real camera (space.tsx); people may be drawn without <LitFigure>
+        missing = [u for u in ("DepthSpace", "DepthFinish") if u not in used]
+    else:
+        missing = [u for u in USES if u not in used]
     flag = os.path.join(project, "src", "depth-look.ts")
     problems = []
     if missing:

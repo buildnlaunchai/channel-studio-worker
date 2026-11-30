@@ -124,8 +124,9 @@ people standing on its ground (`groundAt`), and move the camera gently
 **Look: 2.5D Depth** (contract 29): the brief's `look_depth` is the
 channel's switch (default off; off → nothing changes). On, the brief's
 `depth` line applies: every recipe shot gets a `depth` block (planes,
-camera push 2–4 % and truck, one tilt in the whole clip at most, a rack
-focus and one foreground crossing per shot at most; `python3
+built in a real 3D space with `<DepthSpace>` (`CLAUDE.md` › Look: 2.5D Depth,
+the real camera: a real camera move per shot, no foreground crossing by rule; block `{"space": true, "move": …}`);
+`python3
 tools/depth_look.py check $W/build/recipe.json`), backgrounds are fetched
 with `--depth` and drawn with `<DepthLocation>`, a set drawn in code goes
 on `<DepthPlane>`s piece by piece, every person is in a `<LitFigure>` lit
@@ -187,6 +188,8 @@ music is composed in code; then mix and master. SFX off or Music off skips
 that part completely.
 
 ## 4. The picture — this is the job
+
+**Look options** (`CLAUDE.md` › Look options): read this channel's from `bin/hub has_work` → `look_options` and build the sample with them; the sample is where a person sees them.
 
 `python3 tools/sample_run.py step $SAMPLE building --detail "<what you are drawing>"`
 

@@ -140,9 +140,16 @@ def hash_look(guide, mode=None):
 
 
 def _mode_for(channel_id, hub_fn):
+    """Who draws the characters and the channel's Look options (Hub 034): both change how the video looks."""
     try:
-        ids = (hub_fn("has_work", {}) or {}).get("claude_draws_characters") or []
-        return "claude" if str(channel_id) in {str(i) for i in ids} else "mine"
+        hw = hub_fn("has_work", {}) or {}
+        ids = hw.get("claude_draws_characters") or []
+        mode = "claude" if str(channel_id) in {str(i) for i in ids} else "mine"
+        opts = (hw.get("look_options") or {}).get(str(channel_id))
+        if isinstance(opts, dict):
+            mode += "|" + ",".join(f"{k}={opts[k]}" for k in ("texture", "camera", "movement") if opts.get(k)) \
+                + "|" + "+".join(sorted(opts.get("extras") or []))
+        return mode
     except Exception:  # noqa: BLE001
         return ""
 
