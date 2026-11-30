@@ -686,6 +686,14 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
 
 ### A channel with no kit: build the base kit once
 
+**Snowy Studio: the look pack first, never a git push.** Before building a kit (and at the start of every Plan,
+Plan check, Animation and Render stage that uses one): `python3 tools/look_pack.py pull <channel_id> --kit
+kits/<slug> --guide work/episode.json --json work/lookpack.json`. Status `same_look`, `changed` or `starter` → the
+kit is there: skip steps 1–7 below and change only the parts listed in `changed`. Status `none` → build it (steps
+1–6). **Step 7 is replaced**: never commit or push a kit to git; `python3 tools/look_pack.py push <channel_id> --kit
+kits/<slug> --guide work/episode.json --made-by video` keeps it (also after any stage that changed the kit's look).
+One video's own scenes go in `src/this-video/`, never in the kit's shared components.
+
 **Snowy Studio: a Quick Start channel** (its name starts with "Quick · ") never gets its own kit and never
 pushes: it uses the shared `kits/quick-start/` copied to `work/<episode>/kit` with the Guide's Style written into
 it (`tasks/reference-build.md` › Quick Start videos). Everything below is for other channels.

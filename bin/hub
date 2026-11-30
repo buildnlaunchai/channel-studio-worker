@@ -50,6 +50,8 @@ import urllib.request
 import uuid
 
 TOOLS = {
+    "look_pack_get": "channel_id   (Snowy Studio: the channel's look packs, newest first, and its Quick Start starter)",
+    "look_pack_put": "channel_id look_hash r2_key [guide_version] [bytes] [meta] [made_by=sample|reference|video|warmup]   (after upload_url kind=asset_cache)",
     "worker_heartbeat": "[note=...]   (Snowy Studio: say the worker is alive; answers {queued})",
     "next_job": "   (Snowy Studio: the oldest queued job {job_id, text}, or null)",
     "job_done": "job_id",

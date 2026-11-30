@@ -13,7 +13,10 @@ Channel DNA, and moves nothing in Ideas or the Flow.
 
 **Two speeds** (the person picks; `quality` in the brief):
 
-- **Fast** (`draft`, 720p, about 5 minutes): build with care, no review pass.
+- **Fast** (`draft`, 720p, about 5–10 minutes): build with care, no review pass. **Fast means reuse**: with a
+  look pack (`same_look`, `changed`, `starter`) use its characters, sets and components as they are and write only
+  the scenes (3–5 shots), no new components unless a part of the look changed or the story truly needs one
+  thing the pack does not have. Never rebuild what the pack has.
 - **Best** (`best`, 1080p, about 20 minutes): build, then **look at your
   frames twice** and fix them before rendering (section 4).
 - (`final` = 1080p without the review: older samples.)
@@ -73,6 +76,19 @@ for this sample only, never committed.
 
 **Never pick a Voice Library (shared) voice**, and never a voice the options
 did not name.
+
+## 1b. The look pack (do this before anything else is built)
+
+```bash
+mkdir -p $W/kit
+python3 tools/look_pack.py pull <channel_id> --kit $W/kit --guide $W/claim.json --json $W/lookpack.json
+```
+
+`$W/kit` is the channel kit for this sample (`CLAUDE.md` › Snowy Studio: look packs). `same_look` → the theme,
+characters, sets and components are ready: write only the sample's scenes in `$W/kit/src/this-video/`.
+`changed` / `starter` → change only the parts it lists, keep the rest. `none` → build the base kit in `$W/kit` (as
+below) with everything reusable in the kit and the sample's scenes in `src/this-video/`. While `voice` runs
+(it can run in the background: it takes 1–4 minutes), design the shots and build what the pack is missing.
 
 ## 2. The story: the 30 s script
 
@@ -140,7 +156,7 @@ MAIN draft made with Freestyle); design in the channel's family style
 $W/family.json`), `tools/character_build.py draft`, `bin/hub
 character_draft`, then fetch the cast again and name their key. A Guide cast
 member with no Character is designed the same way; the Look figure is the
-last fallback. A crowd stays silhouettes.
+last fallback. Supporting roles and crowds: `CLAUDE.md` › Supporting roles: one switch.
 
 ## 3. Voice and sound
 
@@ -181,8 +197,8 @@ and the golden recipe), check it with `python3 tools/reference.py
 recipe-check $W/build/recipe.json`. It stays in `$W` (no `save_recipe`).
 
 Then build the **Remotion project**: a composition `Sample` (1920×1080, or
-1080×1920 when the Guide's basics say vertical) from the channel kit as a
-**starting point**. Art direction (`docs/ART_DIRECTION.md`):
+1080×1920 when the Guide's basics say vertical) in `$W/kit` (the look pack, 1b) as a
+**starting point**; its scenes in `src/this-video/`. Art direction (`docs/ART_DIRECTION.md`):
 
 - **Design each shot as a picture first**: where the light comes from, what
   the eye lands on, three layers of depth, what moves a little. Then draw it.
@@ -242,6 +258,16 @@ and anything in the Guide you could **not** follow:
 ```bash
 python3 tools/sample_run.py save $SAMPLE --title "<the idea or your title>" --summary "<2–4 sentences>"
 ```
+
+## 5b. Keep the look
+
+Right after `render` has started (or once it is done):
+
+```bash
+python3 tools/look_pack.py push <channel_id> --kit $W/kit --guide $W/claim.json --made-by sample --guide-version <the Guide version>
+```
+
+Skip it only when the pull said `same_look` and you changed nothing in the kit outside `src/this-video/`.
 
 ## 6. On failure and on stop
 

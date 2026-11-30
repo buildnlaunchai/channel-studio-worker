@@ -58,6 +58,13 @@ in `kits/README.md`; a channel with no kit gets the base kit once, as in
 `work/episode.json` → `notes` (a Send back, Rewrite or Redo note says
 exactly what to change) and `review.comments` on a feedback round.
 
+- **The look pack** (`CLAUDE.md` › Snowy Studio: look packs): before building, `python3 tools/look_pack.py pull
+  <channel_id> --kit <the kit dir> --guide work/episode.json --json $W/lookpack.json` (the kit dir is `$W/kit` for
+  a Quick Start video, else `kits/<slug>/`). Quick Start: copy `kits/quick-start/` into `$W/kit` first, then pull:
+  `same_look` / `starter` with nothing in `changed` → the theme and the characters are already in the style's
+  look: do not write them again. After the build: `push … --made-by reference`. This video's scenes go in
+  `src/this-video/`.
+
 ## Quick Start videos (Snowy Studio)
 
 A card with a person's note that starts **"Quick Start video"** was made on the Quick Start page: an idea, a

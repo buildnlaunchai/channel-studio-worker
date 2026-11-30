@@ -373,7 +373,14 @@ over any wording above or in a task file that says otherwise (for example
 - **A story about people shows people.** Never leave everybody off screen,
   or make them all silhouettes, because the cast is empty or holds only a
   voice-only narrator. A voice-only narrator stays off screen; that never
-  means the video has no people. Crowds may still be Extras or silhouettes.
+  means the video has no people.
+- **Supporting roles: one switch** (`bin/hub repertory` → `supporting_repertory`; the Guide's "Supporting roles
+  from the Repertory"). The main people always come from the channel's cast. **On**: every supporting role, crowds
+  and passers-by too, is a Repertory character (`tools/repertory.py`, `repertoryActor`), always drawn in this
+  channel's own style (ignore `repertory_restyle`). **Off**: you draw every supporting person yourself, from the way
+  the Guide says characters are drawn, or with no direction, the way the story needs. There is no Crowds setting:
+  ignore the channel's Crowds setting, `channel.crowds` and the shared Extras library; a silhouette is only ever
+  your own art choice for a shot, never a rule.
 - **Who draws them**: `bin/hub has_work` → `claude_draws_characters` lists
   the channels where the person chose "Claude draws everything".
   - **Claude draws everything**: you decide every character. Design each
@@ -390,6 +397,28 @@ over any wording above or in a task file that says otherwise (for example
     never left out.
 - A person who is seen but does not speak never needs to be in the cast.
   Who speaks follows the task file (speakers need voices).
+
+## Snowy Studio: look packs (speed)
+
+Every run starts in a fresh copy of this repo, so the channel's look (theme, the characters you drew, sets, props,
+components) used to be drawn again in every sample, reference video and video. Now it is kept in the Hub as the
+channel's **look pack** (`tools/look_pack.py`, Hub tools `look_pack_get` / `look_pack_put`):
+
+- **Pull first.** Before you build anything that uses the channel's kit: `python3 tools/look_pack.py pull
+  <channel_id> --kit <kit dir> --guide <the Guide file> --json $W/lookpack.json`. Its `status`:
+  `same_look` = use the pack as it is and write only this video's scenes; `changed` / `starter` = keep what fits
+  and change **only** the parts in `changed` (`style`: theme, palette, fonts, line, texture, sets; `cast`: the
+  characters whose Look changed; `mode`: who draws the characters); `none` = build the look as the task says.
+- **Keep the look in the kit, the story in `src/this-video/`.** Everything reusable (theme, `motion-theme`, each
+  character's drawing and moves, sets, props, title cards, lower thirds, transitions) goes in the kit folder; the
+  scenes of this one video go in `src/this-video/` (the pack leaves that folder out, so the next video tells its
+  own story with fresh shots and camera, and never repeats this one).
+- **Push after.** When the look is built or changed (and the render has started): `python3 tools/look_pack.py
+  push <channel_id> --kit <kit dir> --guide <the Guide file> --made-by sample|reference|video|warmup
+  [--guide-version N]`. It never fails the work; a failed push only means the next run builds again.
+- A Quick Start channel with no pack of its own gets its style's pack (`starter`): the admin's look, ready.
+- `look_pack <channel id>` (a queued job, `tasks/look-pack.md`): the Guide's Style changed, so build the pack
+  now, in the background, before anyone asks for a sample.
 
 ## Hard rules
 
