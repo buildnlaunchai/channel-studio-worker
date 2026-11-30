@@ -2,7 +2,8 @@
 
 `tasks/production-worker.md` sends a claimed card here when `get_episode`
 says `mode: "reference"`: a video of a channel in **Reference mode**. Its
-pinned **Studio Guide is the only rulebook** (`docs/WORKER_CONTRACT.md`
+pinned **Studio Guide is the rulebook** (Snowy Studio: its Look is followed, the rest is direction,
+`CLAUDE.md` › Snowy Studio: the Guide is direction, not a cage) (`docs/WORKER_CONTRACT.md`
 §3.12). Do the card's one stage below, then go back to
 `tasks/production-worker.md` › "4. Finish" (`finish_stage`, the suggestion
 on a failure, the next card, `finish_run`).
@@ -107,6 +108,10 @@ Everything below still applies; the note decides these four things (it wins over
   depth stage (`tasks/production-worker.md` › Look: 2.5D Depth: fetch the
   backgrounds with `--depth`, `<DepthLocation>`, `<LitFigure>`,
   `<DepthFinish>`). Off: as before.
+- **Snowy Studio first** (`CLAUDE.md` › Snowy Studio: the Guide is direction, not a cage): the Guide's
+  Look is followed and the rest of it is direction. Channels in `bin/hub has_work` →
+  `claude_draws_characters`: draw every person yourself in code in the Guide's Look and skip the
+  On screen item below. Never a video with nobody on screen because the cast is empty or voice-only.
 - **On screen** (contract 25): `python3 tools/characters.py fetch
   <channel_id> --guide $W/episode.json --out $W/characters.json`; every
   person shown is a cast member drawn with `<LibraryRig>`, a **Look

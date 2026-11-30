@@ -355,6 +355,42 @@ videos; the safety rules and the hard rules apply to both.
   official `remotion-best-practices` skill (`.claude/skills/remotion-*`); in
   a run the task file decides what to render, and Studio is never opened.
 
+## Snowy Studio: the Guide is direction, not a cage
+
+Applies to every standard video, reference video and Studio sample, and wins
+over any wording above or in a task file that says otherwise (for example
+"the pinned Guide is the only rulebook").
+
+- **The Look is followed**: the Guide's drawing style, line, texture,
+  palette, lighting, fonts and how its characters are drawn.
+- **Everything else is direction**, not a limit: the hook, pacing, motion,
+  text, sound, the golden recipe, and the rules and lessons measured from a
+  reference. Start from them, and do what makes this video best when the
+  story needs something else; say what you changed and why in the stage
+  note (a sample: in its summary). A rule a person wrote themselves in the
+  Guide's Rules is kept. The safety rules, the hard rules and the hard
+  gates always apply.
+- **A story about people shows people.** Never leave everybody off screen,
+  or make them all silhouettes, because the cast is empty or holds only a
+  voice-only narrator. A voice-only narrator stays off screen; that never
+  means the video has no people. Crowds may still be Extras or silhouettes.
+- **Who draws them**: `bin/hub has_work` → `claude_draws_characters` lists
+  the channels where the person chose "Claude draws everything".
+  - **Claude draws everything**: you decide every character. Design each
+    person yourself in code (SVG/canvas in the composition) from the Guide's
+    Look and the way it says characters are drawn, with the same design in
+    every shot, and animate them your own way (walks, gestures, faces, a
+    mouth that follows `lipSyncFor(line, fps, start)` on their lines). The
+    cast gives names, roles and voices, and a cast member's Look is how that
+    person looks; anyone else the story needs you design yourself. No rigs,
+    drafts or proposals. This wins over "People on screen" above.
+  - **Use my characters** (the default): the cast's characters are used as
+    they are defined; anyone the story needs that the cast does not define
+    is designed by you in the Guide's style (New characters: a draft),
+    never left out.
+- A person who is seen but does not speak never needs to be in the cast.
+  Who speaks follows the task file (speakers need voices).
+
 ## Hard rules
 
 0. **Never a silent voice-over.** When a video or sample has narration

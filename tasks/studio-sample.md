@@ -118,6 +118,12 @@ by the scene's own light sources, and `<DepthFinish />` goes on top
 write the project's `src/depth-look.ts` and refuse (exit 4) a project that
 does not build on the stage.
 
+**Snowy Studio first** (`CLAUDE.md` › Snowy Studio: the Guide is direction, not a cage): check
+`bin/hub has_work` → `claude_draws_characters`. If this channel is listed, draw every person yourself
+in code in the Guide's Look and skip the rest of this paragraph. Either way, a sample whose story is
+about people shows them: never a sample with nobody on screen because the cast is empty or only a
+voice-only narrator. With `voice` mode the narrator speaks and the people act on screen.
+
 **The people on screen** (contracts 25–28; `CLAUDE.md` › People on screen):
 every person is a cast member (`<LibraryRig>` / `<LibraryActor>` with
 `castActor`, only its own actions from `characters.json`), a Look figure, a
