@@ -86,8 +86,24 @@ def _find_snapshot(obj, depth=0):
     return None
 
 
+def _depth_of(obj, depth=0):
+    """The 2.5D Depth switch wherever the file holds it (channel.look_depth, a claim's look.depth); None = not said."""
+    if depth > 6 or not isinstance(obj, dict):
+        return None
+    if isinstance(obj.get("look_depth"), bool):
+        return obj["look_depth"]
+    if isinstance(obj.get("look"), dict) and isinstance(obj["look"].get("depth"), (bool, dict)):
+        d = obj["look"]["depth"]
+        return bool(d.get("on", d.get("enabled", True))) if isinstance(d, dict) else d
+    for v in obj.values():
+        r = _depth_of(v, depth + 1)
+        if r is not None:
+            return r
+    return None
+
+
 def look_of(guide, mode=None):
-    """{style, cast, mode}: the parts of the Guide that decide how the video looks."""
+    """{style, cast, mode}: the parts of the Guide that decide how the video looks (mode also carries 2.5D Depth)."""
     style, cast = {}, []
     snap = _find_snapshot(guide)
     if snap is not None:
@@ -109,7 +125,12 @@ def look_of(guide, mode=None):
             looks.append({"key": c.get("key") or c.get("name"), "look": c.get("look") or c.get("appearance") or "",
                           "character": (c.get("character") or {}).get("id") if isinstance(c.get("character"), dict) else c.get("character_id")})
     looks.sort(key=lambda x: str(x["key"]))
-    return {"style": style, "cast": looks, "mode": mode or ""}
+    try:
+        import depth_look  # the worker's own reader of the switch
+        depth = depth_look.look_of(guide) or bool(_depth_of(guide))
+    except Exception:  # noqa: BLE001
+        depth = bool(_depth_of(guide))
+    return {"style": style, "cast": looks, "mode": (mode or "") + ("+depth" if depth else "")}
 
 
 def hash_look(guide, mode=None):
