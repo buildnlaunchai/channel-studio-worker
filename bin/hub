@@ -58,6 +58,7 @@ TOOLS = {
     "agent_job_cancel": "job_id",
     "channel_music": "channel_id   (Snowy Studio: the channel's own music, for Settings › Music = library)",
     "set_cast_needs": "episode_id people=[{name, kind: cast|repertory|new, cast_key?, role?, scenes?}]  (Snowy Studio: who is on screen)",
+    "quick_cast_add": "episode_id people=[{key, name, role, age?, look, personality?, speech_style?}]  (Snowy Studio: a Quick Start story's people)",
     "list_channels": "",
     "get_channel": "channel_id",
     "list_competitors": "channel_id",

@@ -57,6 +57,32 @@ in `kits/README.md`; a channel with no kit gets the base kit once, as in
 `work/episode.json` → `notes` (a Send back, Rewrite or Redo note says
 exactly what to change) and `review.comments` on a feedback round.
 
+## Quick Start videos (Snowy Studio)
+
+A card with a person's note that starts **"Quick Start video"** was made on the Quick Start page: an idea, a
+ready-made style (this channel is that style's channel, "Quick · <style>"), a shape, a length and a quality.
+Everything below still applies; the note decides these four things (it wins over Basics):
+
+- **The look** is the Guide's Style section (Look, Characters, Motion, On-screen text, Sound, Avoid, Palette,
+  Fonts). Follow it closely: it is the whole point of the style. A channel with no kit gets the base kit once,
+  with its palette and fonts taken from that Style.
+- **People** (the note's "People" line): when it says to add them, do it at the start of the script stage,
+  before writing: one entry per person the story needs (never a real person or a famous character; make an
+  original one) in `$W/quick-cast.json`: `[{key, name, role, age, look, personality, speech_style}]`, where
+  `look` describes them in this style (shapes, colours from the Palette, clothes, one prop). Then
+  `bin/hub quick_cast_add episode_id=$EP people=@$W/quick-cast.json`, `bin/hub get_episode episode_id=$EP >
+  work/episode.json` again and redo the snapshot: the video is now pinned to the Guide with these people. They
+  are drawn as Look figures (`<FigureRig>`) in the style; never parts sheets or rigs. Their voices are made as
+  for any cast member without one.
+- **Shape:** "VERTICAL 9:16" means the whole video is 1080 × 1920: give the kit a vertical composition with the
+  same theme, compose every scene for a phone (no reframed 16:9), `SafeBox` for text and `ShortsCaptions` (word by
+  word, timed from the VO) inside the Shorts safe area, and render at 1080 × 1920. Otherwise 1920 × 1080.
+- **Length:** the script aims at the note's length (about 150 spoken words a minute), within about 15 %.
+- **Quality:** Fast draft: about one scene per 20–30 s, simple moves, one review pass. Good: as usual. Best:
+  about one scene per 6–10 s, richer motion, and a still of every scene checked against the Style before the
+  render.
+- **Script check off:** the Hub moves the card from Script ready to Voice by itself; nothing to do.
+
 ## Script
 
 - A **multi-speaker script with speaker tags from the cast only**: one
