@@ -36,6 +36,8 @@ def route(payload):
     word = (payload or "").strip().lower()
     if word in BARE:
         return {"task": BARE[word], "kind": word, "id": None}
+    if word.startswith("admin_style_draft ") and len(word.split()) == 2 and len(word.split()[1]) == 36:  # Snowy Studio Admin (031)
+        return {"task": "tasks/admin-style-draft.md", "kind": "admin_style_draft", "id": word.split()[1]}
     m = RX.match((payload or "").strip())
     if not m:
         return {"task": None, "reason": "the fire text is not exactly one of: "
