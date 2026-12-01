@@ -243,6 +243,9 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
                 done.append(f"Made the {what} {build_notes.pct(k)} {'smaller' if k < 1 else 'bigger'}.")
             else:
                 not_done.append(f"There is no {what} on this character to resize.")
+        for p, k in ((fixes or {}).get("scale") or {}).items():     # Rig Studio: a part's size (Hub 038)
+            if p in pieces and 0.5 <= float(k) <= 1.6 and abs(float(k) - 1.0) > 1e-4:
+                pieces[p] = autorig.resize_rgba(pieces[p], float(k))
         parts = autorig.measure(pieces, drawn_neck=bool(torso_path), neck_show=ch.get("neck_show"))
         front = autorig.find_face(pieces["face-front"], pieces["head-front"], pieces["eye-open"], pieces["brow-neutral"],
                                   pieces["mouth-x"], "front")
@@ -346,6 +349,9 @@ def from_quadruped_sheet(sheet_path, out_root, key, name, source="upload", build
                 pieces[p] = autorig.resize_rgba(pieces[p], k)
             (done if hit else not_done).append(f"Made the {what} {build_notes.pct(k)} {'smaller' if k < 1 else 'bigger'}."
                                                if hit else f"There is no {what} on this animal to resize.")
+        for p, k in ((fixes or {}).get("scale") or {}).items():     # Rig Studio: a part's size (Hub 038)
+            if p in pieces and 0.5 <= float(k) <= 1.6 and abs(float(k) - 1.0) > 1e-4:
+                pieces[p] = autorig.resize_rgba(pieces[p], float(k))
         parts = quadruped.measure(pieces)
         front = autorig.find_face(pieces["face-front"], pieces["head-front"], pieces["eye-open"], pieces["brow-neutral"],
                                   pieces["mouth-x"], "front")
