@@ -158,6 +158,14 @@ def assemble(out_root, key, name, source, parts, face, write_piece, build_id=Non
         rig = autorig.build_rig(parts, face, name=name, feature_scale=feature_scale)
         if (extra or {}).get("face_off"):                 # Snowy Studio: a mask or helmet hides some face parts
             rig = autorig.without_face_parts(rig, extra["face_off"])
+    for v, ids in ((((extra or {}).get("fixes") or {}).get("order")) or {}).items():   # Rig Studio: layer order (Hub 039)
+        draw = rig["views"].get(v, {}).get("draw")
+        if not draw or not isinstance(ids, list):
+            continue
+        ids = [i for i in ids if i in draw]
+        slots = sorted(draw.index(i) for i in ids)       # the bones named take their places in the person's order
+        for at, i in zip(slots, ids):
+            draw[at] = i
     with open(os.path.join(cdir, "rig.json"), "w", encoding="utf-8") as fh:
         json.dump(rig, fh, indent=1)
     for v in rig["views"]:
