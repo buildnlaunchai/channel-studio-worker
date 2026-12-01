@@ -41,6 +41,7 @@ Every subcommand's --stats is a timings file for tools/sample_timings.py.
 import argparse
 import hashlib
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -84,7 +85,7 @@ def parse_frames(spec):
 
 
 def render_spec(composition, frames, fps=30, quality="draft", vertical=False, audio=True, remotion_version=None, props=None,
-                webgl=False):
+                webgl=False, depth=False):
     """render.json (§5 of the contract): the composition stays 1920×1080 (1080×1920 vertical); draft is rendered smaller.
     webgl: the project draws with three.js (the cloud then renders it with SwiftShader through ANGLE: same look, slower)."""
     if quality not in QUALITY:
@@ -99,7 +100,28 @@ def render_spec(composition, frames, fps=30, quality="draft", vertical=False, au
     return {"schema": SCHEMA, "composition": composition, "site": "site", "fps": fps, "frames": [lo, hi],
             "width": w, "height": h, "scale": q["scale"], "out_width": ow, "out_height": oh, "quality": quality,
             "codec": "h264", "crf": q["crf"], "video_bitrate": q["video_bitrate"], "audio": "audio.wav" if audio else None,
-            "audio_bitrate": "192k", "remotion_version": remotion_version, "props": props or {}, "webgl": bool(webgl)}
+            "audio_bitrate": "192k", "remotion_version": remotion_version, "props": props or {}, "webgl": bool(webgl),
+            "depth": bool(depth)}
+
+
+DEPTH_RE = re.compile(r"<DepthSpace\b|preserve-3d|<DepthStage\b")
+
+
+def uses_depth(project):
+    """Does the project draw a real CSS 3D space (2.5D Depth)? The renderer then uses fewer browser tabs at once."""
+    src = os.path.join(project, "src")
+    for root, _dirs, files in os.walk(src if os.path.isdir(src) else project):
+        if "node_modules" in root:
+            continue
+        for f in files:
+            if f.endswith((".tsx", ".ts", ".jsx", ".js")):
+                try:
+                    with open(os.path.join(root, f), encoding="utf-8", errors="ignore") as fh:
+                        if DEPTH_RE.search(fh.read()):
+                            return True
+                except OSError:
+                    continue
+    return False
 
 
 def remotion_version(project):
@@ -361,7 +383,7 @@ def main(argv=None, hub_fn=None, put_fn=None, run_fn=None, popen_fn=None, sleep_
         if a.cmd == "bundle":
             spec = render_spec(a.composition, parse_frames(a.frames), a.fps, a.quality, a.vertical, audio=bool(a.audio),
                                remotion_version=remotion_version(a.project), props=json.loads(a.props) if a.props else None,
-                               webgl=bool(toolchain.uses_3d(a.project)))
+                               webgl=bool(toolchain.uses_3d(a.project)), depth=uses_depth(a.project))
             res = make_bundle(a.project, a.out, spec, a.audio, a.entry, run_fn)
             _dump(spec, a.json)
             _dump({"bundle_s": res["seconds"], "bundle_bytes": res["bytes"]}, a.stats)

@@ -42,6 +42,7 @@ export function validateSpec(s) {
   if (s.video_bitrate !== undefined && !/^\d+(\.\d+)?[kKmM]$/.test(String(s.video_bitrate))) p.push('video_bitrate: like "6M"');
   if (s.crf !== undefined && !(Number.isInteger(s.crf) && s.crf >= 1 && s.crf <= 51)) p.push('crf: 1–51');
   if (s.webgl !== undefined && typeof s.webgl !== 'boolean') p.push('webgl: true or false');
+  if (s.depth !== undefined && typeof s.depth !== 'boolean') p.push('depth: true or false');
   if (s.audio != null && (typeof s.audio !== 'string' || s.audio.includes('..') || /^[\\/]/.test(s.audio))) p.push('audio: a file inside the bundle');
   if (s.site != null && (typeof s.site !== 'string' || s.site.includes('..') || /^[\\/]/.test(s.site))) p.push('site: a folder inside the bundle');
   return p;
@@ -68,6 +69,35 @@ export function outSize(spec) {
 }
 
 export const frameCount = (spec) => spec.frames[1] - spec.frames[0] + 1;
+
+/** Browser tabs at once. A 2.5D Depth bundle (spec.depth: a real CSS 3D space) draws huge composited layers; many
+ *  tabs at once run the GPU out of tile memory and some frames come out with wrong tiles (a quarter of the picture
+ *  repeated), so it renders with at most 3. */
+export const concurrencyFor = (spec, cpus) => Math.max(1, spec.depth ? Math.min(cpus, 3) : cpus);
+
+/**
+ * Frames that flash a wrong picture: a run of 1–4 frames that differs a lot from the frame before it and the frame
+ * after it, while those two are alike (a cut changes the picture and stays changed; a glitch comes back).
+ * gray: the video as w×h 8-bit frames one after another. → [{start, frames}] (0-based frame numbers).
+ */
+export function glitchRuns(gray, w, h, { big = 14, back = 0.4 } = {}) {
+  const n = Math.floor(gray.length / (w * h));
+  const px = w * h;
+  const diff = (a, b) => { let s = 0; for (let i = 0; i < px; i++) s += Math.abs(gray[a * px + i] - gray[b * px + i]); return s / px; };
+  const out = [];
+  let i = 1;
+  while (i < n - 1) {
+    const jump = diff(i, i - 1);
+    if (jump < big) { i += 1; continue; }
+    let found = null;
+    for (let k = i; k < Math.min(n - 1, i + 4); k++) {
+      const after = diff(k + 1, i - 1);                 // the picture after the run against the one before it
+      if (after < back * jump && diff(k + 1, k) >= big) { found = k; break; }
+    }
+    if (found !== null) { out.push({ start: i, frames: found - i + 1 }); i = found + 1; } else i += 1;
+  }
+  return out;
+}
 export const durationS = (spec) => frameCount(spec) / spec.fps;
 
 /**
@@ -94,7 +124,7 @@ export function renderPlan({
 
   const cwd = remotionRoot(cli, platform);
   const base = [cli, 'render', site, spec.composition, useNvenc ? framesDir : video, `--config=${join(workDir, CONFIG_NAME)}`,
-    `--frames=${spec.frames[0]}-${spec.frames[1]}`, `--concurrency=${Math.max(1, cpus)}`, '--muted', '--overwrite', '--log=info'];
+    `--frames=${spec.frames[0]}-${spec.frames[1]}`, `--concurrency=${concurrencyFor(spec, cpus)}`, '--muted', '--overwrite', '--log=info'];
   if (size.scale !== 1) base.push(`--scale=${size.scale}`);
   if (spec.props && Object.keys(spec.props).length) base.push(`--props=${join(workDir, 'props.json')}`);
 
@@ -198,6 +228,28 @@ export async function renderBundle({
     first = await attempt({ hardware: false, gl: false });
   }
   if (first.r.code !== 0) throw new Error(`Remotion could not render (exit ${first.r.code}): ${lastError(first.r.tail)}`);
+  // Frames that flash a wrong picture (the GPU out of tile memory): render again with one tab, then on the CPU
+  const glitches = async (p) => {
+    if (p.steps[1].kind === 'nvenc' || !existsSync(p.video)) return [];
+    const W = 48, H = 27, file = join(workDir, 'check.gray');
+    const g = await runFn(p.steps[1].cmd, [cli, 'ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-i', p.video, '-vf', `scale=${W}:${H},format=gray`, '-f', 'rawvideo', file],
+      { cwd: p.steps[1].cwd, signal, platform });
+    if (g.code !== 0 || !existsSync(file)) return [];
+    return glitchRuns(readFileSync(file), W, H);
+  };
+  let bad = await glitches(first.plan);
+  for (const opts of [{ cpus: 1 }, { cpus: 1, hardware: false, gl: false }]) {
+    if (bad.length < 2) break;
+    const note = `${bad.length} glitched frame runs (first at frame ${bad[0].start}): rendered again ${opts.gl === false ? 'on the CPU, one tab' : 'with one tab'}`;
+    log(note);
+    fallback = fallback ? `${fallback}; ${note}` : note;
+    report('rendering', 0, 'rendering again: some frames glitched');
+    const again = await attempt(opts);
+    if (again.r.code !== 0) break;
+    const b2 = await glitches(again.plan);
+    first = again;
+    bad = b2;
+  }
   const { plan } = first;
 
   report('encoding', 0, plan.audio ? 'adding the audio' : 'finishing the file');

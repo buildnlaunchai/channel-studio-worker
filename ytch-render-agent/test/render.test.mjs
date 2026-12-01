@@ -120,3 +120,20 @@ test('Linux (the cloud) with a WebGL bundle: SwiftShader through ANGLE (same pic
   assert.ok(a.includes('--gl=swangle') && !a.includes('--gl=swiftshader'));
   assert.deepEqual(validateSpec({ ...SPEC, webgl: 'yes' }).filter((x) => x.startsWith('webgl')), ['webgl: true or false']);
 });
+
+test('glitchRuns finds frames that flash a wrong picture, not cuts', async () => {
+  const { glitchRuns } = await import('../lib/render.mjs');
+  const W = 8, H = 4, px = W * H;
+  const frames = [10, 10, 10, 200, 200, 10, 10, 10, 90, 90, 90, 90, 160, 90, 90];   // a glitch (3-4), a cut (8), a glitch (12)
+  const buf = new Uint8Array(frames.length * px);
+  frames.forEach((v, i) => buf.fill(v, i * px, (i + 1) * px));
+  const runs = glitchRuns(buf, W, H);
+  assert.deepEqual(runs, [{ start: 3, frames: 2 }, { start: 12, frames: 1 }]);
+});
+
+test('a 2.5D Depth bundle renders with at most 3 tabs', async () => {
+  const { concurrencyFor } = await import('../lib/render.mjs');
+  assert.equal(concurrencyFor({ depth: true }, 10), 3);
+  assert.equal(concurrencyFor({}, 10), 10);
+  assert.equal(concurrencyFor({ depth: true }, 2), 2);
+});
