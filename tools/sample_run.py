@@ -152,22 +152,36 @@ class Runner:
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
 
     def _places(self, channel):
-        """How this channel makes the places it needs (OpenAI Places, Hub 037), for the brief."""
+        """How this sample makes the places it needs (OpenAI Places, Hub 037; on / saved / off, Hub 041), for the brief."""
         try:
             import place_plates
-            b = place_plates._hub("openai_budget", {"channel_id": channel}) or {}
+            b = place_plates._hub("openai_budget", {"channel_id": channel, "sample_id": self.sample}) or {}
         except Exception as e:  # noqa: BLE001 — an older Hub: Claude draws
-            return {"maker": "claude", "why": f"no places switch ({str(e)[:60]})"}
+            return {"maker": "claude", "openai_use": "on", "why": f"no places switch ({str(e)[:60]})"}
+        mode = b.get("openai_use") or "on"
         room = float(b.get("cap_usd") or 0) - float(b.get("spent_usd") or 0)
-        maker = "openai" if b.get("places_maker") == "openai" and room >= 0.25 else "claude"
-        return {"maker": maker, "remaining_usd": round(room, 2),
-                "do": ("Write $W/build/brief.json first (tools/art_brief.py check). Then for EVERY place in it: "
-                       "python3 tools/place_plates.py find <channel> --name … --words …; reuse what it finds; "
-                       + ("for a new place run place_plates.py make (OpenAI, the Guide's style) and draw it with <SpaceLocation> / "
-                          "<DepthLocation> (one whole picture, <DepthSpace painted>: gentle moves, feet in frame): "
-                          "never a set drawn in code when the channel paints its places."
-                          if maker == "openai" else
-                          "a new place is drawn in code (the channel's switch is Claude): make it rich from the brief's details."))}
+        maker = "openai" if mode == "on" and b.get("places_maker") == "openai" and room >= 0.25 else "claude"
+        find = f"python3 tools/place_plates.py find <channel> --sample {self.sample} --name … --words …"
+        if mode == "off":
+            do = ("Write $W/build/brief.json first (tools/art_brief.py check). OpenAI is OFF for this sample: no OpenAI "
+                  "pictures at all, not even the channel's saved painted places, and never place_plates.py make or "
+                  "character OpenAI. Draw every place in code with 2.5D Depth (<DepthSpace> with <SpaceLayer>, "
+                  "<SpaceGround>, <SpaceBox>, <SpaceItem>, particles and light), rich from the brief's details; people "
+                  "with Freestyle or the cast's own characters.")
+        elif mode == "saved":
+            do = ("Write $W/build/brief.json first (tools/art_brief.py check). OpenAI is on SAVED PICTURES ONLY for this "
+                  f"sample: for EVERY place in it run {find}; reuse what it finds (one whole picture, <DepthSpace painted>: "
+                  "gentle moves, feet in frame); a place it does not find is drawn in code (2.5D Depth). Nothing new "
+                  "from OpenAI (no place_plates.py make, no OpenAI characters).")
+        else:
+            do = ("Write $W/build/brief.json first (tools/art_brief.py check). Then for EVERY place in it: "
+                  f"{find}; reuse what it finds; "
+                  + ("for a new place run place_plates.py make --sample <this sample> (OpenAI, the Guide's style) and draw it "
+                     "with <SpaceLocation> / <DepthLocation> (one whole picture, <DepthSpace painted>: gentle moves, feet in "
+                     "frame): never a set drawn in code when the channel paints its places."
+                     if maker == "openai" else
+                     "a new place is drawn in code (the channel's switch is Claude): make it rich from the brief's details."))
+        return {"maker": maker, "openai_use": mode, "remaining_usd": round(room, 2), "do": do}
 
     # ---- voice
     def voice(self, model=None):

@@ -50,8 +50,8 @@ import urllib.request
 import uuid
 
 TOOLS = {
-    "openai_budget": "channel_id   (Snowy Studio 037: this month's OpenAI spend, the cap, main_characters and places_maker)",
-    "place_image": "channel_id prompt [references=[hub picture urls, max 3]] [place] [episode_id] [quality=medium|high]   (037: places_maker openai only; tools/place_plates.py)",
+    "openai_budget": "channel_id [episode_id | sample_id]   (Snowy Studio 037: this month's OpenAI spend, the cap, main_characters and places_maker; 041: openai_use on|saved|off for that video or sample)",
+    "place_image": "channel_id prompt [references=[hub picture urls, max 3]] [place] [episode_id | sample_id] [quality=medium|high]   (037: places_maker openai only; 041: openai_use on only; tools/place_plates.py)",
     "location_save": "channel_id key name words files_base location [preview_url]   (037: save a Place; tools/place_plates.py)",
     "look_pack_get": "channel_id   (Snowy Studio: the channel's look packs, newest first, and its Quick Start starter)",
     "look_pack_put": "channel_id look_hash r2_key [guide_version] [bytes] [meta] [made_by=sample|reference|video|warmup]   (after upload_url kind=asset_cache)",
@@ -174,7 +174,7 @@ TOOLS = {
     "guide_cast_set_look": "channel_id character_key look=\"…\"  (a Guide cast member with no Look: the Look Claude's Freestyle design decided, written back to the cast card; a change, source production)",
     "openai_image": "channel_id purpose=sheet|torso|concept|part prompt=\"…\" [role=\"…\"] [episode_id]  (contract 30: a MAIN character's parts sheet or torso, only with the Hub's OpenAI key, the channel's Main characters on OpenAI and the month's estimate within its cap; answers {url, r2_key, cost_usd, model, spend_id}; a refusal or an OpenAI failure answers {error, reason_code, reason}: build with Freestyle and pass the reason as --without-openai; the worker never sees the key)",
     # contract 30 (hub batch 2): smart main characters
-    "openai_status": "channel_id  (may a MAIN character use OpenAI now? {available, code: available|no_key|claude_only|cap_reached, reason, cap_usd, spent_usd, remaining_usd, estimate_usd}; best: tools/main_characters.py status)",
+    "openai_status": "channel_id [episode_id | sample_id]  (may a MAIN character use OpenAI now? {available, code: available|no_key|claude_only|cap_reached|openai_off, reason, cap_usd, spent_usd, remaining_usd, estimate_usd}; best: tools/main_characters.py status)",
     "character_library": "channel_id  (the team's characters, every channel, approved and drafts: {characters: [{id, name, role, aliases, look, status, key_here, channels}]}; best: tools/main_characters.py library)",
     "character_reuse": "channel_id character_id role=\"…\" reason=\"…\" [episode_id]  (a library character the run matched, into this channel's cast: {character_id, key, status, changed}; never builds; the reason goes into the run log)",
     # v39 (hub batch 3): music cues, one ElevenLabs loop per mood

@@ -114,6 +114,26 @@ class Places(unittest.TestCase):
             return {"locations": []} if tool == "channel_locations" else {"places_maker": "claude", "cap_usd": 5, "spent_usd": 0}
         self.assertEqual(pp.find("c", "Hospital", hub_fn=hub2)["maker"], "claude")
 
+    def test_find_with_openai_saved_or_off(self):
+        seen = []
+
+        def hub(mode):
+            def f(tool, args):
+                seen.append((tool, args))
+                if tool == "channel_locations":
+                    return {"locations": self.LOCS}
+                return {"places_maker": "claude", "openai_use": mode, "cap_usd": 5, "spent_usd": 0}
+            return f
+        # saved: a saved place is reused, a new one is drawn in code
+        self.assertEqual(pp.find("c", "Records archive", hub_fn=hub("saved"), episode="e1")["status"], "reuse")
+        r = pp.find("c", "Hospital", hub_fn=hub("saved"))
+        self.assertEqual((r["status"], r["maker"], r["openai_use"]), ("make", "claude", "saved"))
+        # off: never a painted place, not even a saved one
+        r = pp.find("c", "Records archive", hub_fn=hub("off"), sample="s1")
+        self.assertEqual((r["status"], r["maker"], r["openai_use"]), ("make", "claude", "off"))
+        self.assertIn(("openai_budget", {"channel_id": "c", "episode_id": "e1"}), seen)
+        self.assertIn(("openai_budget", {"channel_id": "c", "sample_id": "s1"}), seen)
+
     def test_prompt_has_no_people(self):
         p = pp.prompt("Records archive", "basement", ["Look: flat paper cut-outs"], dict(GOOD, mid=["Gus with a flashlight", "a desk"]))
         self.assertIn("No people", p)

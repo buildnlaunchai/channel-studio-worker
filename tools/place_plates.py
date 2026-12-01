@@ -4,16 +4,19 @@
 Every scene's art direction brief (tools/art_brief.py) names its place. Before drawing it:
 
     python3 tools/place_plates.py find <channel_id> --name "Records archive" --words "basement, steel shelves, one bulb" \
-        [--key records_archive] --out $W/place.json
+        [--key records_archive] [--episode <id> | --sample <id>] --out $W/place.json
         -> {"status": "reuse", "key", "location"}   the channel's own Place: use it (backgrounds.py fetch --public)
         -> {"status": "make", "maker": "openai"|"claude", "key", "reason"}
 
     "claude" (the default, or OpenAI unavailable: no key, the cap reached): draw the place in code, as always.
+    Hub 041, OpenAI for this video or sample (--episode / --sample; else the channel's): "saved" = reuse a saved
+    place, a new one is drawn in code; "off" = never a painted place, not even a saved one ("make", maker "claude"):
+    every place is drawn in code with 2.5D Depth.
     "openai": paint it once with the channel's switch on, in the Guide's style:
 
     python3 tools/place_plates.py make <channel_id> --key records_archive --name "Records archive" \
         --words "basement, steel shelves, one bulb" --guide $W/claim.json --brief $W/build/brief.json --scene S2 \
-        [--episode <id>] [--public <kit>/public] --out $W/place.json
+        [--episode <id> | --sample <id>] [--public <kit>/public] --out $W/place.json
         -> the picture (OpenAI, the Guide's style pictures as references), split into depth plates
            (tools/depth_planes.py split), uploaded, saved as a Place (location_save), copied to
            <kit>/public/locations/<key>/. Exit 4 = OpenAI was not used (the reason is printed): draw it in code.
@@ -153,22 +156,41 @@ def _locations(channel_id, hub_fn):
     return (ans or {}).get("locations") or [] if isinstance(ans, dict) else []
 
 
-def find(channel_id, name, words="", key=None, hub_fn=None):
+def budget(channel_id, episode=None, sample=None, hub_fn=None):
+    """The channel's OpenAI answer for this video or sample (Hub 041: openai_use on | saved | off). {} on an older Hub."""
     hub_fn = hub_fn or _hub
+    args = {"channel_id": channel_id}
+    if episode:
+        args["episode_id"] = episode
+    if sample:
+        args["sample_id"] = sample
+    try:
+        return hub_fn("openai_budget", args) or {}
+    except Exception as e:  # noqa: BLE001 — an older Hub: no places switch
+        return {"error": str(e)[:80]}
+
+
+def find(channel_id, name, words="", key=None, hub_fn=None, episode=None, sample=None):
+    hub_fn = hub_fn or _hub
+    b = budget(channel_id, episode, sample, hub_fn)
+    mode = b.get("openai_use") or "on"
+    if mode == "off":   # Hub 041: no OpenAI pictures at all, not even a saved painted place
+        return {"status": "make", "maker": "claude", "openai_use": "off", "key": key or slug(name),
+                "reason": "OpenAI is off for this video: draw the place in code (2.5D Depth), never a painted place"}
     L, score = match(name, words, _locations(channel_id, hub_fn), key)
     if L:
-        return {"status": "reuse", "key": L["key"], "name": L.get("name"), "score": round(score, 2), "location": L}
+        return {"status": "reuse", "key": L["key"], "name": L.get("name"), "score": round(score, 2), "location": L, "openai_use": mode}
     maker, reason = "claude", "the channel draws its places with Claude (Guide › Places)"
-    try:
-        b = hub_fn("openai_budget", {"channel_id": channel_id}) or {}
-    except Exception as e:  # noqa: BLE001 — an older Hub: no places switch
-        b, reason = {}, f"the Hub has no places switch yet ({str(e)[:80]})"
-    if b.get("places_maker") == "openai":
+    if b.get("error"):
+        reason = f"the Hub has no places switch yet ({b['error']})"
+    elif mode == "saved":
+        reason = "OpenAI is on saved pictures only for this video: a new place is drawn in code"
+    elif b.get("places_maker") == "openai":
         if float(b.get("cap_usd") or 0) - float(b.get("spent_usd") or 0) < 0.25:
             reason = "the monthly OpenAI cap is reached"
         else:
             maker, reason = "openai", "the channel paints new places with OpenAI"
-    return {"status": "make", "maker": maker, "key": key or slug(name), "reason": reason, "closest": round(score, 2)}
+    return {"status": "make", "maker": maker, "key": key or slug(name), "reason": reason, "closest": round(score, 2), "openai_use": mode}
 
 
 def _put(up, path):
@@ -180,7 +202,7 @@ def _put(up, path):
 
 
 def make(channel_id, key, name, words="", claim=None, brief=None, scene=None, episode=None, public=None, work="work/places",
-         hub_fn=None, put_fn=None, download_fn=None, log=print):
+         hub_fn=None, put_fn=None, download_fn=None, log=print, sample=None):
     import characters as chars
     import depth_planes
     hub_fn = hub_fn or _hub
@@ -191,6 +213,8 @@ def make(channel_id, key, name, words="", claim=None, brief=None, scene=None, ep
     args = {"channel_id": channel_id, "prompt": p, "place": name[:60], "references": [u for u in pics if "/ytch/" in u][:3]}
     if episode:
         args["episode_id"] = episode
+    if sample:
+        args["sample_id"] = sample
     img = hub_fn("place_image", args)
     if not isinstance(img, dict) or not img.get("url"):
         raise PlaceError("place_image answered no picture")
@@ -238,6 +262,8 @@ def main(argv=None):
         s.add_argument("--words", default="")
         s.add_argument("--key")
         s.add_argument("--out")
+        s.add_argument("--episode", help="the video (Hub 041: its own OpenAI choice)")
+        s.add_argument("--sample", help="the Studio sample (Hub 041: its own OpenAI choice)")
     m = sub.add_parser("make")
     m.add_argument("channel_id")
     m.add_argument("--key", required=True)
@@ -247,6 +273,7 @@ def main(argv=None):
     m.add_argument("--brief")
     m.add_argument("--scene")
     m.add_argument("--episode")
+    m.add_argument("--sample")
     m.add_argument("--public")
     m.add_argument("--work", default="work/places")
     m.add_argument("--out")
@@ -266,14 +293,15 @@ def main(argv=None):
 
     try:
         if a.cmd == "find":
-            res = find(a.channel_id, a.name, a.words, a.key)
+            res = find(a.channel_id, a.name, a.words, a.key, episode=a.episode, sample=a.sample)
         elif a.cmd == "prompt":
             look, _ = guide_look(load(a.guide) or {})
             print(prompt(a.name, a.words, look, scene_brief(load(a.brief), a.scene) if a.scene else None))
             return 0
         else:
             try:
-                res = make(a.channel_id, a.key, a.name, a.words, load(a.guide), load(a.brief), a.scene, a.episode, a.public, a.work)
+                res = make(a.channel_id, a.key, a.name, a.words, load(a.guide), load(a.brief), a.scene, a.episode, a.public, a.work,
+                           sample=a.sample)
             except Exception as e:  # noqa: BLE001 — a video never fails for a place: draw it in code
                 print(json.dumps({"status": "claude", "reason": str(e)[:300] or type(e).__name__}))
                 return 4

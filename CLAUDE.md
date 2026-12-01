@@ -504,6 +504,15 @@ Applies to every standard video, reference video and Studio sample (it wins over
   exit 4 = draw the place in code, as always. A new angle of a known place is its own key next to it
   (`office_desk` beside `office`). Never paint a place the channel already has; never put people or words in a
   painted place: people and props are drawn on top in code.
+- **OpenAI on, saved only or off** (Hub 041): a channel, a video or a sample says how much OpenAI it may use
+  (`bin/hub openai_budget channel_id=… episode_id=…|sample_id=…` → `openai_use`; the video's or sample's own choice wins
+  over the channel's). `on` = as above. `saved` = reuse saved Places and the cast as they are, nothing new from OpenAI
+  (a new place is drawn in code, a new main character with Freestyle). `off` = no OpenAI pictures at all, not even a
+  saved painted place: every place is drawn in code with 2.5D Depth (`<DepthSpace>`, `<SpaceLayer>`, `<SpaceGround>`,
+  `<SpaceBox>`, `<SpaceItem>`), the way it was before Places; the cast's own characters are still used. Always pass
+  `--episode <id>` (a video) or `--sample <id>` (a sample) to `tools/place_plates.py find|make` and
+  `tools/main_characters.py status`; the Hub refuses OpenAI pictures the mode does not allow (`reason_code
+  openai_off`), and a video never fails for it.
 - **A painted place is one picture.** `<SpaceLocation>` draws it whole at one depth behind the people
   (`mode="painting"`, the default) and `<DepthSpace painted>` keeps the camera gentle: its depth comes from the people
   and props you draw in front of it, never from cutting the picture (a painting has nothing behind its walls and tables,

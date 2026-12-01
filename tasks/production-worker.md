@@ -573,7 +573,7 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
   `tools/characters.py people` lists them under `designs_needed`. Then:
   1. `python3 tools/main_characters.py library <channel_id> --out
      $W/library.json` and `python3 tools/main_characters.py status
-     <channel_id> --out $W/openai.json`;
+     <channel_id> --episode <episode_id> --out $W/openai.json` (Hub 041: the video's own OpenAI choice);
   2. `python3 tools/main_characters.py decide $W/people.json --library
      $W/library.json --openai $W/openai.json [--script <script.md>] --out
      $W/decisions.json` → one decision per character (people whose roles

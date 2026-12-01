@@ -266,13 +266,19 @@ def main(argv):
     sub = ap.add_subparsers(dest="cmd", required=True)
     lb = sub.add_parser("library"); lb.add_argument("channel_id"); lb.add_argument("--out", required=True)
     s = sub.add_parser("status"); s.add_argument("channel_id"); s.add_argument("--out", required=True)
+    s.add_argument("--episode"); s.add_argument("--sample")   # Hub 041: the video's or sample's own OpenAI choice
     d = sub.add_parser("decide"); d.add_argument("people"); d.add_argument("--library", required=True)
     d.add_argument("--openai", required=True); d.add_argument("--script"); d.add_argument("--out", required=True)
     f = sub.add_parser("fallback"); f.add_argument("text")
     a = ap.parse_args(argv)
     if a.cmd in ("library", "status"):
         try:
-            got = hub("character_library" if a.cmd == "library" else "openai_status", {"channel_id": a.channel_id})
+            args = {"channel_id": a.channel_id}
+            if a.cmd == "status" and getattr(a, "episode", None):
+                args["episode_id"] = a.episode
+            if a.cmd == "status" and getattr(a, "sample", None):
+                args["sample_id"] = a.sample
+            got = hub("character_library" if a.cmd == "library" else "openai_status", args)
         except RuntimeError as e:
             if a.cmd == "library":
                 print(f"error: {e}", file=sys.stderr)
