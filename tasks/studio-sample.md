@@ -193,6 +193,11 @@ that part completely.
 
 `python3 tools/sample_run.py step $SAMPLE building --detail "<what you are drawing>"`
 
+**The art brief and the places come first** (`CLAUDE.md` › art direction, shot variety and Places): write
+`$W/build/brief.json` and pass `python3 tools/art_brief.py check`; then do what the start brief's `places.do` says for every
+place (find, reuse, or make it with OpenAI when `places.maker` is `openai`). Say in the summary which places were
+reused, painted or drawn in code.
+
 Write the **recipe** first (`$W/build/recipe.json`, `schema:
 "ytch.recipe/1"`: the hook, shots with `start_s`/`end_s` on the VO timeline
 or the visual beats, motion, look, text, sound — from the owners, the rules

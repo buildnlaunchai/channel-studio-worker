@@ -145,10 +145,28 @@ class Runner:
                              "<DepthStage> with <DepthPlane>s still works), light library people with <LitFigure> and finish with "
                              "<DepthFinish> (pipeline/motion/README.md › Look: 2.5D Depth)."}
                    if st["look_depth"] else {}),
+                "places": self._places(st["channel"]),
                 "review_passes": BEST_PASSES if st["quality"] == "best" else 0,
                 "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"),
                           "characters": self.path("characters.json"), "script": self.path("script.md"),
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
+
+    def _places(self, channel):
+        """How this channel makes the places it needs (OpenAI Places, Hub 037), for the brief."""
+        try:
+            import place_plates
+            b = place_plates._hub("openai_budget", {"channel_id": channel}) or {}
+        except Exception as e:  # noqa: BLE001 — an older Hub: Claude draws
+            return {"maker": "claude", "why": f"no places switch ({str(e)[:60]})"}
+        room = float(b.get("cap_usd") or 0) - float(b.get("spent_usd") or 0)
+        maker = "openai" if b.get("places_maker") == "openai" and room >= 0.25 else "claude"
+        return {"maker": maker, "remaining_usd": round(room, 2),
+                "do": ("Write $W/build/brief.json first (tools/art_brief.py check). Then for EVERY place in it: "
+                       "python3 tools/place_plates.py find <channel> --name … --words …; reuse what it finds; "
+                       + ("for a new place run place_plates.py make (OpenAI, the Guide's style) and draw it with <SpaceLocation> / "
+                          "<DepthLocation>: never a set drawn in code when the channel paints its places."
+                          if maker == "openai" else
+                          "a new place is drawn in code (the channel's switch is Claude): make it rich from the brief's details."))}
 
     # ---- voice
     def voice(self, model=None):
