@@ -169,6 +169,11 @@ class Create(unittest.TestCase):
                           put_fn=self.put)
         self.assertEqual(code, rj.RENDER_HERE)
 
+    def test_no_computer_of_theirs_fails_the_sample(self):
+        code, out = quiet(rj.main, ["create", "--bundle", self.tgz, "--sample", SAMPLE, "--claim", CLAIM], hub_fn=Hub(target="none"),
+                          put_fn=self.put)
+        self.assertEqual(code, rj.COMPUTER_FAILED)
+
     def test_a_cached_bundle_is_not_uploaded_again(self):
         h = rj.bundle_hash(self.tgz)
         hub = Hub(hits={h: {"r2_key": "ytch/render-jobs/old.tgz", "url": "https://pub/old.tgz"}})
@@ -222,6 +227,10 @@ class Handoff(unittest.TestCase):
     def test_a_cancel_stops(self):
         code, ans, _, _, _ = self.run_wait([self.WAITING, {"state": "stop", "reason": "cancelled", "message": "A person cancelled."}])
         self.assertEqual((code, ans["reason"]), (rj.STOP, "cancelled"))
+
+    def test_the_chosen_computer_failing_never_goes_to_the_cloud(self):
+        code, ans, _, _, _ = self.run_wait([self.WAITING, {"state": "failed", "reason": "computer_offline", "message": "Your Mac is offline."}])
+        self.assertEqual((code, ans["message"]), (rj.COMPUTER_FAILED, "Your Mac is offline."))
 
     def test_a_hub_blink_is_retried(self):
         done = {"state": "done", "output_key": "k", "output_url": "https://pub/x.mp4", "seconds": 30.0, "where": "agent"}

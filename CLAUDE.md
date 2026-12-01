@@ -421,7 +421,8 @@ planes. The browser projects a real 3D space, so depth comes from the camera, no
   hazes; `focus={{ z, aperture }}` moves it to what matters, `rack={{ to: z }}` moves it when the story moves (a few
   times per video), `focus={null}` = all sharp. Everything standing gets a rim light and a contact shadow from
   `light={{ rim, side, strength, shadow }}`: match the scene's key light. A painted Place goes in with
-  `<SpaceLocation place base>`.
+  `<SpaceLocation place base>` inside `<DepthSpace painted>`: ONE picture behind the people (never its plates pulled
+  apart), no fog on it, gentle moves only (still, dolly in/out, a short truck).
 - **No foreground crossings by rule.** Put something near the lens only when the place really has it (a branch,
   a window frame, a railing) or the story sends something past the camera. Never add one just to show depth.
 - The plan's `depth` block for such a scene: `{"space": true, "move": {...}, "handheld": 0..1}`
@@ -503,6 +504,12 @@ Applies to every standard video, reference video and Studio sample (it wins over
   exit 4 = draw the place in code, as always. A new angle of a known place is its own key next to it
   (`office_desk` beside `office`). Never paint a place the channel already has; never put people or words in a
   painted place: people and props are drawn on top in code.
+- **A painted place is one picture.** `<SpaceLocation>` draws it whole at one depth behind the people
+  (`mode="painting"`, the default) and `<DepthSpace painted>` keeps the camera gentle: its depth comes from the people
+  and props you draw in front of it, never from cutting the picture (a painting has nothing behind its walls and tables,
+  so cut plates tear and the floor gets cropped). `mode="plates"` only for a Place made as separate layers. Stand people
+  on the painting's floor with their feet in frame in wide and full shots; crop them only in a deliberate medium or close
+  shot. Look at the stills for torn edges, a cut floor or a washed-out picture before rendering.
 
 ## Hard rules
 

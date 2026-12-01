@@ -164,7 +164,8 @@ class Runner:
                 "do": ("Write $W/build/brief.json first (tools/art_brief.py check). Then for EVERY place in it: "
                        "python3 tools/place_plates.py find <channel> --name … --words …; reuse what it finds; "
                        + ("for a new place run place_plates.py make (OpenAI, the Guide's style) and draw it with <SpaceLocation> / "
-                          "<DepthLocation>: never a set drawn in code when the channel paints its places."
+                          "<DepthLocation> (one whole picture, <DepthSpace painted>: gentle moves, feet in frame): "
+                          "never a set drawn in code when the channel paints its places."
                           if maker == "openai" else
                           "a new place is drawn in code (the channel's switch is Claude): make it rich from the brief's details."))}
 
@@ -328,6 +329,12 @@ class Runner:
                         + (f", then review --pass {pass_no + 1}." if pass_no < BEST_PASSES else ", then render.")}
 
     # ---- render
+    @staticmethod
+    def _computer_failed(ans):
+        """Render on = a computer (the person's choice): it could not render, and the cloud is never used instead."""
+        return Exit(FAIL, ans.get("message") or ans.get("error") or "The computer you chose to render on could not render this sample.",
+                    suggestion=ans.get("suggestion") or "Turn on the computer and open its render agent, or choose Render on › Cloud, then Make sample.")
+
     def render(self, project, vertical=False):
         st = self.state()
         if st["quality"] == "best":
@@ -351,6 +358,8 @@ class Runner:
                            "--stats", self.path("stats", "upload.json")), capture_output=True, text=True)
         if r.returncode == STOP:
             raise Exit(STOP, "rendering: stopped.")
+        if r.returncode == 11:
+            raise self._computer_failed(_load(self.path("job.json")) or {})
         if r.returncode not in (0, 10):
             raise Exit(1, f"render_job create failed (exit {r.returncode}): {(r.stdout or '')[-400:]}")
         job = (_load(self.path("job.json")) or {}).get("job_id")
@@ -366,6 +375,8 @@ class Runner:
                 st["where"], st["output_key"] = "agent", (_load(self.path("wait.json")) or {}).get("output_key")
                 self.save_state(st)
                 return {"where": "agent", "mp4": self.path("sample.mp4")}
+            if w.returncode == 11:
+                raise self._computer_failed(_load(self.path("wait.json")) or {})
             if w.returncode != 10:
                 raise Exit(1, f"render_job wait failed (exit {w.returncode}): {(w.stdout or '')[-400:]}")
             moved = True

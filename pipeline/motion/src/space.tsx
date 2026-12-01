@@ -27,7 +27,7 @@ import { useDepthLook } from './depth';
 import { atmosphereMatrix } from './depth-math';
 import {
     BASE_P, apparentScale, atmosphereAt, camAt, camDistance, defocus, handheld as handheldAt, spaceLayerTransform, moveKeys,
-    nearFade, rand, restCam, worldTransform,
+    nearFade, paintedMove, rand, restCam, worldTransform,
     type SpaceKey, type SceneMove, type SpaceCam,
 } from './space-math';
 
@@ -84,11 +84,14 @@ export type DepthSpaceProps = {
     /** a rack focus: the focus slides to depth `to` between from/to_t (0..1 of the scene) */
     rack?: { to: number; from?: number; to_t?: number };
     dur?: number;
+    /** the scene stands in a painted place (<SpaceLocation>): moves are made gentle (paintedMove) and handheld ≤ 0.3,
+     *  so the one picture never tears or shows an edge */
+    painted?: boolean;
     children: React.ReactNode;
 };
 
 /** One scene as a real 3D space under a moving camera. */
-export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, handheld = 0, horizon = 0.46, floor, haze = '#c9d3e0', atmosphere = 1.2, zFar = 7000, focus, light, rack, dur, children }) => {
+export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, handheld = 0, horizon = 0.46, floor, haze = '#c9d3e0', atmosphere = 1.2, zFar = 7000, focus, light, rack, dur, painted, children }) => {
     const frame = useCurrentFrame();
     const { width, height, fps, durationInFrames } = useVideoConfig();
     const on = useDepthLook();
@@ -98,7 +101,7 @@ export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, 
     const base: SpaceCam = { ...restCam(width), focusZ: focus?.z ?? 0, aperture: focus === null ? 0 : (focus?.aperture ?? 7) };
     // the named moves, chained: each starts where the last one ended
     let cam = base;
-    const list = moves ?? (move ? [move] : []);
+    const list = (moves ?? (move ? [move] : [])).map((m) => (painted ? paintedMove(m) : m));
     let cur = base;
     for (const m of list) {
         const k = moveKeys(m, width, cur);
@@ -112,7 +115,7 @@ export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, 
         const e = u * u * (3 - 2 * u);
         cam = { ...cam, focusZ: cam.focusZ + (rack.to - cam.focusZ) * e, aperture: Math.max(cam.aperture, 6) };
     }
-    const h = handheldAt(frame / fps, handheld);
+    const h = handheldAt(frame / fps, painted ? Math.min(0.3, handheld) : handheld);
     cam = { ...cam, x: cam.x + h.x, y: cam.y + h.y, roll: cam.roll + h.roll };
     const horizonY = height * horizon;
     const st: SpaceState = { pass: 'main', on, cam, P0: BASE_P(width), width, height, haze, uid, frame, fps, dur: D, horizonY, zFar, atmos: atmosphere, floor, light: { ...DEFAULT_LIGHT, ...(light ?? {}) } };
@@ -355,17 +358,30 @@ export const cameraDistance = camDistance;
  *  flat). Put people and props on top with <SpaceItem>. */
 export type SpacePlace = { layers?: { id: string; file: string }[]; planes?: Record<string, string>; horizon?: number; fog?: { color?: string } | null };
 const PLACE_Z: Record<string, number> = { far: 5200, sky: 5200, distant: 2200, mid: 2200, middle: 900, floor: 260, ground: 260, foreground: -520, fore: -520 };
-export const SpaceLocation: React.FC<{ place: SpacePlace; base: string }> = ({ place, base }) => {
+export const SpaceLocation: React.FC<{ place: SpacePlace; base: string; mode?: 'painting' | 'plates'; z?: number; soft?: number }> = ({ place, base, mode = 'painting', z: zPaint = 1400, soft = 1.2 }) => {
     const st = useSpace();
     if (!st) return null;
     const url = (f: string) => `${base.replace(/\/+$/, '')}/${f}`;
     const fill: React.CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' };
+    if (mode === 'painting') {
+        // ONE picture at one depth behind the people: its plates stacked back into the painting, never pulled apart (a
+        // painting has nothing painted behind its walls and tables, so split plates tear on any move). No fog (the
+        // painting has its own light), a soft lens so people stand out. Overscan 5 % a side, the bottom kept: the floor
+        // the people stand on is never cut (only 3 % below, 7 % off the top). Use <DepthSpace painted>.
+        return (
+            <SpaceLayer z={zPaint} clipToFloor={false} atmosphere={false} sharp blur={soft} bleed={Math.round(st.width * 0.08)}>
+                <div style={{ position: 'absolute', left: '-5%', top: '-7%', width: '110%', height: '110%' }}>
+                    {(place.layers ?? []).map((L) => <Img key={L.id} src={url(L.file)} style={{ ...fill, objectPosition: 'center bottom' }} />)}
+                </div>
+            </SpaceLayer>
+        );
+    }
     return (
         <>
             {(place.layers ?? []).map((L) => {
                 const plane = place.planes?.[L.id] ?? L.id;
                 const z = PLACE_Z[plane] ?? 900;
-                // the plates are painted for the frame at rest: no floor cut, a little bleed so moves never show an edge
+                // mode="plates": a Place painted AS separate layers (each with its own hidden parts); never for one split picture
                 return (
                     <SpaceLayer key={L.id} z={z} clipToFloor={false} atmosphere={z > 0} sharp={z >= 0 && z < 400} bleed={Math.round(st.width * 0.06)}>
                         <div style={{ position: 'absolute', left: '-6%', top: '-6%', width: '112%', height: '112%' }}><Img src={url(L.file)} style={fill} /></div>

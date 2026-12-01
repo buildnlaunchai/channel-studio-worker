@@ -31,7 +31,18 @@ export type SpaceKey = Partial<SpaceCam> & { at: number; ease?: SpaceEase };
 export type MoveType = 'still' | 'dolly_in' | 'dolly_out' | 'truck_left' | 'truck_right' | 'crane_up' | 'crane_down'
     | 'orbit_left' | 'orbit_right' | 'dolly_zoom' | 'push_through' | 'tilt_down' | 'tilt_up';
 
-export type SceneMove = { type: MoveType; amount?: number; from?: number; to?: number; ease?: SpaceEase };
+export type SceneMove = { type: MoveType; amount?: number; from?: number; to?: number; ease?: SpaceEase; scale?: number };
+
+/** A painted place (one picture, e.g. an OpenAI Place) is a single flat plate: big moves tear it or show its edges.
+ *  Only still, dolly in/out and a short truck; everything else becomes a gentle dolly in; strength at most 0.4 and
+ *  half the distance (`scale` 0.5). */
+export const PAINTED_MOVES: MoveType[] = ['still', 'dolly_in', 'dolly_out', 'truck_left', 'truck_right'];
+export const paintedMove = (m: SceneMove): SceneMove => ({
+    ...m,
+    type: PAINTED_MOVES.includes(m.type) ? m.type : 'dolly_in',
+    amount: Math.min(0.4, m.amount ?? 0.3),
+    scale: Math.min(0.5, m.scale ?? 0.5),
+});
 
 export const BASE_P = (width: number) => Math.round(width * 0.9);
 
@@ -80,7 +91,7 @@ export const moveKeys = (m: SceneMove, width: number, base?: SpaceCam): SpaceKey
     const b = base ?? restCam(width);
     const a = clamp(m.amount ?? 0.5, 0, 1);
     const from = m.from ?? 0, to = m.to ?? 1, e = m.ease ?? 'smooth';
-    const W = width / 1920;
+    const W = (width / 1920) * clamp(m.scale ?? 1, 0, 1);
     const end: Partial<SpaceCam> = {};
     switch (m.type) {
         case 'dolly_in': end.dz = b.dz + (120 + 380 * a) * W; break;               // 6-26 % bigger subject

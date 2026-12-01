@@ -30,7 +30,11 @@ wait — render_job_poll every --every seconds. Exit 0 = done (the agent
   uploaded the mp4; --download fetches it) · 10 = render here (the agent is
   offline or failed: the Hub moved the job to the cloud; the panel says
   "Moved to cloud") · 3 = STOP (a person cancelled, or a newer run took
-  over) · 1 = the Hub could not be reached for a long time, or --timeout.
+  over) · 11 = the chosen computer could not render it (offline too long, its
+  GPU off, a render error): Render on is the person's choice, so never the
+  cloud — the sample fails with the answer's message (create answers
+  target "none" the same way when no computer of theirs can take it) · 1 =
+  the Hub could not be reached for a long time, or --timeout.
 render-here — the same renderer as the agent, here:
   `node ytch-render-agent/bin/agent.mjs render <bundle> --out <mp4>
   --json-progress [--remotion-dir <dir>]`; its progress goes to the Hub
@@ -61,6 +65,7 @@ import toolchain  # noqa: E402
 
 SCHEMA = "ytch.render/1"
 RENDER_HERE, STOP = 10, 3
+COMPUTER_FAILED = 11   # the person chose a computer (Render on) and it cannot render: no cloud fallback, the sample fails
 QUALITY = {   # quality -> scale, crf (CPU x264), video_bitrate (hardware encoders: Remotion refuses crf with them)
     "draft": {"scale": 0.6667, "crf": 20, "video_bitrate": "6M"},     # Fast: 720p
     "final": {"scale": 1.0, "crf": 18, "video_bitrate": "12M"},
@@ -246,6 +251,8 @@ def wait(job, claim, hub_fn=None, sleep_fn=time.sleep, clock=time.monotonic, eve
             return RENDER_HERE, ans
         if state == "stop":
             return STOP, ans
+        if state == "failed":
+            return COMPUTER_FAILED, ans
         if state != "waiting":
             return 1, {"state": "error", "message": f"render_job_poll answered an unknown state: {json.dumps(ans)[:300]}"}
         if clock() - t0 >= timeout:
@@ -394,6 +401,8 @@ def main(argv=None, hub_fn=None, put_fn=None, run_fn=None, popen_fn=None, sleep_
             _dump(res, a.json)
             _dump({"upload_bundle_s": res["upload_s"], "bundle_cached": not res["uploaded"], "target": res.get("target")}, a.stats)
             print(json.dumps(res, indent=1))
+            if res.get("target") == "none":
+                return COMPUTER_FAILED
             return RENDER_HERE if res.get("render_here") or res.get("target") == "cloud" else 0
         if a.cmd == "wait":
             t0 = time.monotonic()
