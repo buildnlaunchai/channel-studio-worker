@@ -170,15 +170,19 @@ class Runner:
                   "with Freestyle or the cast's own characters.")
         elif mode == "saved":
             do = ("Write $W/build/brief.json first (tools/art_brief.py check). OpenAI is on SAVED PICTURES ONLY for this "
-                  f"sample: for EVERY place in it run {find}; reuse what it finds (one whole picture, <DepthSpace painted>: "
-                  "gentle moves, feet in frame); a place it does not find is drawn in code (2.5D Depth). Nothing new "
-                  "from OpenAI (no place_plates.py make, no OpenAI characters).")
+                  f"sample: for EVERY place in it run {find}; reuse what it finds (needs_depth / needs_life: run the upgrade it "
+                  "names, once: no OpenAI; then <DepthSpace painted=\"depth\"> with placeOn for the people, its animation map "
+                  "drawn by <SpaceLocation>); a place it does not find is drawn in code (2.5D Depth). Nothing new from OpenAI "
+                  "(no place_plates.py make, no OpenAI characters). Story events (water, cracks, a landing) are drawn by you "
+                  "with the story.tsx blocks.")
         else:
             do = ("Write $W/build/brief.json first (tools/art_brief.py check). Then for EVERY place in it: "
-                  f"{find}; reuse what it finds; "
-                  + ("for a new place run place_plates.py make --sample <this sample> (OpenAI, the Guide's style) and draw it "
-                     "with <SpaceLocation> / <DepthLocation> (one whole picture, <DepthSpace painted>: gentle moves, feet in "
-                     "frame): never a set drawn in code when the channel paints its places."
+                  f"{find}; reuse what it finds (needs_depth / needs_life: run the upgrade it names, once); "
+                  + ("for a new place run place_plates.py make --sample <this sample> (OpenAI, the Guide's style: it gets real "
+                     "depth layers), then write its animation map once (CLAUDE.md › the animation map), and draw it with "
+                     "<DepthSpace painted=\"depth\" horizon={placeHorizon(place)}> + <SpaceLocation>, people with placeOn: "
+                     "never a set drawn in code when the channel paints its places. Story events (water, cracks, a landing) "
+                     "are drawn by you with the story.tsx blocks."
                      if maker == "openai" else
                      "a new place is drawn in code (the channel's switch is Claude): make it rich from the brief's details."))
         return {"maker": maker, "openai_use": mode, "remaining_usd": round(room, 2), "do": do}

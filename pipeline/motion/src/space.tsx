@@ -24,10 +24,11 @@
 import React, { createContext, useContext, useId } from 'react';
 import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from 'remotion';
 import { useDepthLook } from './depth';
+import { PlaceLife, type PlaceLifeMap } from './life';
 import { atmosphereMatrix } from './depth-math';
 import {
     BASE_P, apparentScale, atmosphereAt, camAt, camDistance, defocus, handheld as handheldAt, spaceLayerTransform, moveKeys,
-    nearFade, paintedMove, rand, restCam, worldTransform,
+    depthPlaceMove, nearFade, paintedMove, rand, restCam, worldTransform,
     type SpaceKey, type SceneMove, type SpaceCam,
 } from './space-math';
 
@@ -84,9 +85,10 @@ export type DepthSpaceProps = {
     /** a rack focus: the focus slides to depth `to` between from/to_t (0..1 of the scene) */
     rack?: { to: number; from?: number; to_t?: number };
     dur?: number;
-    /** the scene stands in a painted place (<SpaceLocation>): moves are made gentle (paintedMove) and handheld ≤ 0.3,
-     *  so the one picture never tears or shows an edge */
-    painted?: boolean;
+    /** the scene stands in a painted place (<SpaceLocation>): true = one flat picture (gentle moves, paintedMove,
+     *  handheld ≤ 0.3); "depth" = a place with real depth layers (tools/place_depth.py: depthPlaceMove, a strong
+     *  dolly in, small dolly out and truck, handheld ≤ 0.2). Set `horizon={placeHorizon(place)}` with it. */
+    painted?: boolean | 'depth';
     children: React.ReactNode;
 };
 
@@ -101,7 +103,7 @@ export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, 
     const base: SpaceCam = { ...restCam(width), focusZ: focus?.z ?? 0, aperture: focus === null ? 0 : (focus?.aperture ?? 7) };
     // the named moves, chained: each starts where the last one ended
     let cam = base;
-    const list = (moves ?? (move ? [move] : [])).map((m) => (painted ? paintedMove(m) : m));
+    const list = (moves ?? (move ? [move] : [])).map((m) => (painted === 'depth' ? depthPlaceMove(m) : painted ? paintedMove(m) : m));
     let cur = base;
     for (const m of list) {
         const k = moveKeys(m, width, cur);
@@ -115,7 +117,7 @@ export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, 
         const e = u * u * (3 - 2 * u);
         cam = { ...cam, focusZ: cam.focusZ + (rack.to - cam.focusZ) * e, aperture: Math.max(cam.aperture, 6) };
     }
-    const h = handheldAt(frame / fps, painted ? Math.min(0.3, handheld) : handheld);
+    const h = handheldAt(frame / fps, painted === 'depth' ? Math.min(0.2, handheld) : painted ? Math.min(0.3, handheld) : handheld);
     cam = { ...cam, x: cam.x + h.x, y: cam.y + h.y, roll: cam.roll + h.roll };
     const horizonY = height * horizon;
     const st: SpaceState = { pass: 'main', on, cam, P0: BASE_P(width), width, height, haze, uid, frame, fps, dur: D, horizonY, zFar, atmos: atmosphere, floor, light: { ...DEFAULT_LIGHT, ...(light ?? {}) } };
@@ -356,24 +358,79 @@ export const cameraDistance = camDistance;
  *  floor, the floor plate under the people, a foreground plate near the lens. `base` = the folder URL (files_base or
  *  a staticFile folder). Prefer dolly, truck and crane moves over a big orbit with a painted place (its plates are
  *  flat). Put people and props on top with <SpaceItem>. */
-export type SpacePlace = { layers?: { id: string; file: string }[]; planes?: Record<string, string>; horizon?: number; fog?: { color?: string } | null };
+export type PlaceDepth = { schema?: string; source?: string; p0?: number; size?: [number, number]; feet_row?: number;
+    layers: { file: string; z: number; box: [number, number, number, number] }[]; grid: { w: number; h: number; z: number[] } };
+export type SpacePlace = { layers?: { id: string; file: string }[]; planes?: Record<string, string>; horizon?: number; fog?: { color?: string } | null;
+    /** tools/place_depth.py: real depth layers and a z grid */ depth?: PlaceDepth | null; base?: string; life?: PlaceLifeMap | null };
+
+/** How a painted place sits in the frame (both modes): 5 % past every side, so camera moves never show an edge. */
+export const PLACE_BOX = { x: -0.05, y: -0.05, s: 1.1 };
+/** A point of the place's picture (0..1) -> the frame (0..1), and back. */
+export const placeToFrame = (u: number, v: number) => ({ x: PLACE_BOX.x + PLACE_BOX.s * u, y: PLACE_BOX.y + PLACE_BOX.s * v });
+export const frameToPlace = (x: number, y: number) => ({ u: (x - PLACE_BOX.x) / PLACE_BOX.s, v: (y - PLACE_BOX.y) / PLACE_BOX.s });
+/** The place's horizon as a part of the frame's height: pass it to <DepthSpace horizon> with a depth place. */
+export const placeHorizon = (place: SpacePlace) => placeToFrame(0.5, place.horizon ?? 0.46).y;
+/** z (px at 1920 wide) of the place at a point of its picture (0..1), from its depth grid; 0 without depth. */
+export const placeZ = (place: SpacePlace, u: number, v: number) => {
+    const g = place.depth?.grid;
+    if (!g || !g.z?.length) return 0;
+    const gx = Math.min(g.w - 1, Math.max(0, Math.floor(u * g.w)));
+    const gy = Math.min(g.h - 1, Math.max(0, Math.floor(v * g.h)));
+    return g.z[gy * g.w + gx] ?? 0;
+};
+/**
+ * Where to put someone (or something) standing on a depth place so their feet stay on the painted floor in every
+ * camera move: `fx`, `fy` = where the feet are in the FRAME at rest (0..1, what the stills show). Returns the props of
+ * a <SpaceItem>: x, y, z (the floor's own depth there) and `scale`, the factor to multiply a size you want ON SCREEN
+ * by (w={300 * p.scale} looks 300 px wide). `horizon` = the DepthSpace's (placeHorizon(place) by default).
+ */
+export const placeOn = (place: SpacePlace, fx: number, fy: number, width: number, height: number, horizon = placeHorizon(place)) => {
+    const { u, v } = frameToPlace(fx, fy);
+    const z = placeZ(place, u, Math.min(0.999, v)) * (width / 1920);
+    const P0 = BASE_P(width);
+    const k = (P0 + z) / P0;
+    return { x: (fx - 0.5) * width * k, y: (fy - horizon) * height * k, z, scale: k };
+};
 const PLACE_Z: Record<string, number> = { far: 5200, sky: 5200, distant: 2200, mid: 2200, middle: 900, floor: 260, ground: 260, foreground: -520, fore: -520 };
-export const SpaceLocation: React.FC<{ place: SpacePlace; base: string; mode?: 'painting' | 'plates'; z?: number; soft?: number }> = ({ place, base, mode = 'painting', z: zPaint = 1400, soft = 1.2 }) => {
+export const SpaceLocation: React.FC<{ place: SpacePlace; base: string; mode?: 'painting' | 'plates'; z?: number; soft?: number; life?: boolean }> = ({ place, base, mode = 'painting', z: zPaint = 1400, soft = 1.2, life = true }) => {
     const st = useSpace();
     if (!st) return null;
     const url = (f: string) => `${base.replace(/\/+$/, '')}/${f}`;
     const fill: React.CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' };
+    if (mode === 'painting' && place.depth?.layers?.length) {
+        // REAL depth (tools/place_depth.py): each depth layer at its own z, stacked they are the picture at rest, and
+        // every layer continues (painted-looking) behind nearer things, so a dolly reveals no hole. Effects from the
+        // place's animation map (life) sit on the layer of their own depth. Use <DepthSpace painted="depth">.
+        const k = st.width / 1920;
+        const sx = st.width * PLACE_BOX.s / 1920, sy = st.height * PLACE_BOX.s / 1080;
+        return (
+            <>
+                {place.depth.layers.map((L, i) => {
+                    const [x, y, w, h] = L.box;
+                    return (
+                        <SpaceLayer key={L.file} z={L.z * k} clipToFloor={false} atmosphere={false} sharp blur={i === 0 ? soft * 0.5 : 0} bleed={Math.round(st.width * 0.08)}>
+                            <Img src={url(L.file)} style={{ position: 'absolute', left: st.width * PLACE_BOX.x + x * sx, top: st.height * PLACE_BOX.y + y * sy, width: w * sx, height: h * sy }} />
+                        </SpaceLayer>
+                    );
+                })}
+                {life && place.life?.spots?.length ? <PlaceLife place={place} base={base} /> : null}
+            </>
+        );
+    }
     if (mode === 'painting') {
         // ONE picture at one depth behind the people: its plates stacked back into the painting, never pulled apart (a
         // painting has nothing painted behind its walls and tables, so split plates tear on any move). No fog (the
-        // painting has its own light), a soft lens so people stand out. Overscan 5 % a side, the bottom kept: the floor
-        // the people stand on is never cut (only 3 % below, 7 % off the top). Use <DepthSpace painted>.
+        // painting has its own light), a soft lens so people stand out. Overscan 5 % a side (PLACE_BOX). Use
+        // <DepthSpace painted>. Without depth layers (tools/place_depth.py make) the place is flat: run it.
         return (
+            <>
             <SpaceLayer z={zPaint} clipToFloor={false} atmosphere={false} sharp blur={soft} bleed={Math.round(st.width * 0.08)}>
-                <div style={{ position: 'absolute', left: '-5%', top: '-7%', width: '110%', height: '110%' }}>
+                <div style={{ position: 'absolute', left: `${PLACE_BOX.x * 100}%`, top: `${PLACE_BOX.y * 100}%`, width: `${PLACE_BOX.s * 100}%`, height: `${PLACE_BOX.s * 100}%` }}>
                     {(place.layers ?? []).map((L) => <Img key={L.id} src={url(L.file)} style={{ ...fill, objectPosition: 'center bottom' }} />)}
                 </div>
             </SpaceLayer>
+            {life && place.life?.spots?.length ? <PlaceLife place={place} base={base} flatZ={zPaint} /> : null}
+            </>
         );
     }
     return (

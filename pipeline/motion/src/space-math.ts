@@ -44,6 +44,18 @@ export const paintedMove = (m: SceneMove): SceneMove => ({
     scale: Math.min(0.5, m.scale ?? 0.5),
 });
 
+/** A painted place WITH real depth (tools/place_depth.py: depth layers): the 3D-photo moves. A dolly in is the big one
+ *  (near things grow and slide past far ones); a dolly out and a truck stay small so no layer's edge shows; anything
+ *  else becomes a dolly in. */
+export const depthPlaceMove = (m: SceneMove): SceneMove => {
+    const t = m.type;
+    if (t === 'still') return m;
+    if (t === 'dolly_in') return { ...m, amount: Math.min(0.6, m.amount ?? 0.45), scale: Math.min(1, m.scale ?? 1) };
+    if (t === 'dolly_out') return { ...m, amount: Math.min(0.35, m.amount ?? 0.3), scale: Math.min(0.4, m.scale ?? 0.4) };
+    if (t === 'truck_left' || t === 'truck_right') return { ...m, amount: Math.min(0.4, m.amount ?? 0.3), scale: Math.min(0.25, m.scale ?? 0.25) };
+    return { ...m, type: 'dolly_in', amount: Math.min(0.5, m.amount ?? 0.4), scale: Math.min(1, m.scale ?? 1) };
+};
+
 export const BASE_P = (width: number) => Math.round(width * 0.9);
 
 export const restCam = (width: number): SpaceCam => ({ x: 0, y: 0, dz: 0, yaw: 0, pitch: 0, roll: 0, P: BASE_P(width), focusZ: 0, aperture: 0 });

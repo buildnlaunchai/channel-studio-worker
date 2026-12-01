@@ -513,12 +513,31 @@ Applies to every standard video, reference video and Studio sample (it wins over
   `--episode <id>` (a video) or `--sample <id>` (a sample) to `tools/place_plates.py find|make` and
   `tools/main_characters.py status`; the Hub refuses OpenAI pictures the mode does not allow (`reason_code
   openai_off`), and a video never fails for it.
-- **A painted place is one picture.** `<SpaceLocation>` draws it whole at one depth behind the people
-  (`mode="painting"`, the default) and `<DepthSpace painted>` keeps the camera gentle: its depth comes from the people
-  and props you draw in front of it, never from cutting the picture (a painting has nothing behind its walls and tables,
-  so cut plates tear and the floor gets cropped). `mode="plates"` only for a Place made as separate layers. Stand people
-  on the painting's floor with their feet in frame in wide and full shots; crop them only in a deliberate medium or close
-  shot. Look at the stills for torn edges, a cut floor or a washed-out picture before rendering.
+- **A painted place is one picture, with real depth.** Never cut it on a line (nothing is painted behind its walls).
+  Every place `place_plates.py make` paints gets REAL depth (`tools/place_depth.py`: Depth Anything V2 Small on the
+  CPU, else a ground-plane depth; N depth layers that are the picture at rest and continue behind nearer things, plus
+  a z grid) and a first animation map. `find` answering `needs_depth` / `needs_life` (painted before this) = run
+  `python3 tools/place_plates.py upgrade <channel> --key <key> --public <kit>/public` once (no OpenAI). Draw it with
+  `<DepthSpace painted="depth" horizon={placeHorizon(place)}>` + `<SpaceLocation place base>`: a dolly in is the big
+  move (near things grow and slide past far ones), a dolly out or a truck stays small. Stand people with
+  `placeOn(place, fx, fy, width, height)` (the feet's point in the frame at rest -> `<SpaceItem x y z>` and a `scale`
+  for their size): their feet stay on the painted floor in every move. A place without depth layers is one flat
+  picture (`<DepthSpace painted>`, gentle moves). Feet in frame in wide and full shots; crop only in a deliberate
+  medium or close shot.
+- **The animation map: the place comes alive.** Once per place, LOOK at it (`python3 tools/place_anim.py sheet <folder>
+  --out $W/sheet.png`, a 0.1 grid) and write `$W/anim.json`: a spot for every lamp and lit window (`glow`), fire
+  (`flame`), flag, banner or curtain (`flag`), tree or grass (`foliage`), water (`water`), chimney (`smoke`), steam,
+  embers, dust in a light shaft, the weather (`snow`, `rain`), magic (`sparkle`), a light shaft (`rays`); 3-16 spots,
+  each box just the thing. `place_anim.py check`, `apply <folder> $W/anim.json`, then `place_plates.py save <channel>
+  --folder <folder>`: every later video reuses it. `<SpaceLocation>` draws it by itself (`<PlaceLife>` on its own for a
+  flat frame); the warp kinds move the painting itself.
+- **The story is drawn by Claude, on top.** What the script makes happen (a tank bursts and floods a town, a rocket
+  lands on a roof, a wall cracks) is never left to the background: draw the objects yourself in the Guide's style and
+  animate them with the story blocks in `pipeline/motion` `story.tsx` (`WaterRise`, `WaterGush`, `CrackOpen`,
+  `SplitApart`, `SmokePlume`, `DustBurst`, `Thruster`, `Debris`, `Shake`), each in a `<SpaceLayer z>` at its depth
+  (`placeOn(...).z` on a depth place), so the place's nearer layers cover it by themselves (water rises behind a near
+  wall). Match the scene's light (direction, color) and add a contact shadow, so nothing looks pasted on.
+- Look at the stills for torn edges, a cut floor, sliding feet or a washed-out picture before rendering.
 
 ## Hard rules
 

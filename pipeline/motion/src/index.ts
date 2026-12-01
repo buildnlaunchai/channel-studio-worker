@@ -12,3 +12,5 @@ export * from './depth';
 export * from './layout';
 export * from './layout-components';
 export * from './space';
+export * from './life';
+export * from './story';

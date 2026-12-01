@@ -361,7 +361,8 @@ def fetch(channel_id, out=None, public=None, hub_fn=None, download_fn=None, root
             continue                                         # a row the Hub would never send; skip it, never guess
         folder = os.path.join(root or LOC_ROOT, channel_id, key)
         loc = L.get("location") or {}
-        for f in [x.get("file") for x in loc.get("layers") or []] + ["location.json"]:
+        extra = [x.get("file") for x in (loc.get("depth") or {}).get("layers") or []] + ([loc["base"]] if loc.get("base") else [])
+        for f in [x.get("file") for x in loc.get("layers") or []] + extra + ["location.json"]:
             if not f or f.startswith("/") or ".." in f.split("/"):
                 raise LocationError(f"the background {key} has an unsafe file name")
             dest = os.path.join(folder, f)

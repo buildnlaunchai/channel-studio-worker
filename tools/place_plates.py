@@ -21,7 +21,14 @@ Every scene's art direction brief (tools/art_brief.py) names its place. Before d
            (tools/depth_planes.py split), uploaded, saved as a Place (location_save), copied to
            <kit>/public/locations/<key>/. Exit 4 = OpenAI was not used (the reason is printed): draw it in code.
 
+    python3 tools/place_plates.py upgrade <channel_id> --key <key> [--public <kit>/public]   # a place painted before depth:
+        # real depth layers (tools/place_depth.py) + a first animation map, saved as its next version (no OpenAI)
+    python3 tools/place_plates.py save <channel_id> --folder <place folder> [--public <kit>/public]  # after editing
+        # its animation map (tools/place_anim.py apply): uploaded and saved as the next version
     python3 tools/place_plates.py prompt --name … --words … --guide $W/claim.json [--brief … --scene S2]  # the prompt only
+
+Every place made here gets REAL depth (tools/place_depth.py: depth layers + a z grid) and a first animation map; Claude
+then writes the full animation map once (tools/place_anim.py). `find` says needs_depth / needs_life for an older one.
 
 A different ANGLE of a known place is its own key next to it (`office` and `office_desk`): the same words, the
 camera somewhere else. A place is never painted twice: `find` first, always. Draw it with <SpaceLocation> (2.5D
@@ -179,7 +186,17 @@ def find(channel_id, name, words="", key=None, hub_fn=None, episode=None, sample
                 "reason": "OpenAI is off for this video: draw the place in code (2.5D Depth), never a painted place"}
     L, score = match(name, words, _locations(channel_id, hub_fn), key)
     if L:
-        return {"status": "reuse", "key": L["key"], "name": L.get("name"), "score": round(score, 2), "location": L, "openai_use": mode}
+        loc = L.get("location") or {}
+        res = {"status": "reuse", "key": L["key"], "name": L.get("name"), "score": round(score, 2), "location": L, "openai_use": mode}
+        painted = bool(loc.get("synthetic")) or (loc.get("source") or {}).get("maker") == "openai"
+        if painted and not (loc.get("depth") or {}).get("layers"):
+            res["needs_depth"] = True      # painted before depth existed: place_plates.py upgrade (no OpenAI, once)
+        if painted and not (loc.get("life") or {}).get("spots"):
+            res["needs_life"] = True       # no animation map yet: write it once (LIFE_TODO)
+        if res.get("needs_depth") or res.get("needs_life"):
+            res["do"] = (f"python3 tools/place_plates.py upgrade {channel_id} --key {L['key']} --public <kit>/public (depth + a first "
+                         "animation map, saved as its next version), then " + LIFE_TODO)
+        return res
     maker, reason = "claude", "the channel draws its places with Claude (Guide › Places)"
     if b.get("error"):
         reason = f"the Hub has no places switch yet ({b['error']})"
@@ -227,7 +244,47 @@ def make(channel_id, key, name, words="", claim=None, brief=None, scene=None, ep
     loc["source"] = {"maker": "openai", "cost_usd": img.get("cost_usd"), "model": img.get("model")}
     with open(os.path.join(folder, "location.json"), "w", encoding="utf-8") as fh:
         json.dump(loc, fh, indent=1)
-    build = str(uuid.uuid4())
+    loc = deepen(folder, log)
+    saved, base, preview = save(channel_id, key, name, words, folder, hub_fn, put_fn, public)
+    log(f"place {key}: painted with OpenAI (about ${img.get('cost_usd')}), saved as version {(saved or {}).get('version')}")
+    return {"status": "made", "key": key, "base": f"locations/{key}", "files_base": base, "location": loc, "saved": saved,
+            "cost_usd": img.get("cost_usd"), "folder": folder, "life_todo": LIFE_TODO}
+
+
+LIFE_TODO = ("Write this place's animation map once: python3 tools/place_anim.py sheet <folder> --out $W/sheet.png, LOOK at it, "
+             "write $W/anim.json (every lamp, window, fire, flag, tree, water, smoke, steam, the weather), place_anim.py check, "
+             "place_anim.py apply <folder> $W/anim.json, then place_plates.py save <channel> --folder <folder>.")
+
+
+def deepen(folder, log=print):
+    """Real depth (tools/place_depth.py) and a first animation map (warm lights as glows) for a place folder. Never
+    fails the work: without them the place is drawn as one flat picture, as before."""
+    with open(os.path.join(folder, "location.json"), encoding="utf-8") as fh:
+        loc = json.load(fh)
+    try:
+        import place_depth
+        loc = place_depth.make(folder, log=log)
+    except Exception as e:  # noqa: BLE001
+        log(f"place {loc.get('key')}: no depth layers ({str(e)[:160]}); it is drawn as one flat picture")
+    try:
+        if not (loc.get("life") or {}).get("spots"):
+            import place_anim
+            first = place_anim.auto(folder)
+            if first["spots"]:
+                loc = place_anim.apply(folder, first)
+    except Exception as e:  # noqa: BLE001
+        log(f"place {loc.get('key')}: no first animation map ({str(e)[:120]})")
+    return loc
+
+
+def save(channel_id, key, name, words, folder, hub_fn=None, put_fn=None, public=None):
+    """Every file of a place folder uploaded into a new Hub folder, then location_save (the same key = a new version).
+    -> (saved, files_base, preview_url)."""
+    import uuid as _uuid
+    hub_fn = hub_fn or _hub
+    with open(os.path.join(folder, "location.json"), encoding="utf-8") as fh:
+        loc = json.load(fh)
+    build = str(_uuid.uuid4())
     base, preview = None, None
     for f in sorted(os.listdir(folder)):
         if not re.match(r"^[a-z0-9_.-]+\.(png|json)$", f):
@@ -236,20 +293,50 @@ def make(channel_id, key, name, words="", claim=None, brief=None, scene=None, ep
         (put_fn or _put)(up, os.path.join(folder, f))
         if f == "location.json":
             base = up["publicUrl"][: -len("location.json")]
-        if f == "still.png":
+        if f in ("still.png",) or (f == "base.png" and not preview):
             preview = up["publicUrl"]
     if not base:
         raise PlaceError("location.json was not uploaded")
-    saved = hub_fn("location_save", {"channel_id": channel_id, "key": key, "name": name, "words": words[:300], "files_base": base,
-                                     "location": loc, "preview_url": preview})
+    saved = hub_fn("location_save", {"channel_id": channel_id, "key": key, "name": name or loc.get("name") or key,
+                                     "words": (words or loc.get("words") or "")[:300], "files_base": base, "location": loc,
+                                     "preview_url": preview})
     if public:
+        import shutil
         dest = os.path.join(public, "locations", key)
         if os.path.isdir(dest):
             shutil.rmtree(dest)
         shutil.copytree(folder, dest)
-    log(f"place {key}: painted with OpenAI (about ${img.get('cost_usd')}), saved as version {(saved or {}).get('version')}")
-    return {"status": "made", "key": key, "base": f"locations/{key}", "files_base": base, "location": loc, "saved": saved,
-            "cost_usd": img.get("cost_usd")}
+    return saved, base, preview
+
+
+def upgrade(channel_id, key, work="work/places", public=None, hub_fn=None, put_fn=None, download_fn=None, log=print):
+    """A saved place painted before depth existed: its files downloaded, real depth and a first animation map made,
+    saved again as its next version (same key). The picture is never painted again (no OpenAI)."""
+    import characters as chars
+    hub_fn = hub_fn or _hub
+    L = next((x for x in _locations(channel_id, hub_fn) if x.get("key") == key), None)
+    if not L:
+        raise PlaceError(f"the channel has no place {key}")
+    base = L.get("files_base") or ""
+    loc = L.get("location") or {}
+    if not base.startswith("https://") or not base.endswith("/"):
+        raise PlaceError(f"the place {key} has no files folder")
+    folder = os.path.join(work, key)
+    os.makedirs(folder, exist_ok=True)
+    files = [x.get("file") for x in loc.get("layers") or []] + ["location.json"]
+    for f in files:
+        if not f or f.startswith("/") or ".." in f.split("/"):
+            raise PlaceError(f"the place {key} has an unsafe file name")
+        chars._get(base + f, os.path.join(folder, f), download_fn)
+    try:
+        chars._get(base + "still.png", os.path.join(folder, "still.png"), download_fn)
+    except Exception:  # noqa: BLE001 — an older place without its still: the plates are stacked instead
+        pass
+    loc = deepen(folder, log)
+    saved, fb, _p = save(channel_id, key, L.get("name"), L.get("words"), folder, hub_fn, put_fn, public)
+    log(f"place {key}: depth {((loc.get('depth') or {}).get('source'))}, {len((loc.get('life') or {}).get('spots') or [])} life spot(s), "
+        f"saved as version {(saved or {}).get('version')}")
+    return {"status": "upgraded", "key": key, "folder": folder, "files_base": fb, "location": loc, "saved": saved, "life_todo": LIFE_TODO}
 
 
 def main(argv=None):
@@ -277,6 +364,17 @@ def main(argv=None):
     m.add_argument("--public")
     m.add_argument("--work", default="work/places")
     m.add_argument("--out")
+    u = sub.add_parser("upgrade")
+    u.add_argument("channel_id")
+    u.add_argument("--key", required=True)
+    u.add_argument("--public")
+    u.add_argument("--work", default="work/places")
+    u.add_argument("--out")
+    sv = sub.add_parser("save")
+    sv.add_argument("channel_id")
+    sv.add_argument("--folder", required=True)
+    sv.add_argument("--public")
+    sv.add_argument("--out")
     pr = sub.add_parser("prompt")
     pr.add_argument("--name", required=True)
     pr.add_argument("--words", default="")
@@ -294,6 +392,18 @@ def main(argv=None):
     try:
         if a.cmd == "find":
             res = find(a.channel_id, a.name, a.words, a.key, episode=a.episode, sample=a.sample)
+        elif a.cmd == "upgrade":
+            try:
+                res = upgrade(a.channel_id, a.key, a.work, a.public)
+            except Exception as e:  # noqa: BLE001 — never fails a video: the place is drawn as one flat picture
+                print(json.dumps({"status": "flat", "reason": str(e)[:300] or type(e).__name__}))
+                return 4
+        elif a.cmd == "save":
+            with open(os.path.join(a.folder, "location.json"), encoding="utf-8") as fh:
+                loc = json.load(fh)
+            saved, fb, _p = save(a.channel_id, loc.get("key") or os.path.basename(os.path.normpath(a.folder)), loc.get("name"),
+                                 loc.get("words"), a.folder, public=a.public)
+            res = {"status": "saved", "key": loc.get("key"), "files_base": fb, "saved": saved}
         elif a.cmd == "prompt":
             look, _ = guide_look(load(a.guide) or {})
             print(prompt(a.name, a.words, look, scene_brief(load(a.brief), a.scene) if a.scene else None))
