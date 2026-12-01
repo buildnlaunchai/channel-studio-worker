@@ -194,7 +194,8 @@ def find(channel_id, name, words="", key=None, hub_fn=None, episode=None, sample
         if painted and not (loc.get("life") or {}).get("spots"):
             res["needs_life"] = True       # no animation map yet: write it once (LIFE_TODO)
         if res.get("needs_depth") or res.get("needs_life"):
-            res["do"] = (f"python3 tools/place_plates.py upgrade {channel_id} --key {L['key']} --public <kit>/public (depth + a first "
+            res["do"] = (f"python3 tools/place_plates.py upgrade {channel_id} --key {L['key']} --public <kit>/public"
+                         + (f" --sample {sample}" if sample else "") + " (depth + a first "
                          "animation map, saved as its next version), then " + LIFE_TODO)
         return res
     maker, reason = "claude", "the channel draws its places with Claude (Guide › Places)"
@@ -232,6 +233,7 @@ def make(channel_id, key, name, words="", claim=None, brief=None, scene=None, ep
         args["episode_id"] = episode
     if sample:
         args["sample_id"] = sample
+    note(sample, f"Place {name[:40]}: painting it with OpenAI")
     img = hub_fn("place_image", args)
     if not isinstance(img, dict) or not img.get("url"):
         raise PlaceError("place_image answered no picture")
@@ -244,16 +246,38 @@ def make(channel_id, key, name, words="", claim=None, brief=None, scene=None, ep
     loc["source"] = {"maker": "openai", "cost_usd": img.get("cost_usd"), "model": img.get("model")}
     with open(os.path.join(folder, "location.json"), "w", encoding="utf-8") as fh:
         json.dump(loc, fh, indent=1)
+    note(sample, f"Place {name[:40]}: depth map")
     loc = deepen(folder, log)
+    note(sample, f"Place {name[:40]}: saving")
     saved, base, preview = save(channel_id, key, name, words, folder, hub_fn, put_fn, public)
     log(f"place {key}: painted with OpenAI (about ${img.get('cost_usd')}), saved as version {(saved or {}).get('version')}")
     return {"status": "made", "key": key, "base": f"locations/{key}", "files_base": base, "location": loc, "saved": saved,
             "cost_usd": img.get("cost_usd"), "folder": folder, "life_todo": LIFE_TODO}
 
 
-LIFE_TODO = ("Write this place's animation map once: python3 tools/place_anim.py sheet <folder> --out $W/sheet.png, LOOK at it, "
+LIFE_TODO = ("Write this place's animation map once (in a sample, first: python3 tools/sample_run.py step <sample> building "
+             "--detail \"Place <key>: animation map\", so the Hub sees it working): python3 tools/place_anim.py sheet <folder> --out $W/sheet.png, LOOK at it, "
              "write $W/anim.json (every lamp, window, fire, flag, tree, water, smoke, steam, the weather), place_anim.py check, "
              "place_anim.py apply <folder> $W/anim.json, then place_plates.py save <channel> --folder <folder>.")
+
+
+class Stopped(Exception):
+    """A person cancelled the sample (tools/progress.py exit 3): stop, save nothing."""
+
+
+def note(sample, detail):
+    """A sample's progress line while places are made (they take minutes; the Hub stops a sample that is quiet too
+    long). Exit 3 from the Hub = a person cancelled: Stopped. Anything else never stops the work."""
+    if not sample:
+        return
+    import subprocess
+    try:
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample_run.py"), "step",
+                            sample, "building", "--detail", detail[:120]], capture_output=True, text=True, timeout=120)
+    except Exception:  # noqa: BLE001
+        return
+    if r.returncode == 3:
+        raise Stopped(detail)
 
 
 def deepen(folder, log=print):
@@ -309,7 +333,7 @@ def save(channel_id, key, name, words, folder, hub_fn=None, put_fn=None, public=
     return saved, base, preview
 
 
-def upgrade(channel_id, key, work="work/places", public=None, hub_fn=None, put_fn=None, download_fn=None, log=print):
+def upgrade(channel_id, key, work="work/places", public=None, hub_fn=None, put_fn=None, download_fn=None, log=print, sample=None):
     """A saved place painted before depth existed: its files downloaded, real depth and a first animation map made,
     saved again as its next version (same key). The picture is never painted again (no OpenAI)."""
     import characters as chars
@@ -323,6 +347,7 @@ def upgrade(channel_id, key, work="work/places", public=None, hub_fn=None, put_f
         raise PlaceError(f"the place {key} has no files folder")
     folder = os.path.join(work, key)
     os.makedirs(folder, exist_ok=True)
+    note(sample, f"Place {key}: getting its picture")
     files = [x.get("file") for x in loc.get("layers") or []] + ["location.json"]
     for f in files:
         if not f or f.startswith("/") or ".." in f.split("/"):
@@ -332,7 +357,9 @@ def upgrade(channel_id, key, work="work/places", public=None, hub_fn=None, put_f
         chars._get(base + "still.png", os.path.join(folder, "still.png"), download_fn)
     except Exception:  # noqa: BLE001 — an older place without its still: the plates are stacked instead
         pass
+    note(sample, f"Place {key}: depth map")
     loc = deepen(folder, log)
+    note(sample, f"Place {key}: saving")
     saved, fb, _p = save(channel_id, key, L.get("name"), L.get("words"), folder, hub_fn, put_fn, public)
     log(f"place {key}: depth {((loc.get('depth') or {}).get('source'))}, {len((loc.get('life') or {}).get('spots') or [])} life spot(s), "
         f"saved as version {(saved or {}).get('version')}")
@@ -370,6 +397,7 @@ def main(argv=None):
     u.add_argument("--public")
     u.add_argument("--work", default="work/places")
     u.add_argument("--out")
+    u.add_argument("--sample", help="a Studio sample: its progress line says which place (the Hub never thinks it stalled)")
     sv = sub.add_parser("save")
     sv.add_argument("channel_id")
     sv.add_argument("--folder", required=True)
@@ -394,7 +422,10 @@ def main(argv=None):
             res = find(a.channel_id, a.name, a.words, a.key, episode=a.episode, sample=a.sample)
         elif a.cmd == "upgrade":
             try:
-                res = upgrade(a.channel_id, a.key, a.work, a.public)
+                res = upgrade(a.channel_id, a.key, a.work, a.public, sample=a.sample)
+            except Stopped:
+                print(json.dumps({"status": "stopped"}))
+                return 3
             except Exception as e:  # noqa: BLE001 — never fails a video: the place is drawn as one flat picture
                 print(json.dumps({"status": "flat", "reason": str(e)[:300] or type(e).__name__}))
                 return 4
@@ -412,6 +443,9 @@ def main(argv=None):
             try:
                 res = make(a.channel_id, a.key, a.name, a.words, load(a.guide), load(a.brief), a.scene, a.episode, a.public, a.work,
                            sample=a.sample)
+            except Stopped:
+                print(json.dumps({"status": "stopped"}))
+                return 3
             except Exception as e:  # noqa: BLE001 — a video never fails for a place: draw it in code
                 print(json.dumps({"status": "claude", "reason": str(e)[:300] or type(e).__name__}))
                 return 4
