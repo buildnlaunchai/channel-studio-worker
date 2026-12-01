@@ -101,3 +101,9 @@ eyes.
   figure, a silhouette or off screen (`CLAUDE.md` › People on screen).
 - The sample's cost caps (one open sample per channel, 20 a day) and the
   render length (18–32 s for a sample) stay.
+
+## 6. Brief, reference review and Places (Snowy Studio)
+
+Write the art direction brief first (`tools/art_brief.py`), compare your stills with the Guide's pictures and the
+reference frames (`tools/ref_review.py`), and reuse the channel's Places before drawing or painting a new one
+(`tools/place_plates.py`). `CLAUDE.md` › "Snowy Studio: art direction, shot variety and Places" has the details.

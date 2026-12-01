@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Places (Snowy Studio, Hub 037): a place a video needs, reused when the channel has it, else made once and saved.
+
+Every scene's art direction brief (tools/art_brief.py) names its place. Before drawing it:
+
+    python3 tools/place_plates.py find <channel_id> --name "Records archive" --words "basement, steel shelves, one bulb" \
+        [--key records_archive] --out $W/place.json
+        -> {"status": "reuse", "key", "location"}   the channel's own Place: use it (backgrounds.py fetch --public)
+        -> {"status": "make", "maker": "openai"|"claude", "key", "reason"}
+
+    "claude" (the default, or OpenAI unavailable: no key, the cap reached): draw the place in code, as always.
+    "openai": paint it once with the channel's switch on, in the Guide's style:
+
+    python3 tools/place_plates.py make <channel_id> --key records_archive --name "Records archive" \
+        --words "basement, steel shelves, one bulb" --guide $W/claim.json --brief $W/build/brief.json --scene S2 \
+        [--episode <id>] [--public <kit>/public] --out $W/place.json
+        -> the picture (OpenAI, the Guide's style pictures as references), split into depth plates
+           (tools/depth_planes.py split), uploaded, saved as a Place (location_save), copied to
+           <kit>/public/locations/<key>/. Exit 4 = OpenAI was not used (the reason is printed): draw it in code.
+
+    python3 tools/place_plates.py prompt --name … --words … --guide $W/claim.json [--brief … --scene S2]  # the prompt only
+
+A different ANGLE of a known place is its own key next to it (`office` and `office_desk`): the same words, the
+camera somewhere else. A place is never painted twice: `find` first, always. Draw it with <SpaceLocation> (2.5D
+Depth on) or <DepthLocation>/<LocationScene>, people and props on top in code.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import uuid
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
+STOP = {"a", "an", "the", "of", "in", "at", "on", "and", "with", "to", "by", "for", "from", "inside", "outside", "night", "day"}
+LOOK_KEYS = ("Look", "look", "Art style", "Visual style", "Style", "Palette", "palette", "Line", "Texture", "Lighting", "Colors", "Colours")
+NOT_LOOK = re.compile(r"^(sound|music|audio|camera|motion|pacing|hook|text|voice|narration|length|structure|characters?|people|figures)\b", re.I)
+
+
+class PlaceError(RuntimeError):
+    pass
+
+
+def _hub(tool, args):
+    import sfx
+    return sfx.hub(tool, args)
+
+
+def slug(s):
+    k = re.sub(r"[^a-z0-9]+", "_", str(s or "").lower()).strip("_")[:40].strip("_")
+    if not k or not k[0].isalpha():
+        k = ("place_" + k)[:40].strip("_")
+    return k
+
+
+def _words(s):
+    return {w for w in re.sub(r"[^a-z0-9 ]+", " ", str(s or "").lower()).split() if w not in STOP and len(w) > 2}
+
+
+def match(name, words, locations, key=None):
+    """The channel's Place that IS this place: the same key, else the name's words mostly the same and the
+    description overlapping. -> (location row, score) or (None, best score). Never a loose match: a wrong place
+    is worse than a new one."""
+    best, score = None, 0.0
+    nm = _words(name)
+    wd = nm | _words(words)
+    for L in locations or []:
+        if key and L.get("key") == key:
+            return L, 1.0
+        ln = _words(L.get("name")) | _words(L.get("key", "").replace("_", " "))
+        lw = ln | _words(L.get("words"))
+        if not nm or not ln:
+            continue
+        name_j = len(nm & ln) / len(nm | ln)
+        all_j = len(wd & lw) / max(1, len(wd | lw))
+        s = 0.7 * name_j + 0.3 * all_j
+        if s > score:
+            best, score = L, s
+    return (best, score) if score >= 0.6 else (None, score)
+
+
+def guide_look(claim):
+    """The Guide's Look as lines (the style section's look fields only) and its style picture URLs."""
+    lines, pics = [], []
+    text = json.dumps(claim)
+    for m in re.finditer(r"https://[^\s\"'<>]+?\.(?:png|jpe?g|webp)", text, re.I):
+        if m.group(0) not in pics:
+            pics.append(m.group(0))
+
+    def walk(o):
+        if isinstance(o, dict):
+            if o.get("kind") == "style" or o.get("id") == "style":
+                for k, v in (o.get("fields") or o.get("data") or o).items():
+                    if isinstance(v, str) and v.strip() and not NOT_LOOK.match(k.strip()) and k not in ("kind", "id", "title"):
+                        lines.append(f"{k}: {v.strip()}")
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(claim)
+    seen, out = set(), []
+    for x in lines:
+        if x not in seen:
+            seen.add(x)
+            out.append(x)
+    return out[:12], pics
+
+
+def scene_brief(brief, scene):
+    for s in (brief or {}).get("scenes") or []:
+        if str(s.get("id")) == str(scene):
+            return s
+    return None
+
+
+PERSON = re.compile(r"\b(he|she|they|him|her|man|men|woman|women|boy|girl|kid|child|person|people|crowd|someone)\b", re.I)
+
+
+def _is_person(x):
+    """A brief item that is a person (they are drawn in code on top, never painted): a person word, or a name."""
+    first = x.strip().split()[0] if x.strip() else ""
+    return bool(PERSON.search(x)) or (first[:1].isupper() and first not in ("A", "An", "The", "One", "Two", "Three", "Some", "Old", "Tall", "Low"))
+
+
+def prompt(name, words, look_lines, b=None):
+    """The picture's prompt: the place in the Guide's style, empty of people and letters, staged for depth."""
+    parts = [f"A background painting for an animated video: {name}." + (f" {words}." if words else "")]
+    if b:
+        det = [d for d in (b.get("details") or []) if isinstance(d, str)][:15]
+        if det:
+            parts.append("The place holds: " + "; ".join(det) + ".")
+        lights = [f"{L.get('source')} ({L.get('color', '')}, from the {L.get('side', 'side')})" for L in b.get("light") or [] if isinstance(L, dict)]
+        if lights:
+            parts.append("Light: " + "; ".join(lights) + ".")
+        for k, lab in (("far", "Far away"), ("mid", "In the middle distance"), ("near", "Close to the camera, at the edges only")):
+            v = [x for x in (b.get(k) or []) if isinstance(x, str) and not _is_person(x)]
+            if v:
+                parts.append(f"{lab}: " + "; ".join(v) + ".")
+    parts.append("Style, follow exactly: " + (" ".join(look_lines) if look_lines else "the style of the reference pictures") + ".")
+    parts.append("Composition: a wide establishing view at eye level, 16:9; the horizon or the back wall's base at about half the "
+                 "height; a clear floor in the lower half with open space in the middle for characters to stand; depth from near "
+                 "to far; atmosphere and light that make it feel lived in.")
+    parts.append("No people, no animals, no characters, no faces. No text, letters, numbers, signs with words, logos or watermarks.")
+    return "\n".join(parts)
+
+
+def _locations(channel_id, hub_fn):
+    ans = hub_fn("channel_locations", {"channel_id": channel_id})
+    return (ans or {}).get("locations") or [] if isinstance(ans, dict) else []
+
+
+def find(channel_id, name, words="", key=None, hub_fn=None):
+    hub_fn = hub_fn or _hub
+    L, score = match(name, words, _locations(channel_id, hub_fn), key)
+    if L:
+        return {"status": "reuse", "key": L["key"], "name": L.get("name"), "score": round(score, 2), "location": L}
+    maker, reason = "claude", "the channel draws its places with Claude (Guide › Places)"
+    try:
+        b = hub_fn("openai_budget", {"channel_id": channel_id}) or {}
+    except Exception as e:  # noqa: BLE001 — an older Hub: no places switch
+        b, reason = {}, f"the Hub has no places switch yet ({str(e)[:80]})"
+    if b.get("places_maker") == "openai":
+        if float(b.get("cap_usd") or 0) - float(b.get("spent_usd") or 0) < 0.25:
+            reason = "the monthly OpenAI cap is reached"
+        else:
+            maker, reason = "openai", "the channel paints new places with OpenAI"
+    return {"status": "make", "maker": maker, "key": key or slug(name), "reason": reason, "closest": round(score, 2)}
+
+
+def _put(up, path):
+    import subprocess
+    r = subprocess.run(["curl", "-sf", "-X", "PUT", "-H", f"Content-Type: {up['contentType']}", "--upload-file", path, up["signedUrl"]],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise PlaceError(f"the upload of {os.path.basename(path)} failed")
+
+
+def make(channel_id, key, name, words="", claim=None, brief=None, scene=None, episode=None, public=None, work="work/places",
+         hub_fn=None, put_fn=None, download_fn=None, log=print):
+    import characters as chars
+    import depth_planes
+    hub_fn = hub_fn or _hub
+    if not KEY_RE.match(key or ""):
+        raise PlaceError("A place key is lowercase letters, digits and _, starting with a letter.")
+    look, pics = guide_look(claim or {})
+    p = prompt(name, words, look, scene_brief(brief, scene) if scene else None)
+    args = {"channel_id": channel_id, "prompt": p, "place": name[:60], "references": [u for u in pics if "/ytch/" in u][:3]}
+    if episode:
+        args["episode_id"] = episode
+    img = hub_fn("place_image", args)
+    if not isinstance(img, dict) or not img.get("url"):
+        raise PlaceError("place_image answered no picture")
+    os.makedirs(work, exist_ok=True)
+    pic = os.path.join(work, f"{key}-openai.png")
+    chars._get(img["url"], pic, download_fn)
+    folder, loc = depth_planes.split(pic, work, key, name=name, words=words, log=log)
+    import shutil
+    shutil.copy(pic, os.path.join(folder, "still.png"))
+    loc["source"] = {"maker": "openai", "cost_usd": img.get("cost_usd"), "model": img.get("model")}
+    with open(os.path.join(folder, "location.json"), "w", encoding="utf-8") as fh:
+        json.dump(loc, fh, indent=1)
+    build = str(uuid.uuid4())
+    base, preview = None, None
+    for f in sorted(os.listdir(folder)):
+        if not re.match(r"^[a-z0-9_.-]+\.(png|json)$", f):
+            continue
+        up = hub_fn("upload_url", {"file_name": f"{build}/places/{key}/{f}", "kind": "character", "channel_id": channel_id})
+        (put_fn or _put)(up, os.path.join(folder, f))
+        if f == "location.json":
+            base = up["publicUrl"][: -len("location.json")]
+        if f == "still.png":
+            preview = up["publicUrl"]
+    if not base:
+        raise PlaceError("location.json was not uploaded")
+    saved = hub_fn("location_save", {"channel_id": channel_id, "key": key, "name": name, "words": words[:300], "files_base": base,
+                                     "location": loc, "preview_url": preview})
+    if public:
+        dest = os.path.join(public, "locations", key)
+        if os.path.isdir(dest):
+            shutil.rmtree(dest)
+        shutil.copytree(folder, dest)
+    log(f"place {key}: painted with OpenAI (about ${img.get('cost_usd')}), saved as version {(saved or {}).get('version')}")
+    return {"status": "made", "key": key, "base": f"locations/{key}", "files_base": base, "location": loc, "saved": saved,
+            "cost_usd": img.get("cost_usd")}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("find")
+    f.add_argument("channel_id")
+    for s in (f,):
+        s.add_argument("--name", required=True)
+        s.add_argument("--words", default="")
+        s.add_argument("--key")
+        s.add_argument("--out")
+    m = sub.add_parser("make")
+    m.add_argument("channel_id")
+    m.add_argument("--key", required=True)
+    m.add_argument("--name", required=True)
+    m.add_argument("--words", default="")
+    m.add_argument("--guide")
+    m.add_argument("--brief")
+    m.add_argument("--scene")
+    m.add_argument("--episode")
+    m.add_argument("--public")
+    m.add_argument("--work", default="work/places")
+    m.add_argument("--out")
+    pr = sub.add_parser("prompt")
+    pr.add_argument("--name", required=True)
+    pr.add_argument("--words", default="")
+    pr.add_argument("--guide")
+    pr.add_argument("--brief")
+    pr.add_argument("--scene")
+    a = ap.parse_args(argv)
+
+    def load(p):
+        if not p:
+            return None
+        with open(p, encoding="utf-8") as fh:
+            return json.load(fh)
+
+    try:
+        if a.cmd == "find":
+            res = find(a.channel_id, a.name, a.words, a.key)
+        elif a.cmd == "prompt":
+            look, _ = guide_look(load(a.guide) or {})
+            print(prompt(a.name, a.words, look, scene_brief(load(a.brief), a.scene) if a.scene else None))
+            return 0
+        else:
+            try:
+                res = make(a.channel_id, a.key, a.name, a.words, load(a.guide), load(a.brief), a.scene, a.episode, a.public, a.work)
+            except Exception as e:  # noqa: BLE001 — a video never fails for a place: draw it in code
+                print(json.dumps({"status": "claude", "reason": str(e)[:300] or type(e).__name__}))
+                return 4
+    except PlaceError as e:
+        print(json.dumps({"error": str(e)}))
+        return 1
+    if a.out:
+        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+        with open(a.out, "w", encoding="utf-8") as fh:
+            json.dump(res, fh, indent=1)
+    print(json.dumps({k: v for k, v in res.items() if k != "location"}, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -296,11 +296,15 @@ class Runner:
         self.sh(py("stills_review.py", "shoot", "--project", project, "--composition", "Sample", "--frames", f"{lo}-{hi}",
                    "--recipe", self.path("build", "recipe.json"), "--count", count, "--out", out, "--pass", pass_no),
                 what="stills review")
+        # Snowy Studio: the same stills next to the Guide's pictures and the reference frames (never blocks)
+        self.run_fn(py("ref_review.py", "run", "--stills", out, "--guide", self.path("claim.json"), "--out", os.path.join(out, "ref")),
+                    capture_output=True, text=True)
         st.setdefault("reviews", [])
         if pass_no not in st["reviews"]:
             st["reviews"].append(pass_no)
         self.save_state(st)
         return {"sheet": os.path.join(out, "sheet.png"), "notes": os.path.join(out, f"pass{pass_no}.md"),
+                "reference_sheet": os.path.join(out, "ref", "sheet.png"), "reference_notes": os.path.join(out, "ref", "ref-notes.md"),
                 "check": _load(os.path.join(out, "check.json")),
                 "next": "Open the sheet and every still, write the notes, fix the project"
                         + (f", then review --pass {pass_no + 1}." if pass_no < BEST_PASSES else ", then render.")}

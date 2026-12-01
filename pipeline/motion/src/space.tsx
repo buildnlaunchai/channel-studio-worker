@@ -22,7 +22,7 @@
 // is made to cross the frame just to show depth.
 // OFF (the channel's 2.5D switch, from <DepthLook on>): every layer and item is drawn flat as placed, no camera.
 import React, { createContext, useContext, useId } from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from 'remotion';
 import { useDepthLook } from './depth';
 import { atmosphereMatrix } from './depth-math';
 import {
@@ -33,11 +33,25 @@ import {
 
 export * from './space-math';
 
-type SpaceState = { pass: 'ground' | 'main'; on: boolean; cam: SpaceCam; P0: number; width: number; height: number; haze: string; uid: string; frame: number; fps: number; dur: number; horizonY: number; zFar: number; atmos: number; floor?: number };
+type SpaceState = { pass: 'ground' | 'main'; on: boolean; cam: SpaceCam; P0: number; width: number; height: number; haze: string; uid: string; frame: number; fps: number; dur: number; horizonY: number; zFar: number; atmos: number; floor?: number; light: Required<SpaceLighting> };
 const Ctx = createContext<SpaceState | null>(null);
 export const useSpace = () => useContext(Ctx);
 
 const clean = (s: string) => s.replace(/[^a-zA-Z0-9]/g, '');
+
+/** The scene's light on standing things: a rim of `rim` color on the side the light comes from (a lamp, the moon, a
+ *  window), and a soft contact shadow on the floor. Default: a soft warm rim from the left. `null` rim = no rim. */
+export type SpaceLighting = { rim?: string | null; side?: 'left' | 'right'; strength?: number; shadow?: number };
+const DEFAULT_LIGHT: Required<SpaceLighting> = { rim: 'rgba(255, 228, 190, 0.85)', side: 'left', strength: 1, shadow: 0.55 };
+
+/** A rim light as stacked drop shadows: a crisp edge plus a soft glow on the lit side (it follows the drawing's own
+ *  alpha, so it works on any person or prop drawn in code). */
+const rimFilter = (l: Required<SpaceLighting>, size: number) => {
+    if (!l.rim || l.strength <= 0) return '';
+    const dir = l.side === 'right' ? 1 : -1;
+    const px = Math.max(1.5, Math.min(5, size / 140)) * l.strength;
+    return `drop-shadow(${(dir * px).toFixed(1)}px ${(-px * 0.4).toFixed(1)}px 0 ${l.rim}) drop-shadow(${(dir * px * 2.2).toFixed(1)}px 0 ${(px * 3).toFixed(1)}px ${l.rim})`;
+};
 
 export type DepthSpaceProps = {
     /** one named move (from/to are parts of the scene, 0..1) */
@@ -61,8 +75,12 @@ export type DepthSpaceProps = {
      *  an orbit or a tilt, and magnifies with a dolly zoom, like the real sky. Draw it past the edges (it gets a
      *  frame-wide bleed on every side). */
     sky?: React.ReactNode;
-    /** depth of field: the depth in focus and the lens opening (px of blur per unit of defocus, 0 = all sharp) */
-    focus?: { z: number; aperture?: number };
+    /** depth of field: the depth in focus and the lens opening (px of blur per unit of defocus). Default: focus on
+     *  the subject plane (z 0) with a soft lens (aperture 7), so the far world and anything near the lens go soft;
+     *  `focus={null}` = everything sharp (a document insert, a map). */
+    focus?: { z: number; aperture?: number } | null;
+    /** the light on people and props (rim color and side, contact shadows); see SpaceLight */
+    light?: SpaceLighting;
     /** a rack focus: the focus slides to depth `to` between from/to_t (0..1 of the scene) */
     rack?: { to: number; from?: number; to_t?: number };
     dur?: number;
@@ -70,14 +88,14 @@ export type DepthSpaceProps = {
 };
 
 /** One scene as a real 3D space under a moving camera. */
-export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, handheld = 0, horizon = 0.46, floor, haze = '#c9d3e0', atmosphere = 1, zFar = 7000, focus, rack, dur, children }) => {
+export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, handheld = 0, horizon = 0.46, floor, haze = '#c9d3e0', atmosphere = 1.2, zFar = 7000, focus, light, rack, dur, children }) => {
     const frame = useCurrentFrame();
     const { width, height, fps, durationInFrames } = useVideoConfig();
     const on = useDepthLook();
     const uid = 'sp' + clean(useId());
     const D = dur ?? durationInFrames;
     const t = D > 1 ? frame / (D - 1) : 0;
-    const base: SpaceCam = { ...restCam(width), focusZ: focus?.z ?? 0, aperture: focus?.aperture ?? 0 };
+    const base: SpaceCam = { ...restCam(width), focusZ: focus?.z ?? 0, aperture: focus === null ? 0 : (focus?.aperture ?? 7) };
     // the named moves, chained: each starts where the last one ended
     let cam = base;
     const list = moves ?? (move ? [move] : []);
@@ -97,7 +115,7 @@ export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, 
     const h = handheldAt(frame / fps, handheld);
     cam = { ...cam, x: cam.x + h.x, y: cam.y + h.y, roll: cam.roll + h.roll };
     const horizonY = height * horizon;
-    const st: SpaceState = { pass: 'main', on, cam, P0: BASE_P(width), width, height, haze, uid, frame, fps, dur: D, horizonY, zFar, atmos: atmosphere, floor };
+    const st: SpaceState = { pass: 'main', on, cam, P0: BASE_P(width), width, height, haze, uid, frame, fps, dur: D, horizonY, zFar, atmos: atmosphere, floor, light: { ...DEFAULT_LIGHT, ...(light ?? {}) } };
     if (!on) {
         return <Ctx.Provider value={st}><AbsoluteFill style={{ overflow: 'hidden', background: haze }}>{children}</AbsoluteFill></Ctx.Provider>;
     }
@@ -191,12 +209,15 @@ export const SpaceLayer: React.FC<{ z: number; bleed?: number; atmosphere?: bool
  * smaller as it moves away (z up) and bigger as it comes near, like a real thing. `w`/`h` = its size at z = 0.
  * `shadow` = a soft contact shadow on the floor under it.
  */
-export const SpaceItem: React.FC<{ x: number; y: number; z: number; w: number; h: number; shadow?: number; atmosphere?: boolean; sharp?: boolean; style?: React.CSSProperties; children?: React.ReactNode }> = ({ x, y, z, w, h, shadow = 0.5, atmosphere, sharp, style, children }) => {
+export const SpaceItem: React.FC<{ x: number; y: number; z: number; w: number; h: number; shadow?: number; rim?: boolean; atmosphere?: boolean; sharp?: boolean; style?: React.CSSProperties; children?: React.ReactNode }> = ({ x, y, z, w, h, shadow: shadow0, rim = true, atmosphere, sharp, style, children }) => {
     const st = useSpace();
     const { filter, defs } = useDepthFilter(st, z, { atmosphere, sharp });
     if (!st) return null;
     const left = st.width / 2 + x - w / 2, top = st.horizonY + y - h;
     if (!st.on) return <div style={{ position: 'absolute', left, top, width: w, height: h, ...style }}>{children}</div>;
+    const shadow = shadow0 ?? st.light.shadow;
+    const lit = rim ? rimFilter(st.light, Math.max(w, h)) : '';
+    const itemFilter = [lit, filter].filter(Boolean).join(' ') || undefined;
     const op = z < 0 ? nearFade(z, st.cam) : 1;
     if (op <= 0) return null;
     if (st.pass === 'ground') return shadow > 0 ? (
@@ -211,7 +232,7 @@ export const SpaceItem: React.FC<{ x: number; y: number; z: number; w: number; h
         <>
             <div data-z={z} style={{
                 position: 'absolute', left, top, width: w, height: h, transformOrigin: '50% 100%',
-                transform: `translate3d(0px, 0px, ${(-z).toFixed(2)}px)`, filter, opacity: op, ...style,
+                transform: `translate3d(0px, 0px, ${(-z).toFixed(2)}px)`, filter: itemFilter, opacity: op, ...style,
             }}>
                 {defs}
                 {children}
@@ -326,3 +347,31 @@ export const SpaceLight: React.FC<{ z: number; x: number; angle?: number; width?
 
 /** For a plan: how far the scene's camera moves, so layers can be drawn with enough bleed (see bleedFor). */
 export const cameraDistance = camDistance;
+
+/** A place picture (one of the channel's Places: a painted plate split into layers by tools/depth_planes.py, or a
+ *  person's four-plate background) inside a <DepthSpace>: the far plate deep back, the distant plate behind the
+ *  floor, the floor plate under the people, a foreground plate near the lens. `base` = the folder URL (files_base or
+ *  a staticFile folder). Prefer dolly, truck and crane moves over a big orbit with a painted place (its plates are
+ *  flat). Put people and props on top with <SpaceItem>. */
+export type SpacePlace = { layers?: { id: string; file: string }[]; planes?: Record<string, string>; horizon?: number; fog?: { color?: string } | null };
+const PLACE_Z: Record<string, number> = { far: 5200, sky: 5200, distant: 2200, mid: 2200, middle: 900, floor: 260, ground: 260, foreground: -520, fore: -520 };
+export const SpaceLocation: React.FC<{ place: SpacePlace; base: string }> = ({ place, base }) => {
+    const st = useSpace();
+    if (!st) return null;
+    const url = (f: string) => `${base.replace(/\/+$/, '')}/${f}`;
+    const fill: React.CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' };
+    return (
+        <>
+            {(place.layers ?? []).map((L) => {
+                const plane = place.planes?.[L.id] ?? L.id;
+                const z = PLACE_Z[plane] ?? 900;
+                // the plates are painted for the frame at rest: no floor cut, a little bleed so moves never show an edge
+                return (
+                    <SpaceLayer key={L.id} z={z} clipToFloor={false} atmosphere={z > 0} sharp={z >= 0 && z < 400} bleed={Math.round(st.width * 0.06)}>
+                        <div style={{ position: 'absolute', left: '-6%', top: '-6%', width: '112%', height: '112%' }}><Img src={url(L.file)} style={fill} /></div>
+                    </SpaceLayer>
+                );
+            })}
+        </>
+    );
+};

@@ -417,8 +417,11 @@ planes. The browser projects a real 3D space, so depth comes from the camera, no
   `dolly_zoom` (a shock, a realisation), `push_through` (into a window, a door, a picture), `tilt_up` /
   `tilt_down`; several in a row with `moves`. Moves are bigger than the old 2–4 % push: amount 0.3–0.8 reads well.
   A still shot is fine when the moment needs stillness. `handheld` (0–1) only when the Camera group says Handheld.
-- **Focus**: `focus={{ z, aperture }}` puts the depth of field on what matters; `rack={{ to: z }}` moves it when
-  the story moves (a few times per video).
+- **Focus and light** (on by default): the depth of field sits on the subject (z 0, aperture 7) and the far world
+  hazes; `focus={{ z, aperture }}` moves it to what matters, `rack={{ to: z }}` moves it when the story moves (a few
+  times per video), `focus={null}` = all sharp. Everything standing gets a rim light and a contact shadow from
+  `light={{ rim, side, strength, shadow }}`: match the scene's key light. A painted Place goes in with
+  `<SpaceLocation place base>`.
 - **No foreground crossings by rule.** Put something near the lens only when the place really has it (a branch,
   a window frame, a railing) or the story sends something past the camera. Never add one just to show depth.
 - The plan's `depth` block for such a scene: `{"space": true, "move": {...}, "handheld": 0..1}`
@@ -472,6 +475,34 @@ sample summary), and never let one hide the story. They are part of the look (th
   them (`<SpaceParticles>`, `<SpaceLight>`, or 2D equivalents), with their ambience sound. `kinetic_text`: key
   words animate on the spoken word (`'@motion'` text), a few per minute, never a wall of words. `map`: animated
   map moments (routes drawing on, borders, a pin dropping) whenever the story goes somewhere.
+
+## Snowy Studio: art direction, shot variety and Places
+
+Applies to every standard video, reference video and Studio sample (it wins over a task file that says less).
+
+- **Brief before you draw.** Before any scene is built, write `$W/build/brief.json` (`tools/art_brief.py` has the
+  format) and pass `python3 tools/art_brief.py check`: for each scene the place and time, 10-15 SPECIFIC things a
+  real version of it holds ("brass desk lamp with a green shade", never "props"), where the light comes from (color,
+  side), something near, mid and far, the focal point and the shot size. Then draw what the brief says. An empty
+  frame is almost always a brief that was never written.
+- **Shot variety.** More than half the shots are medium, close, extreme close or an insert (a face, hands, the object
+  the line is about); wide shots open a place or a chapter. Direction, not a gate: say why when a video needs
+  otherwise.
+- **Look like the channel.** After each stills review, run `python3 tools/ref_review.py run --stills <the stills>
+  --guide <claim or episode JSON> --out <dir>` (the sample's `review` step runs it for you): your stills under the
+  Guide's style pictures and the reference frames, with measured gaps. Fill in `ref-notes.md` and fix what is off
+  (line, palette, texture, light, how people are drawn, how full the frame is) before rendering.
+- **2.5D Depth defaults.** `<DepthSpace>` now focuses on the subject (z 0) with a soft lens, hazes the far world,
+  and gives everything standing a rim light (`light={{ rim, side }}`: match the scene's key light; `rim: null` for
+  none) and a contact shadow. Keep them unless the shot is better without (`focus={null}` for a flat insert).
+- **Places: reuse first.** For each place in the brief: `python3 tools/place_plates.py find <channel> --name …
+  --words …`. `reuse` = the channel's own Place (fetch with `tools/backgrounds.py fetch --public`, draw it with
+  `<SpaceLocation>` on 2.5D Depth, else `<DepthLocation>` / `<LocationScene>`). `make` with `maker: openai` (the
+  channel's "New places: OpenAI" switch, under its monthly cap) = `python3 tools/place_plates.py make …` once: a
+  picture in the Guide's style, split into depth plates, saved as a Place for every later video. `maker: claude` or
+  exit 4 = draw the place in code, as always. A new angle of a known place is its own key next to it
+  (`office_desk` beside `office`). Never paint a place the channel already has; never put people or words in a
+  painted place: people and props are drawn on top in code.
 
 ## Hard rules
 

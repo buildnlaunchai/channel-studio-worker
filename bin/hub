@@ -50,6 +50,9 @@ import urllib.request
 import uuid
 
 TOOLS = {
+    "openai_budget": "channel_id   (Snowy Studio 037: this month's OpenAI spend, the cap, main_characters and places_maker)",
+    "place_image": "channel_id prompt [references=[hub picture urls, max 3]] [place] [episode_id] [quality=medium|high]   (037: places_maker openai only; tools/place_plates.py)",
+    "location_save": "channel_id key name words files_base location [preview_url]   (037: save a Place; tools/place_plates.py)",
     "look_pack_get": "channel_id   (Snowy Studio: the channel's look packs, newest first, and its Quick Start starter)",
     "look_pack_put": "channel_id look_hash r2_key [guide_version] [bytes] [meta] [made_by=sample|reference|video|warmup]   (after upload_url kind=asset_cache)",
     "worker_heartbeat": "[note=...]   (Snowy Studio: say the worker is alive; answers {queued})",
