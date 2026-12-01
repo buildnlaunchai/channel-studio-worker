@@ -169,6 +169,15 @@ const hexA = (hex: string, a: number): string => {
 
 const PlainImg: LocationImg = ({ src, alt, style }) => <img src={src} alt={alt} style={style} draggable={false} />;
 
+/** A place made from ONE picture (tools/depth_planes.py split: `synthetic`; OpenAI Places: `source.maker`). */
+export const isPainted = (loc: Location): boolean => {
+    const l = loc as Location & { synthetic?: unknown; source?: { maker?: string } | null };
+    return !!l.synthetic || l.source?.maker === 'openai';
+};
+/** A painted place as one plate: every layer at the same depth, no fog, no added lights. */
+export const paintedLocation = (loc: Location): Location =>
+    (isPainted(loc) ? { ...loc, layers: loc.layers.map((l) => ({ ...l, depth: 0.35 })), fog: { ...loc.fog, amount: 0 }, lights: [] } : loc);
+
 export const LocationPlate: React.FC<{
     location: Location; assetUrl: LocationAssetUrl; frame: number; fps?: number; width: number; height: number;
     camera?: LocationCamera;
@@ -180,7 +189,10 @@ export const LocationPlate: React.FC<{
     /** the characters: drawn between the ground and the foreground prop (absolute, in the plate's px) */
     children?: React.ReactNode;
     style?: React.CSSProperties;
-}> = ({ location: loc, assetUrl, frame, fps = 30, width, height, camera, fog = 1, lights = true, Img = PlainImg, children, style }) => {
+}> = ({ location: given, assetUrl, frame, fps = 30, width, height, camera, fog = 1, lights = true, Img = PlainImg, children, style }) => {
+    // A painted place (one picture split into plates, e.g. OpenAI Places): ONE picture that moves as one, no fog, no
+    // added lights (it has its own); never its plates pulled apart (nothing is painted behind its walls and tables).
+    const loc = paintedLocation(given);
     const hz = loc.horizon;
     const origin = `50% ${(hz * 100).toFixed(2)}%`;
     const layer = (id: string) => loc.layers.find((l) => l.id === id);

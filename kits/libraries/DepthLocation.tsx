@@ -17,7 +17,7 @@
 import React from 'react';
 import { Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { DepthFloor, DepthPlane, useDepthLook, type Floor, type PlaneName } from '@motion';
-import { LocationPlate, OnGround, lightLevel, type Location, type LocationImg } from './location-core';
+import { LocationPlate, OnGround, isPainted, lightLevel, type Location, type LocationImg } from './location-core';
 
 /** The plane of each layer id (tools/depth_planes.py LAYER_PLANE). */
 export const LAYER_PLANE: Record<string, PlaneName | 'floor'> = { sky: 'far', mid: 'distant', middle: 'middle', ground: 'floor', fore: 'foreground' };
@@ -52,6 +52,17 @@ export const DepthLocation: React.FC<{ location: Location & { planes?: Record<st
                     <OnGround location={loc} width={width}>{children}</OnGround>
                 </LocationPlate>
             </DepthPlane>
+        );
+    }
+    // A painted place (one picture split into plates): ONE picture on one plane, no fog band, never pulled apart.
+    if (isPainted(loc)) {
+        return (
+            <>
+                <DepthPlane plane="distant" atmosphere={false}>
+                    {loc.layers.map((l) => <Img key={l.id} src={url(l.file)} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />)}
+                </DepthPlane>
+                <DepthPlane plane="subject">{children}</DepthPlane>
+            </>
         );
     }
     const planeOf = (id: string) => (loc.planes?.[id] as PlaneName | 'floor' | undefined) ?? LAYER_PLANE[id];
