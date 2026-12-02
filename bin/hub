@@ -51,6 +51,7 @@ import uuid
 
 TOOLS = {
     "openai_budget": "channel_id [episode_id | sample_id]   (Snowy Studio 037: this month's OpenAI spend, the cap, main_characters and places_maker; 041: openai_use on|saved|off for that video or sample)",
+    "set_image": "channel_id maker=recraft_vector|flux2|nano_banana prompt [place] [episode_id | sample_id]   (2 Dec 2026: fal.ai; the picture mode and monthly picture budget apply; tools/set_maker.py)",
     "place_image": "channel_id prompt [references=[hub picture urls, max 3]] [place] [episode_id | sample_id] [quality=medium|high]   (037: places_maker openai only; 041: openai_use on only; tools/place_plates.py)",
     "location_save": "channel_id key name words files_base location [preview_url]   (037: save a Place; tools/place_plates.py)",
     "look_pack_get": "channel_id   (Snowy Studio: the channel's look packs, newest first, and its Quick Start starter)",

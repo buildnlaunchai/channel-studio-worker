@@ -511,7 +511,9 @@ Applies to every standard video, reference video and Studio sample (it wins over
   `--episode <id>` (a video) or `--sample <id>` (a sample) to `tools/place_plates.py find|make` and
   `tools/main_characters.py status`; the Hub refuses OpenAI pictures the mode does not allow (`reason_code
   openai_off`), and a video never fails for it.
-- **A painted place is one picture, with real depth.** Never cut it on a line (nothing is painted behind its walls).
+- **A painted place is never sliced by depth bands** (it tore pillars in two): a NEW painted set is cut into whole objects
+  with `tools/place_cut.py` (see How sets are made). An older Place keeps its depth layers until it is cut. Never cut it
+  on a line (nothing is painted behind its walls).
   Every place `place_plates.py make` paints gets REAL depth (`tools/place_depth.py`: Depth Anything V2 Small on the
   CPU, else a ground-plane depth; N depth layers that are the picture at rest and continue behind nearer things, plus
   a z grid) and a first animation map. `find` answering `needs_depth` / `needs_life` (painted before this) = run
@@ -536,6 +538,31 @@ Applies to every standard video, reference video and Studio sample (it wins over
   (`placeOn(...).z` on a depth place), so the place's nearer layers cover it by themselves (water rises behind a near
   wall). Match the scene's light (direction, color) and add a contact shadow, so nothing looks pasted on.
 - Look at the stills for torn edges, a cut floor, sliding feet or a washed-out picture before rendering.
+
+## Snowy Studio: how sets are made (2 Dec 2026, admin "Video look")
+
+A channel's **set maker** says who makes the still back of each set: `get_episode` → `channel.set_maker`, a sample
+claim → `look.set_maker`, `bin/hub has_work` → `set_makers.<channel id>` (`{maker, painted_model}`; none = `claude`).
+**Whatever the maker, you draw in code everything that moves** (doors, lamps, fire, props, effects, people's
+surroundings) and the 2.5D camera moves the result; the Guide's Look decides how it all looks.
+
+- `claude`: you draw the whole set in code (`<DepthSpace>`, `<SpaceLayer>`, `<SpaceBox>`, …), every piece its own layer.
+- `recraft_vector` (Recraft V4.1 vector), `flux2` (FLUX.2 Pro), `nano_banana` (Nano Banana 2), `openai` (gpt-image):
+  `python3 tools/set_maker.py prompt …` (an EMPTY set in the Guide's look: no people, no words, nothing that moves),
+  `python3 tools/set_maker.py make <channel> --maker <maker> --key <place> --prompt-file … --episode|--sample … --out
+  <kit>/public/places/<key>` (exit 4 = no picture: draw it in code; the video never fails for it), then **cut it into
+  whole objects**: look at it (`tools/place_anim.py sheet`), write `objects.json` (the pillars, a throne, a table, a
+  near wall corner: what the camera moves past, each with its box and outline), `python3 tools/place_cut.py cut
+  <folder> --objects …` (each object cut out whole along its painted edges, the picture behind it painted in, each at
+  its own depth; the background in soft depth layers; `depth.max_move` = how far the camera may move). Then the
+  animation map (`place_anim.py`) and `place_plates.py save`: every later video reuses the Place. Draw it with
+  `<DepthSpace painted="depth">` + `<SpaceLocation place base>` exactly as before; an effect on an object moves with it.
+- `mix`: you choose per scene (a painted or vector set for big places, code for simple ones), and say why.
+- The channel's picture mode (on / saved / off) and its monthly picture budget apply to every maker (`set_image` and
+  `place_image` refuse when they do not allow it).
+- **Tiled frames** (cloud renders of depth scenes came out as a 3 x 3 grid): every rendered chunk passes
+  `python3 tools/tile_check.py video <chunk>` before it is joined; a tiled chunk is rendered again on the person's
+  computer, or in the cloud with `--gl=swangle`.
 
 ## Hard rules
 
@@ -676,6 +703,9 @@ bin/hub export_characters [channel_id=<id>] [repertory=true] > $W/chars.json   #
 python3 tools/character_package.py export $W/chars.json --out out/packages --hub-url https://<the Hub's address> [--collection "All"]   # then: verify out/packages/*.zip
 python3 tools/characters.py fetch <channel_id> [--guide $W/claim.json] --out $W/characters.json   # contract 25: the channel's cast from the Hub, checked against kits/libraries/; --guide lists the Guide cast members Claude must design (`needs_design`)
 python3 tools/look_figures.py spec "<look>" --role "<role>" --age "<age>"   # what a Look turns into (a figure spec)
+python3 tools/set_maker.py make <channel> --maker recraft_vector --key <place> --prompt-file $W/p.txt --sample <id> --out <folder>   # a set's still back (exit 4: draw it in code)
+python3 tools/place_cut.py cut <folder> --objects $W/objects.json   # a painted or vector set -> whole objects + painted-in background, each at its depth
+python3 tools/tile_check.py video <chunk.mp4>    # a chunk drawn as a repeated grid: render it again
 python3 tools/shot_plan.py check $W/plan.json --cast $W/characters.json   # the shot planner: real mistakes only (summary: the mix, never a gate)
 python3 tools/characters.py people $W/plan.json --cast $W/characters.json  # every person is a cast member, a Repertory character, a new design or off screen; never one twice in a shot; appearance new → designs_needed
 python3 tools/character_build.py job <build_id> [--design $W/design.json] [--changes $W/changes.json]  # contract 28: a New character build → the still preview sheet (tasks/character-build.md); --changes: a person's note (tools/build_notes.py)
