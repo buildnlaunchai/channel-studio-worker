@@ -55,3 +55,19 @@ class SetMakerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DownloadTest(unittest.TestCase):
+    def test_sends_a_browser_user_agent_and_falls_back_to_curl(self):
+        from unittest import mock
+        seen = []
+
+        def boom(req, timeout=0):
+            seen.append(req.get_header("User-agent"))
+            raise OSError("HTTP Error 403: Forbidden")
+        done = mock.Mock(returncode=0, stdout=b"PNGDATA", stderr=b"")
+        with mock.patch.object(sm.urllib.request, "urlopen", boom), mock.patch.object(sm.subprocess, "run", return_value=done) as run, \
+                mock.patch("time.sleep"), mock.patch.object(sm.shutil, "which", return_value="/usr/bin/curl"):
+            self.assertEqual(sm.download("https://pub.r2.dev/x.png", tries=2), b"PNGDATA")
+        self.assertTrue(all(u and "Mozilla" in u for u in seen))
+        self.assertIn("-A", run.call_args[0][0])

@@ -100,13 +100,40 @@ def svg_to_png(svg_path, png_path):
     raise RuntimeError("no SVG renderer here (rsvg-convert, ImageMagick or a headless Chrome)")
 
 
+UA = "Mozilla/5.0 (compatible; SnowyStudio-worker/1.0)"
+
+
+def download(url, timeout=120, tries=3):
+    """A set picture from the Hub's storage. Cloudflare (r2.dev) can refuse Python's default User-Agent with 403,
+    so send a browser-like one, retry, and fall back to curl (3 Dec 2026: a FLUX.2 sample failed on that 403)."""
+    import time
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "image/*,*/*"})
+            data = urllib.request.urlopen(req, timeout=timeout).read()
+            if data:
+                return data
+        except Exception as e:  # noqa: BLE001 - tried again below
+            last = e
+        time.sleep(2 * (i + 1))
+    curl = shutil.which("curl")
+    if curl:
+        r = subprocess.run([curl, "-sSfL", "--retry", "3", "--max-time", str(timeout), "-A", UA, url],
+                           capture_output=True, timeout=timeout + 30)
+        if r.returncode == 0 and r.stdout:
+            return r.stdout
+        last = RuntimeError((r.stderr or b"").decode("utf-8", "replace").strip() or f"curl exit {r.returncode}")
+    raise RuntimeError(f"the set picture could not be downloaded from storage ({last})")
+
+
 def make(channel, maker, key, text, out, episode=None, sample=None, hub_fn=_hub, fetch=None):
     if maker == "claude":
         raise RuntimeError("the set maker is Claude: draw the set in code")
     scope = {"channel_id": channel, "episode_id": episode, "sample_id": sample, "place": key, "prompt": text}
     pic = hub_fn("place_image", scope) if maker == "openai" else hub_fn("set_image", {**scope, "maker": maker})
     os.makedirs(out, exist_ok=True)
-    data = (fetch or (lambda u: urllib.request.urlopen(u, timeout=120).read()))(pic["url"])
+    data = (fetch or download)(pic["url"])
     if (pic.get("content_type") or "").startswith("image/svg") or pic["url"].endswith(".svg"):
         svg = os.path.join(out, "set.svg")
         with open(svg, "wb") as fh:
