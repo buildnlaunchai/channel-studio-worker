@@ -477,7 +477,7 @@ Applies to every standard video, reference video and Studio sample (it wins over
 - **The shot planner decides the shots** (2 Dec 2026, `.claude/skills/shot-planner/SKILL.md`: read it before Plan,
   Plan check, a reference video's Build and a sample's build). No quotas anywhere: how often a set comes back, how
   many wide shots, whether a shot has no people, how people interact: you decide for THIS video from the story and
-  the Guide's **Direction** (`guide.direction`: `shots`, `colour`, `action`, the person's own words; empty = your
+  the Guide's **Direction** (`has_work` → `direction.<channel id>`: `shots`, `colour`, `action`, the person's own words; empty = your
   call). Every scene gets `shots` (size, framing, who is in it with an `expression` and an `action`, who they look
   at, the `story` event drawn on screen, the set and its angle, the camera, why); chapters get a colour script
   (`chapters[].colour`). `python3 tools/shot_plan.py check` refuses only real mistakes; `summary` shows the mix for
@@ -541,8 +541,10 @@ Applies to every standard video, reference video and Studio sample (it wins over
 
 ## Snowy Studio: how sets are made (2 Dec 2026, admin "Video look")
 
-A channel's **set maker** says who makes the still back of each set: `get_episode` → `channel.set_maker`, a sample
-claim → `look.set_maker`, `bin/hub has_work` → `set_makers.<channel id>` (`{maker, painted_model}`; none = `claude`).
+A channel's **set maker** says who makes the still back of each set: `bin/hub has_work` → `set_makers.<channel id>`
+(`{maker, painted_model}`; none = `claude`); a sample's own `options.set_maker` wins unless it is `channel` (an admin's
+Compare sets makes the same sample with 2 or 3 makers: follow the one in its options exactly). `has_work` →
+`direction.<channel id>` is the Guide's Direction (`shots`, `colour`, `action`) for the shot planner.
 **Whatever the maker, you draw in code everything that moves** (doors, lamps, fire, props, effects, people's
 surroundings) and the 2.5D camera moves the result; the Guide's Look decides how it all looks.
 

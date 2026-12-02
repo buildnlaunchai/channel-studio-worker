@@ -12,7 +12,7 @@ shots", no "no empty shots". Each choice is made for THIS video and THIS moment,
 ## What you read first
 
 1. The script and the voice-over timing (`clips.json` word times): every shot starts and ends on the words.
-2. The Guide's **Direction** (`guide.direction` in the claim / `get_episode` → guide; any of the three may be empty):
+2. The Guide's **Direction** (`bin/hub has_work` → `direction.<channel id>`; any of the three may be empty):
    - `shots`: how the person wants shots and camera ("mostly close and medium so we see faces").
    - `colour`: colour and mood ("warm gold for the childhood, cold blue for the castle").
    - `action`: action and acting ("people always do what the line says, and react").
