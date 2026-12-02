@@ -156,39 +156,25 @@ videos; the safety rules and the hard rules apply to both.
   Hub (Studio › Characters) from a **character library** in
   `kits/libraries/` and read with `bin/hub channel_characters`
   (`tools/characters.py fetch`) — drawn with `<LibraryRig>`, or someone not
-  in the cast shown as a **silhouette** or **off screen**. One exception:
-  a **Guide cast member with no Character** (a Studio sample, a
-  Reference-mode video) who speaks or is on screen is a **Look figure**,
-  drawn in code from its Look, age and role in the Guide's style
-  (`tools/look_figures.py` → `characters.json` `figures`, drawn by
-  `kits/libraries/look-figure.ts` through rig-core: same design in every
-  shot, a few poses, a talking mouth). A Character always wins over a
-  figure; a Look that says "voice only" is never drawn. No other person is
-  ever drawn in code; never take one from a reference, never read a cast
-  from a file in a kit. A plan says who each person is (`cast`,
-  `guide_cast` or `appearance`; `tools/characters.py people`); a role that
-  repeats without a cast member is proposed (`character_propose`) for a
-  person to approve. **Extras** (hub batch 5): crowds and passers-by may be
-  the shared Extras — 10 generic background people (`kits/libraries/background-people`,
-  `tools/extras.py`; ages, builds and colors vary, simple faces nobody would
-  recognise), drawn in the channel's own outline and colors (`tools/extras.py
-  channel` → `built-extras-<style>`; cast.ts `extrasActor` / `extrasCrowd`).
-  A scene's `crowd: {mode: extras | silhouettes, count}` (default: the
-  channel's Crowds setting, `get_episode` → `channel.crowds`; a sample:
-  `bin/hub channel_settings`), a person's `appearance: "extra"` (never
-  speaks). An Extra is never a cast member.
+  in the cast played by a **Repertory** character (when the channel uses it), **designed by Claude**
+  (`appearance: new`) or **off screen**. **Only Caparison rigs, built characters and Claude's own designs draw
+  people** (2 Dec 2026): Open Peeps, Humaaans, Kenney, the shared Extras and the Look figures are gone. A Guide
+  cast member with no Character is designed by Claude (`appearance: new`). **Never the same character twice in one
+  shot** (a crowd is different Repertory people or different people Claude designs; `characters.py people` refuses
+  copies). **A silhouette is never a default**: only as your art choice for a shot, with `art_choice` saying why.
+  Never take a person from a reference, never read a cast from a file in a kit. A plan says who each person is
+  (`cast`, `appearance: repertory | new | off_screen`; `tools/characters.py people`). A scene's crowd:
+  `crowd: {mode: repertory | claude, count}` (`silhouettes` only with `art_choice`).
   **A cast member with no character** (hub batch 6): `tools/characters.py`
   resolves each member against its OWN library; one whose character is not
   there (a record pointing into another character's build, a library that is
   gone) is listed in `characters.json` → `missing` ("Dave has no character
   yet: build one in Characters"), never drawn from someone else's library;
   `characters.py people` flags a plan that names them (`missing_characters`)
-  before anything renders: give them `appearance: new`, a silhouette or off
-  screen.
+  before anything renders: give them `appearance: new` or off screen.
   Libraries are data: `kits/libraries/<id>/library.json`, built by
   `tools/rig_library.py` (`ADDING_A_LIBRARY.md`); no code names a library.
-  A library is `parts` (Open Peeps, Humaaans), `frames` (Kenney Toon:
-  whole-character pictures with real walk and run cycles) or `rig`
+  The only installed library is a `rig` library
   (contract 27, Caparison Rigs: our own cut-out characters on bones, e.g.
   Mira Hale, the DIT lead: a real walk, gestures, blinks, expressions, lip
   sync from the voice's word times; front and three-quarter views; pieces
@@ -227,7 +213,7 @@ videos; the safety rules and the hard rules apply to both.
   the cast is never a reason to stop: `appearance: "new"` in the plan, design
   them in the channel's family style, `tools/character_build.py draft` +
   `bin/hub character_draft`, name their new cast key. A locked character is
-  never redrawn; a Look figure is only the last fallback. Never call OpenAI
+  never redrawn. Never call OpenAI
   yourself and never look for its key: the Hub makes OpenAI pictures
   (`bin/hub openai_image`). **Smart main characters** (hub batch 2,
   contract 30, `tools/main_characters.py`): a new person is MAIN (named,
@@ -310,9 +296,9 @@ videos; the safety rules and the hard rules apply to both.
   one character in every scene and the same character never plays two different
   people in one video), else "Needs a new character" (the stand-in:
   give them `appearance: "new"`). Drawn with `cast.ts` `repertoryActor`, in the
-  channel's own outline and colors (`tools/repertory.py channel`, as the Extras)
+  channel's own outline and colors (`tools/repertory.py channel`, `tools/family_style.py`)
   unless the channel chose "As drawn". A channel may also adopt a COPY (it becomes
-  its own cast member). Never a main character; Crowds and Extras are unchanged.
+  its own cast member). Never a main character.
   **Repertory ideas** (ERP v45, Library › Repertory › Ideas | Coverage): the
   Repertory is a production QUEUE of characters still to make. The daily ideas
   run decides which are needed and writes them (`tasks/daily-trends-and-ideas.md`
@@ -375,13 +361,15 @@ over any wording above or in a task file that says otherwise (for example
   or make them all silhouettes, because the cast is empty or holds only a
   voice-only narrator. A voice-only narrator stays off screen; that never
   means the video has no people.
-- **Supporting roles: one switch** (`bin/hub repertory` → `supporting_repertory`; the Guide's "Supporting roles
-  from the Repertory"). The main people always come from the channel's cast. **On**: every supporting role, crowds
-  and passers-by too, is a Repertory character (`tools/repertory.py`, `repertoryActor`), always drawn in this
-  channel's own style (ignore `repertory_restyle`). **Off**: you draw every supporting person yourself, from the way
-  the Guide says characters are drawn, or with no direction, the way the story needs. There is no Crowds setting:
-  ignore the channel's Crowds setting, `channel.crowds` and the shared Extras library; a silhouette is only ever
-  your own art choice for a shot, never a rule.
+- **Who draws the people: two choices** (the Guide's "Who draws the people"; `bin/hub repertory` →
+  `supporting_repertory`, `bin/hub has_work` → `claude_draws_characters`). The main cast always comes first.
+  **Repertory, then Claude** (`supporting_repertory` on): every supporting role, crowds and passers-by too, is a
+  Repertory character (`tools/repertory.py`, `repertoryActor`, the person's own rigs included), drawn in this
+  channel's own style; a role the Repertory has no match for is designed by Claude (`appearance: new`). **Claude
+  designs everyone** (`claude_draws_characters`): see below; no rigs at all. With neither, you design every
+  supporting person yourself (`appearance: new`). There is no Crowds setting and no Extras library; a silhouette is
+  only ever your own art choice for a shot (`art_choice`), never a rule, and never the same character twice in one
+  shot.
 - **Who draws them**: `bin/hub has_work` → `claude_draws_characters` lists
   the channels where the person chose "Claude draws everything".
   - **Claude draws everything**: you decide every character. Design each
@@ -676,9 +664,9 @@ python3 tools/repertory_ideas.py check $W/rep_new.json --context $W/rep_ideas.js
 python3 tools/repertory_ideas.py record $W/who.json --plan $W/plan.json --repertory $W/repertory.json --channel <id> --episode <id>   # demand + usage, once per plan
 bin/hub export_characters [channel_id=<id>] [repertory=true] > $W/chars.json   # hub batch 7: built characters to package (no voices)
 python3 tools/character_package.py export $W/chars.json --out out/packages --hub-url https://<the Hub's address> [--collection "All"]   # then: verify out/packages/*.zip
-python3 tools/characters.py fetch <channel_id> [--guide $W/claim.json] --out $W/characters.json   # contract 25: the channel's cast from the Hub, checked against kits/libraries/; --guide adds the Look figures
+python3 tools/characters.py fetch <channel_id> [--guide $W/claim.json] --out $W/characters.json   # contract 25: the channel's cast from the Hub, checked against kits/libraries/; --guide lists the Guide cast members Claude must design (`needs_design`)
 python3 tools/look_figures.py spec "<look>" --role "<role>" --age "<age>"   # what a Look turns into (a figure spec)
-python3 tools/characters.py people $W/plan.json --cast $W/characters.json  # every person is a cast member, a Look figure, a silhouette or off screen; repeated roles → proposals; appearance new → designs_needed
+python3 tools/characters.py people $W/plan.json --cast $W/characters.json  # every person is a cast member, a Repertory character, a new design or off screen; never one twice in a shot; appearance new → designs_needed
 python3 tools/character_build.py job <build_id> [--design $W/design.json] [--changes $W/changes.json]  # contract 28: a New character build → the still preview sheet (tasks/character-build.md); --changes: a person's note (tools/build_notes.py)
 python3 tools/character_build.py draft --channel <id> --role "<role>" --reason "…" --design $W/new.json --family $W/family.json --out $W/draft.json  # a new person a script needs
 bin/hub character_draft @$W/draft.json           # on screen now, "Draft - approve?" in Studio › Characters
@@ -841,7 +829,7 @@ bin/hub finish_run run_id=$RUN result="..." episodes_touched='["<id>"]'
   Craft Lab drafts check (`drafts`).
 - `tools/sound_index.py` — measures a sound and embeds it (or a text cue)
   with CLAP for the Sound library; `tools/sound_vocab.txt` is its tag list.
-- `kits/libraries/` — the character libraries (Open Peeps, Humaaans, any
+- `kits/libraries/` — the character libraries (only Caparison Rigs now; any
   added later: `ADDING_A_LIBRARY.md`): the original SVGs, `library.json`,
   the generated `parts.json`, the catalog `index.json`, `rig-core.tsx` (the
   renderer, also copied into the Hub's Character Builder), `<LibraryRig>`,

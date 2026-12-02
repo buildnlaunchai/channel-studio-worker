@@ -62,22 +62,29 @@ import look_figures as lf  # noqa: E402
 import rig_library as rl  # noqa: E402
 
 KEY = re.compile(r"\A[a-z][a-z0-9-]{0,39}\Z")
-APPEARANCES = ("silhouette", "off_screen", "from_behind", "new", "extra", "repertory")
-# hub batch 5: a scene's crowd — the shared Extras (generic background people, tools/extras.py) or silhouettes
-CROWD_MODES = ("extras", "silhouettes")
+APPEARANCES = ("silhouette", "off_screen", "from_behind", "new", "repertory")
+# a scene's crowd: Repertory people (when the channel uses the Repertory), people Claude designs, or silhouettes as an
+# art choice only (`art_choice`: why the shot wants shadows). The shared Extras are gone.
+CROWD_MODES = ("repertory", "claude", "silhouettes")
 CROWD_MAX = 12
 
 
 def check_crowd(scene, where):
-    """A scene's `crowd` ({mode: extras | silhouettes, count: 1-12}) -> problems."""
+    """A scene's `crowd` ({mode: repertory | claude | silhouettes, count: 1-12}) -> problems."""
     c = scene.get("crowd")
     if c is None:
         return []
     if not isinstance(c, dict):
-        return [f"{where}: crowd must be {{mode: extras | silhouettes, count: 1-{CROWD_MAX}}}"]
+        return [f"{where}: crowd must be {{mode: repertory | claude | silhouettes, count: 1-{CROWD_MAX}}}"]
     p = []
-    if c.get("mode") not in CROWD_MODES:
-        p.append(f"{where}: crowd.mode must be extras or silhouettes")
+    if c.get("mode") == "extras":
+        p.append(f"{where}: crowd.mode extras: the shared Extras are gone; a crowd is Repertory people (repertory) or "
+                 f"people Claude designs (claude), every one different")
+    elif c.get("mode") not in CROWD_MODES:
+        p.append(f"{where}: crowd.mode must be repertory, claude or silhouettes")
+    elif c.get("mode") == "silhouettes" and not (isinstance(c.get("art_choice"), str) and c["art_choice"].strip()):
+        p.append(f"{where}: a silhouette crowd is never a default: draw real people (repertory or claude), or say why "
+                 f"the shot wants shadows in crowd.art_choice")
     n = c.get("count")
     if not (isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= CROWD_MAX):
         p.append(f"{where}: crowd.count: 1-{CROWD_MAX} people")
@@ -305,7 +312,9 @@ def add_figures(cast, guide_doc):
     their Look) and `figures_skipped` (voice only, or a Character). A standard video: no figures."""
     snap = lf.snapshot_from(guide_doc)
     rep = lf.figures_for(snap, cast["characters"]) if snap else {"figures": [], "skipped": []}
-    return {**cast, "figures": rep["figures"], "figures_skipped": rep["skipped"]}
+    # Look figures are gone: a Guide cast member with no Character is designed by Claude (`appearance: new`)
+    need = [{"key": f["key"], "name": f["name"], "look": f.get("look") or f.get("description") or ""} for f in rep["figures"]]
+    return {**cast, "figures": [], "figures_skipped": rep["skipped"], "needs_design": need}
 
 
 def read_cast(path, built_root=None):
@@ -653,8 +662,8 @@ def check_people(plan, cast, libs_root=rl.LIBS):
                     continue
                 fk = gk if gk in figs else fig_by_name.get(_norm(gk))
                 if not fk:
-                    problems.append(f"{sid}: {name or gk!r} names guide_cast {gk!r}, which is not a figure "
-                                    f"(figures: {', '.join(figs) or 'none'}; run characters.py fetch with --guide)")
+                    problems.append(f"{sid}: {name or gk!r} (guide_cast {gk!r}) has no character yet: give them "
+                                    f"`appearance: new` (Claude designs them from their Look in the Guide's style)")
                     continue
                 people.append(_moving({"scene": sid, "name": name or figs[fk]["name"], "as": "figure", "key": fk},
                                       p, s, figs[fk]["actions"], problems))
@@ -691,9 +700,9 @@ def check_people(plan, cast, libs_root=rl.LIBS):
                 continue
             if app not in APPEARANCES:
                 problems.append(f"{sid}: {name or 'a person'} is not in the cast: give `cast` (a cast key), "
-                                f"`guide_cast` (a Guide cast member with no Character, drawn from its Look), "
-                                f"`appearance: new` (a new character, designed now in the channel's family style) or "
-                                f"`appearance` (silhouette, extra, off_screen)")
+                                f"`appearance: repertory` (a Repertory character plays them, when the channel uses it), "
+                                f"`appearance: new` (Claude designs them now in the channel's style) or "
+                                f"`appearance: off_screen`; `silhouette` only as an art choice (`art_choice`: why)")
                 continue
             if app == "new":
                 # contract 28: someone the script needs who is not in the cast: designed now (tools/character_build.py
@@ -735,17 +744,9 @@ def check_people(plan, cast, libs_root=rl.LIBS):
                 people.append(_moving({"scene": sid, "name": name or role, "as": "repertory", "role": role.strip(),
                                        **({"plays": p["plays"]} if p.get("plays") else {})}, p, s, None, problems))
                 continue
-            if app == "extra":
-                # hub batch 5: a background person from the shared Extras (never speaks; `extra` may name which one)
-                import extras as extras_mod
-                ek = p.get("extra")
-                if ek is not None and ek not in [x["key"] for x in extras_mod.PEOPLE]:
-                    problems.append(f"{sid}: {name or 'an extra'}: extra {ek!r} is not one of the Extras ({', '.join(x['key'] for x in extras_mod.PEOPLE)})")
-                    continue
-                if p.get("speaks"):
-                    problems.append(f"{sid}: {name or 'an extra'} speaks: an Extra never speaks (cast them, or appearance: new)")
-                    continue
-                people.append(_moving({"scene": sid, "name": name, "as": "extra", **({"key": ek} if ek else {})}, p, s, None, problems))
+            if app == "silhouette" and not (isinstance(p.get("art_choice"), str) and p["art_choice"].strip()):
+                problems.append(f"{sid}: {name or 'a person'} as a silhouette: never a default. Give them a character "
+                                f"(`appearance: repertory` or `new`), or say why the shot wants a shadow in `art_choice`")
                 continue
             if app == "from_behind" and not backs:
                 problems.append(f"{sid}: {name or 'a person'} from behind: no installed library has back views; "
@@ -760,6 +761,16 @@ def check_people(plan, cast, libs_root=rl.LIBS):
                 uncast.setdefault(role, {"role": p.get("role") or name, "scenes": []})
                 if sid not in uncast[role]["scenes"]:
                     uncast[role]["scenes"].append(sid)
+    # never the same character twice in one shot: a crowd is different people, never copies of one
+    seen = {}
+    for e in people:
+        who = e.get("key") or e.get("plays")
+        if who and e.get("as") in ("cast", "figure", "repertory"):
+            seen.setdefault((e["scene"], e["as"], who), []).append(e.get("name") or who)
+    for (sid, _as, who), names in seen.items():
+        if len(names) > 1:
+            problems.append(f"{sid}: {names[0]} is in this scene {len(names)} times: never the same character twice in "
+                            f"one shot (a crowd is different Repertory people, or people Claude designs)")
     proposals = [u for u in uncast.values() if len(u["scenes"]) >= REPEAT_AT]
     designs = list(new_people.values())
     # a new character is drawn only once designed: until then the plan is not final (the stage designs it, then names its key)
@@ -783,7 +794,12 @@ def _moving(entry, person, scene, actions, problems, member=None):
 def propose(role, cast, library=None, libs_root=rl.LIBS):
     """A new cast member for `role`: the cast's library (or `library`), parts picked by a
     seed from the role so the same role always gets the same proposal, never a twin of the cast."""
-    # a rig library holds hand-made characters, not a kit of parts to combine: never propose from one
+    # a rig library holds hand-made characters, not a kit of parts to combine: never propose from one. Since 2 Dec 2026
+    # no parts library is installed: a role that repeats is designed by Claude (`appearance: new`), never proposed.
+    idx0 = rl.load_index(os.path.join(libs_root, "index.json"))
+    if not library and not any(x.get("kind", "parts") != "rig" for x in idx0["libraries"]):
+        raise CastError(f"no parts library to propose {role!r} from: give them `appearance: new` (Claude designs them) "
+                        f"or a Repertory character")
     lib = library or next((c["library"] for c in cast["characters"] if c.get("kind", "parts") != "rig"), None)
     if lib and rl.load_manifest(lib, libs_root).get("kind") == "rig":
         raise CastError(f"{lib} is a rig library (hand-made characters): a new cast member is proposed from a parts or frames library")

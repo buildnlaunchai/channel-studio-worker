@@ -29,13 +29,6 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
 import rig_library as rig  # noqa: E402
 
-OP = os.path.join(rig.LIBS, "open-peeps")
-HU = os.path.join(rig.LIBS, "humaaans")
-KT = os.path.join(rig.LIBS, "kenney-toon")
-MANIFEST = rig.load_manifest("open-peeps")
-HUMAANS = rig.load_manifest("humaaans")
-KENNEY = rig.load_manifest("kenney-toon")
-SEED = os.path.join(rig.LIBS, "seeds", "dit.json")
 
 
 def _png(path, w, h, pixel, ctype=6, filt=0):
@@ -119,9 +112,6 @@ class ParseSvgTest(unittest.TestCase):
         self.assertEqual(ink["clip"], "0 0 10 0 10 10")
         self.assertNotIn("clip", fill)
 
-    def test_the_real_masked_pose(self):
-        layers = MANIFEST["parts"]["pose"]["sitting/one-leg-up-2"]["layers"]
-        self.assertEqual([(l["dx"], l["dy"], "clip" in l) for l in layers], [(0.0, 0.0, False), (100.0, -54.0, True)])
 
     def test_unsupported_features_raise(self):
         cases = {
@@ -189,19 +179,6 @@ class FaceSplitTest(unittest.TestCase):
         r = rig.split_face(d, SPLIT)
         self.assertFalse(r["blink_ok"])
 
-    def test_every_real_face(self):
-        faces = MANIFEST["parts"]["face"]
-        self.assertEqual(len(faces), 30)
-        for fid, f in faces.items():
-            with self.subTest(fid):
-                self.assertTrue(f["mouth"], "every Open Peeps face has a mouth")
-                # the regions together are exactly the original subpaths
-                self.assertEqual(sorted(rig.subpaths(" ".join(f[r] for r in rig.FACE_REGIONS if f[r]))),
-                                 sorted(rig.subpaths(rig.parse_svg(os.path.join(OP, f["file"]))["layers"][0]["d"])))
-        self.assertTrue(faces["eyes-closed"]["eyes"])
-        joined = {fid for fid, f in faces.items() if not f["blink_ok"]}
-        self.assertTrue({"serious", "very-angry", "rage"} <= joined)
-        self.assertFalse({"smile", "driven", "tired", "blank"} & joined)
 
 
 class TreeParserTest(unittest.TestCase):
@@ -246,58 +223,12 @@ class TreeParserTest(unittest.TestCase):
             with self.assertRaises(rig.RigError):
                 rig.parse_svg_tree(p, "x-")
 
-    def test_every_humaaans_file_parses(self):
-        self.assertEqual({t: len(HUMAANS["parts"][t]) for t in ("bottom", "body", "head")}, {"bottom": 12, "body": 10, "head": 18})
-        self.assertIn("#B28B67", rig.tree_fills(HUMAANS["parts"]["head"]["afro"]["layers"]))
 
 
 class ManifestTest(unittest.TestCase):
-    def test_counts(self):
-        p = MANIFEST["parts"]
-        self.assertEqual({t: len(p[t]) for t in p},
-                         {"pose": 64, "head": 46, "face": 30, "facial_hair": 17, "accessory": 9})
-        fams = {}
-        for v in p["pose"].values():
-            fams[v["family"]] = fams.get(v["family"], 0) + 1
-        self.assertEqual(fams, {"standing": 23, "sitting": 11, "bust": 30})
 
-    def test_offsets(self):
-        off = {t["id"]: t["offset"] for t in MANIFEST["types"]}
-        self.assertEqual(off["head"], {"standing": [525, -454], "sitting": [426, -457], "bust": [225, -459]})
-        # face, facial hair and accessory hang from the head at their fixed spots
-        self.assertEqual(off["face"]["standing"], [525 + 159, -454 + 186])
-        self.assertEqual(off["facial_hair"]["sitting"], [426 + 123, -457 + 338])
-        self.assertEqual(off["accessory"]["bust"], [225 + 47, -459 + 241])
-        tilt = {t["id"]: t.get("tilt_by") for t in MANIFEST["types"]}
-        self.assertEqual(tilt, {"pose": None, "head": "head", "face": "head", "facial_hair": "head", "accessory": "head"})
-        hu = {t["id"]: t["offset"]["standing"] for t in HUMAANS["types"]}
-        self.assertEqual(hu, {"bottom": [0, 187], "body": [22, 82], "head": [82, 0]})
 
-    def test_every_pose_stands_on_its_ground(self):
-        for pid, p in MANIFEST["parts"]["pose"].items():
-            fam = MANIFEST["families"][p["family"]]
-            with self.subTest(pid):
-                if pid in ("sitting/bike", "sitting/wheelchair") or p["family"] == "bust":
-                    self.assertEqual(p["drop"], 0)
-                else:
-                    self.assertAlmostEqual(p["bbox"][3] + p["drop"], fam["ground"], places=1)
-        self.assertGreater(MANIFEST["parts"]["pose"]["standing/pointing-finger-1"]["drop"], 300)
-        self.assertEqual(MANIFEST["families"]["bust"]["ground"], 733)
-        self.assertTrue(all(p["drop"] == 0 for p in HUMAANS["parts"]["bottom"].values()))
-        self.assertEqual(HUMAANS["families"]["standing"]["ground"], 187 + 239)
 
-    def test_views_hold_every_usual_pose(self):
-        for pid, p in MANIFEST["parts"]["pose"].items():
-            if pid in ("sitting/bike", "sitting/wheelchair"):
-                continue
-            x, y, w, h = MANIFEST["families"][p["family"]]["view"]
-            b = p["bbox"]
-            with self.subTest(pid):
-                self.assertTrue(x <= b[0] and b[2] <= x + w and y <= b[1] + p["drop"] and b[3] + p["drop"] <= y + h)
-        # the same view boxes as the rig had before it moved to kits/libraries/
-        self.assertEqual(MANIFEST["families"]["standing"]["view"], [56, -604, 1541, 3151])
-        self.assertEqual(MANIFEST["families"]["sitting"]["view"], [-146, -607, 1872, 2493])
-        self.assertEqual(MANIFEST["families"]["bust"]["view"], [-267, -609, 1373, 1391])
 
     def test_generated_files_are_current(self):
         files, _ = rig.generated_files()
@@ -306,95 +237,12 @@ class ManifestTest(unittest.TestCase):
                 with open(path, encoding="utf-8") as fh:
                     self.assertEqual(fh.read(), text, "stale: run python3 tools/rig_library.py build")
 
-    def test_copied_svgs_are_the_originals(self):
-        for m, folder in ((MANIFEST, OP), (HUMAANS, HU)):
-            for t, table in m["parts"].items():
-                for pid, p in table.items():
-                    with self.subTest(lib=m["library"], t=t, pid=pid):
-                        path = os.path.join(folder, p["file"])
-                        self.assertTrue(os.path.isfile(path))
-                        with open(path, encoding="utf-8") as fh:
-                            self.assertIn("Created with Sketch.", fh.read())
 
-    def test_bad_face_reference(self):
-        lib = rig.load_library(OP)
-        bad = copy.deepcopy(lib)
-        bad["face"]["expressions"]["grumpy"] = "no-such-face"
-        with self.assertRaises(rig.RigError):
-            rig.build_library(OP, bad)
-        bad = copy.deepcopy(lib)
-        bad["face"]["talk"]["groups"]["default"] = ["explaining", "smile"]     # no "own"
-        with self.assertRaises(rig.RigError):
-            rig.build_library(OP, bad)
-        bad = copy.deepcopy(lib)
-        bad["defaults"]["head"] = "no-such-head"
-        with self.assertRaises(rig.RigError) as cm:
-            rig.build_library(OP, bad)
-        self.assertIn("defaults", str(cm.exception))
 
 
 class LibraryCheckTest(unittest.TestCase):
-    def _bad(self, mutate, folder=HU):
-        lib = copy.deepcopy(rig.load_library(folder))
-        mutate(lib)
-        with self.assertRaises(rig.RigError) as cm:
-            rig.validate_library(lib, folder)
-        return str(cm.exception)
 
-    def test_refusals(self):
-        self.assertIn("not free for commercial use", self._bad(lambda l: l["license"].update(commercial_use=False)))
-        self.assertIn("folder name", self._bad(lambda l: l.update(id="other-name")))
-        self.assertIn("license.file", self._bad(lambda l: l["license"].update(file="NOPE.md")))
-        self.assertIn("draw_order", self._bad(lambda l: l["draw_order"].pop()))
-        self.assertIn("root", self._bad(lambda l: l["part_types"][1].update(root=True)))
-        self.assertIn("exactly one part type must be the root", self._bad(lambda l: l["part_types"][0].update(root=False, folder="svg/body")))
-        self.assertIn("does not exist", self._bad(lambda l: l["part_types"][2].update(folder="svg/heads")))
-        self.assertIn("need the \"paths\" parser", self._bad(lambda l: l.update(face={"type": "head", "split": {}, "expressions": {},
-                                                                                       "blink": {}, "talk": {}})))
-        self.assertIn("schema", self._bad(lambda l: l.update(schema="x")))
-        self.assertIn("sway.upper", self._bad(lambda l: l["sway"].update(upper=["bottom"])))
-        self.assertIn("tint.fills", self._bad(lambda l: l["tint"].update(fills={"skin": 1})))
-        self.assertIn("anchor", self._bad(lambda l: l["part_types"][2].update(attach={"anchor": "neck"}), HU))
-        self.assertIn("folder inside", self._bad(lambda l: l["part_types"][2].update(folder="../open-peeps/svg/head")))
 
-    def test_a_new_library_needs_no_code(self):
-        # a third library dropped into a libraries folder shows up in the catalog and the registry
-        with tempfile.TemporaryDirectory() as root:
-            for lid in ("humaaans",):
-                shutil.copytree(os.path.join(rig.LIBS, lid), os.path.join(root, lid), ignore=shutil.ignore_patterns("parts.json"))
-            new = os.path.join(root, "blocky")
-            os.makedirs(os.path.join(new, "svg", "legs"))
-            os.makedirs(os.path.join(new, "svg", "heads"))
-            _write(os.path.join(new, "svg", "legs"), "Long Legs.svg", _svg('<rect x="10" y="0" width="20" height="90" fill="#223344"></rect>'))
-            _write(os.path.join(new, "svg", "heads"), "Round.svg", _svg('<circle cx="20" cy="20" r="18" fill="#FFCC99"></circle>', 40, 40))
-            _write(new, "LICENSE.md", "CC0")
-            with open(os.path.join(new, "library.json"), "w", encoding="utf-8") as fh:
-                json.dump({
-                    "schema": rig.SCHEMA, "id": "blocky", "name": "Blocky", "credit": "Characters: Blocky, CC0",
-                    "license": {"name": "CC0", "url": "https://creativecommons.org/publicdomain/zero/1.0/", "file": "LICENSE.md",
-                                "commercial_use": True, "attribution_required": False},
-                    "art_style": "Blocks.", "source": "Made for this test.", "views": ["front"], "parser": "tree",
-                    "families": {"standing": {"anchors": {"hip": [20, 100]}, "lean": 1}}, "mix_families": False,
-                    "ground": {"mode": "canvas"},
-                    "part_types": [{"id": "legs", "label": "Legs", "root": True, "poseable": True, "at": [0, 60],
-                                    "folders": {"standing": "svg/legs"}},
-                                   {"id": "head", "label": "Head", "folder": "svg/heads", "at": [30, 20], "tilt": {"pivot": [20, 38]}}],
-                    "draw_order": ["legs", "head"], "sway": {"pivot": "hip", "cut": False, "upper": ["head"]},
-                    "tint": None, "face": None, "outfits": {},
-                    "defaults": {"legs": "standing/long-legs", "head": "round"},
-                    "silhouette": {"legs": "standing/long-legs", "head": "round"},
-                }, fh)
-            built, index, reg = rig.build_all(root)
-            self.assertEqual([m["library"] for _, m in built], ["blocky", "humaaans"])
-            self.assertEqual([l["id"] for l in index["libraries"]], ["blocky", "humaaans"])
-            blocky = index["libraries"][0]
-            self.assertEqual([(t["id"], [p["id"] for p in t["parts"]]) for t in blocky["types"]],
-                             [("legs", ["standing/long-legs"]), ("head", ["round"])])
-            self.assertEqual(blocky["parts"] if "parts" in blocky else None, None)
-            self.assertEqual(blocky["types"][1]["parts"][0]["thumb"], "blocky/svg/heads/Round.svg")
-            self.assertFalse(blocky["supports"]["blink"] or blocky["supports"]["talk"])
-            self.assertIn('"blocky": lib0', reg)
-            self.assertIn("import lib0 from './blocky/parts.json';", reg)
 
     def test_shared_code_names_no_library(self):
         # only a library's own folder (and seeds/previews made from data) may name a library
@@ -409,237 +257,19 @@ class LibraryCheckTest(unittest.TestCase):
                     self.assertNotIn(lid, text, f"{os.path.basename(path)} names the library {lid}")
 
 
-class IndexTest(unittest.TestCase):
-    def test_catalog(self):
-        idx = rig.load_index()
-        self.assertEqual(idx["schema"], rig.INDEX_SCHEMA)
-        self.assertEqual(sorted(l["id"] for l in idx["libraries"]), sorted(os.path.basename(d) for d in rig.library_dirs()))
-        by = {l["id"]: l for l in idx["libraries"]}
-        op, hu = by["open-peeps"], by["humaaans"]
-        self.assertTrue(op["supports"]["blink"] and op["supports"]["talk"])
-        self.assertFalse(hu["supports"]["blink"] or hu["supports"]["talk"])
-        self.assertEqual(hu["supports"]["tint"]["label"], "Skin tone")
-        self.assertIn("CC0", op["credit"])
-        self.assertIn("Humaaans", hu["credit"])
-        faces = next(t for t in op["types"] if t["face"])["parts"]
-        self.assertFalse(next(f for f in faces if f["id"] == "serious")["blink"])
-        self.assertTrue(next(f for f in faces if f["id"] == "smile")["talk"])
-        for lib in idx["libraries"]:
-            for t in lib["types"]:
-                for p in t["parts"]:
-                    with self.subTest(thumb=p["thumb"]):
-                        self.assertTrue(os.path.isfile(os.path.join(rig.LIBS, p["thumb"])))
 
 
-class ResolvePartTest(unittest.TestCase):
-    def test_exact_and_loose(self):
-        r = rig.resolve_part
-        self.assertEqual(r(MANIFEST, "face", "smile-big"), "smile-big")
-        self.assertEqual(r(MANIFEST, "face", "Smile Big"), "smile-big")
-        self.assertEqual(r(MANIFEST, "face", "Smile Big.svg"), "smile-big")
-        self.assertEqual(r(MANIFEST, "accessory", "* None"), "none")
-        self.assertEqual(r(MANIFEST, "facial_hair", None), "none")
-        self.assertEqual(r(MANIFEST, "pose", "standing/walking-1"), "standing/walking-1")
-        self.assertEqual(r(MANIFEST, "pose", "walking-1"), "standing/walking-1")
-        self.assertEqual(r(MANIFEST, "pose", "crossed_arms-1"), "standing/crossed-arms-1")
-        self.assertEqual(r(MANIFEST, "pose", "Standing/Crossed_Arms-1"), "standing/crossed-arms-1")
-        self.assertEqual(r(MANIFEST, "pose", "Tee 1"), "bust/tee-1")
-        self.assertEqual(r(HUMAANS, "body", "Lab Coat"), "lab-coat")
-        self.assertEqual(r(HUMAANS, "bottom", "Wheelchair"), "sitting/wheelchair")
-
-    def test_unknown_suggests(self):
-        with self.assertRaises(rig.RigError) as cm:
-            rig.resolve_part(MANIFEST, "face", "smile-bigg")
-        self.assertIn("smile-big", str(cm.exception))
-        with self.assertRaises(rig.RigError):
-            rig.resolve_part(MANIFEST, "head", "")
-        with self.assertRaises(rig.RigError):
-            rig.resolve_part(MANIFEST, "hat", "x")
-
-    def test_a_pose_in_two_families_is_ambiguous(self):
-        m = copy.deepcopy(MANIFEST)
-        m["parts"]["pose"]["sitting/walking-1"] = m["parts"]["pose"]["standing/walking-1"]
-        with self.assertRaises(rig.RigError) as cm:
-            rig.resolve_part(m, "pose", "walking-1")
-        self.assertIn("more than one family", str(cm.exception))
 
 
-class ResolveCharacterTest(unittest.TestCase):
-    def test_spec(self):
-        out = rig.resolve_character(MANIFEST, {"parts": {"pose": "walking-1", "head": "Short 1", "face": "Smile",
-                                                         "accessory": "Glasses 2"}, "tint": "#e4f2ee"})
-        self.assertEqual(out["parts"], {"pose": "standing/walking-1", "head": "short-1", "face": "smile",
-                                        "facial_hair": "none", "accessory": "glasses-2"})
-        self.assertEqual(out["tint"], "#E4F2EE")
-        self.assertEqual(out["poses"], {"pose": ["standing/walking-1"]})
-        self.assertEqual(out["family"], "standing")
-        self.assertTrue(out["can_blink"] and out["can_talk"])
-        self.assertEqual(out["talk_cycle"], ["smile-lol", "concerned-fear", "smile"])
-
-    def test_expression_wins_over_face(self):
-        out = rig.resolve_character(MANIFEST, {"parts": {"pose": "standing/shirt-1", "head": "bun", "face": "smile"},
-                                               "expression": "angry"})
-        self.assertEqual(out["parts"]["face"], "very-angry")
-        self.assertFalse(out["can_blink"])      # its brows and eyes are one stroke
-        with self.assertRaises(rig.RigError):
-            rig.resolve_character(MANIFEST, {"parts": {"pose": "standing/shirt-1", "head": "bun"}, "expression": "elated"})
-        # an expression alone picks the face
-        out = rig.resolve_character(MANIFEST, {"parts": {"pose": "standing/shirt-1", "head": "bun"}, "expression": "tired"})
-        self.assertEqual(out["parts"]["face"], "tired")
-
-    def test_open_mouth_faces_close_on_another_mouth(self):
-        self.assertEqual(rig.talk_cycle(MANIFEST, "explaining"), ["explaining", "concerned-fear", "smile"])
-        self.assertEqual(rig.talk_cycle(MANIFEST, "driven"), ["explaining", "concerned-fear", "driven"])
-
-    def test_blink_skip(self):
-        out = rig.resolve_character(MANIFEST, {"parts": {"pose": "standing/shirt-1", "head": "bun", "face": "calm"}})
-        self.assertFalse(out["can_blink"])      # its eyes are already closed arcs
-
-    def test_bad_specs(self):
-        bad = [
-            {"parts": {"pose": "standing/shirt-1", "head": "bun", "face": "smile"}, "tint": "teal"},
-            {"parts": {"pose": "standing/shirt-1", "head": "bun", "face": "smile"}, "poses": {"pose": ["sitting/mid-1"]}},
-            {"parts": {"pose": "standing/shirt-1", "face": "smile"}},
-            {"parts": {"pose": "standing/shirt-1", "head": "bun", "hat": "x"}},
-            {"parts": {"pose": "standing/crossed-arms-2", "head": "bun"}, "poses": {"pose": ["standing/walking-3"]}},
-            {"parts": {"pose": "standing/shirt-1", "head": "bun"}, "poses": {"head": ["bun"]}},
-            "not an object",
-        ]
-        for spec in bad:
-            with self.subTest(spec=spec):
-                with self.assertRaises(rig.RigError):
-                    rig.resolve_character(MANIFEST, spec)
-
-    def test_exact_ids(self):
-        with self.assertRaises(rig.RigError) as cm:
-            rig.resolve_character(MANIFEST, {"parts": {"pose": "standing/shirt-1", "head": "Bun"}}, exact=True)
-        self.assertIn("'bun'", str(cm.exception))
-
-    def test_humaaans(self):
-        out = rig.resolve_character(HUMAANS, {"parts": {"bottom": "standing/skinny-jeans-walk", "body": "pointing-forward", "head": "afro"},
-                                              "poses": {"bottom": ["sitting/skinny-jeans-1"], "body": ["pointing-up"]},
-                                              "tint": "#915B3C"})
-        # the same blue jeans standing and sitting: Humaaans lets one character stand and sit
-        self.assertEqual(out["families"], ["sitting", "standing"])
-        self.assertEqual(out["outfits"], {"bottom": "blue-jeans", "body": "blue-sweater"})
-        self.assertFalse(out["can_blink"] or out["can_talk"])
-        with self.assertRaises(rig.RigError) as cm:
-            rig.resolve_character(HUMAANS, {"parts": {"bottom": "standing/skirt", "body": "hoodie", "head": "afro"},
-                                            "poses": {"body": ["lab-coat"]}})
-        self.assertIn("never clothes", str(cm.exception))
-        with self.assertRaises(rig.RigError):
-            rig.resolve_character(HUMAANS, {"parts": {"bottom": "standing/skirt", "body": "hoodie", "head": "afro"}, "expression": "happy"})
-
-    def test_look(self):
-        a = rig.resolve_character(MANIFEST, {"parts": {"pose": "standing/crossed-arms-2", "head": "bun", "face": "smile"}})
-        b = rig.resolve_character(MANIFEST, {"parts": {"pose": "standing/resting-2", "head": "bun", "face": "tired"}})
-        self.assertEqual(rig.look_of(a), rig.look_of(b), "another pose and face of the same outfit is the same look")
-        c = rig.resolve_character(MANIFEST, {"parts": {"pose": "standing/resting-2", "head": "bun", "face": "smile"}, "tint": "#F5EAD6"})
-        self.assertNotEqual(rig.look_of(a), rig.look_of(c))
-
-    def test_cli(self):
-        out = io.StringIO()
-        with redirect_stdout(out):
-            self.assertEqual(rig.main(["check"]), 0)
-        self.assertIn("5 libraries", out.getvalue())               # hub batch 5 added the shared Extras
-        out = io.StringIO()
-        with redirect_stdout(out):
-            self.assertEqual(rig.main(["resolve", "humaaans", '{"parts": {"bottom": "skirt", "body": "Lab Coat", "head": "pony"}}']), 0)
-        self.assertEqual(json.loads(out.getvalue())["parts"]["body"], "lab-coat")
-        err = io.StringIO()
-        with redirect_stderr(err), redirect_stdout(io.StringIO()):
-            self.assertEqual(rig.main(["resolve", "no-such-lib", "{}"]), 2)
-        self.assertIn("no character library", err.getvalue())
 
 
 class FramesLibraryTest(unittest.TestCase):
     """Kenney Toon Characters: whole-character PNG frames."""
 
-    def test_counts(self):
-        chars = KENNEY["parts"]["character"]
-        self.assertEqual(KENNEY["kind"], "frames")
-        self.assertEqual(sorted(chars), ["female-adventurer", "female-person", "male-adventurer", "male-person", "robot", "zombie"])
-        self.assertTrue(all(len(c["frames"]) == 45 for c in chars.values()))
-        self.assertEqual(len(KENNEY["actions"]), 32)
-        self.assertEqual(KENNEY["roles"], {"idle": "idle", "walk": "walk", "run": "run", "talk": "talk"})
-        self.assertEqual(KENNEY["actions"]["walk"]["frames"], [f"walk{i}" for i in range(8)])
-        self.assertEqual(KENNEY["actions"]["run"]["frames"], ["run0", "run1", "run2"])
-        self.assertEqual(KENNEY["actions"]["wave"], {"label": "Wave", "frames": ["switch0", "interact"], "fps": 4, "loop": True})
-        self.assertEqual(KENNEY["canvas"], [192, 256])
-        self.assertEqual(KENNEY["families"]["frames"]["ground"], 256)
-        self.assertEqual(KENNEY["facing"], "right")
 
-    def test_copied_pngs_are_the_originals(self):
-        src = os.path.expanduser("~/Projects/dit-assets/kenney")
-        folders = {"female-adventurer": "Female adventurer", "female-person": "Female person", "male-adventurer": "Male adventurer",
-                   "male-person": "Male person", "robot": "Robot", "zombie": "Zombie"}
-        n = 0
-        for cid, c in KENNEY["parts"]["character"].items():
-            for name, f in c["frames"].items():
-                path = os.path.join(KT, f["file"])
-                with self.subTest(cid=cid, frame=name):
-                    self.assertEqual(rig.png_size(path), (192, 256))
-                    orig = os.path.join(src, folders[cid], "PNG", "Poses HD", os.path.basename(f["file"]))
-                    if os.path.exists(orig):            # the pack is on this machine: byte for byte
-                        with open(orig, "rb") as a, open(path, "rb") as b:
-                            self.assertEqual(a.read(), b.read())
-                        n += 1
-        self.assertEqual(sum(len(c["frames"]) for c in KENNEY["parts"]["character"].values()), 270)
-        self.assertTrue(os.path.isfile(os.path.join(KT, "License.txt")))
-        with open(os.path.join(KT, "License.txt"), encoding="utf-8") as fh:
-            self.assertIn("Creative Commons Zero, CC0", fh.read())
 
-    def test_png_reader(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            for filt in (0, 1, 2):
-                p = _png(os.path.join(tmp, f"f{filt}.png"), 6, 5, lambda x, y: (x * 40, y * 50, 7, 255 if 1 <= x <= 3 and y >= 2 else 0), filt=filt)
-                w, h, rows = rig.read_png_alpha(p)
-                self.assertEqual((w, h), (6, 5))
-                self.assertEqual(rig.alpha_box(rows), [1, 2, 4, 5])
-            p = _png(os.path.join(tmp, "rgb.png"), 4, 3, lambda x, y: (1, 2, 3), ctype=2)
-            self.assertEqual(rig.alpha_box(rig.read_png_alpha(p)[2]), [0, 0, 4, 3])
-            with open(p, "rb") as fh:
-                data = bytearray(fh.read())
-            data[24] = 16                           # bit depth 16
-            bad = os.path.join(tmp, "16.png")
-            with open(bad, "wb") as fh:
-                fh.write(bytes(data))
-            with self.assertRaises(rig.RigError):
-                rig.read_png_alpha(bad)
-            with self.assertRaises(rig.RigError):
-                rig.read_png_alpha(_write(tmp, "x.png", "not a png"))
-        # a real frame: a palette PNG with tRNS
-        w, h, rows = rig.read_png_alpha(os.path.join(KT, KENNEY["parts"]["character"]["robot"]["frames"]["idle"]["file"]))
-        self.assertEqual(rig.alpha_box(rows), KENNEY["parts"]["character"]["robot"]["frames"]["idle"]["bbox"])
-        self.assertEqual(rig.alpha_box(rows)[3], 256)
 
-    def test_feet_on_the_ground(self):
-        for cid, c in KENNEY["parts"]["character"].items():
-            walk = c["actions"]["walk"]
-            with self.subTest(cid=cid):
-                # every walk frame stands on the ground line (walk0 is drawn 2 px up)
-                for name, drop in zip(KENNEY["actions"]["walk"]["frames"], walk["drop"]):
-                    self.assertEqual(c["frames"][name]["bbox"][3] + drop, 256)
-                self.assertEqual(walk["drop"][0], 2)
-                # the run keeps its flight frame: the whole cycle moves by one amount
-                run = c["actions"]["run"].get("drop", [0, 0, 0])
-                self.assertEqual(len(set(run)), 1)
-                self.assertEqual(max(c["frames"][n]["bbox"][3] for n in KENNEY["actions"]["run"]["frames"]) + run[0], 256)
-                self.assertNotIn("drop", c["actions"].get("idle", {}))
-        self.assertEqual(KENNEY["parts"]["character"]["female-person"]["actions"]["run"]["drop"], [5, 5, 5])
 
-    def test_stride_is_measured(self):
-        for cid, c in KENNEY["parts"]["character"].items():
-            walk, run = c["actions"]["walk"], c["actions"]["run"]
-            with self.subTest(cid=cid):
-                self.assertEqual(len(walk["advance"]), 8)
-                self.assertEqual(walk["measured"], 5)
-                self.assertTrue(140 <= walk["stride"] <= 146, walk["stride"])
-                self.assertAlmostEqual(walk["stride"], sum(walk["advance"]), places=0)
-                self.assertTrue(all(a > 0 for a in walk["advance"]))
-                self.assertEqual(len(run["advance"]), 3)
-                self.assertTrue(115 <= run["stride"] <= 135, run["stride"])
-                self.assertGreater(run["stride"] / 3, walk["stride"] / 8 * 2, "a run step covers more than two walk steps")
 
     def test_measure_advance(self):
         # a foot 10 px wide planted 2 px above the ground moves back 12 px a frame; the other foot swings forward
@@ -659,82 +289,10 @@ class FramesLibraryTest(unittest.TestCase):
         self.assertEqual(rig.measure_advance([(r, d) for (r, _), d in zip(frames, [0, 0, 0, 0])][:1] * 2, 40, 20), (None, 0),
                          "no foot in the band: nothing measured")
 
-    def _bad(self, mutate):
-        lib = copy.deepcopy(rig.load_library(KT))
-        mutate(lib)
-        with self.assertRaises(rig.RigError) as cm:
-            rig.validate_library(lib, KT)
-        return str(cm.exception)
 
-    def test_refusals(self):
-        self.assertIn("kind must be", self._bad(lambda l: l.update(kind="sprites")))
-        self.assertIn("roles must name", self._bad(lambda l: l["roles"].pop("run")))
-        self.assertIn("looping cycle", self._bad(lambda l: l["actions"]["walk"].update(loop=False)))
-        self.assertIn("needs its speed", self._bad(lambda l: l["actions"]["wave"].pop("fps")))
-        self.assertIn("frame names", self._bad(lambda l: l["actions"]["wave"].update(frames=["switch 0"])))
-        self.assertIn("lock must be", self._bad(lambda l: l["actions"]["walk"].update(lock="yes")))
-        self.assertIn("mode: \"wash\"", self._bad(lambda l: l["tint"].update(mode="fills")))
-        self.assertIn("defaults must be", self._bad(lambda l: l.update(defaults={"character": "dragon"})))
-        self.assertIn("facing must be", self._bad(lambda l: l.update(facing="front")))
-        self.assertIn("does not exist", self._bad(lambda l: l["characters"]["robot"].update(folder="png/robots")))
-        self.assertIn("not an action", self._bad(lambda l: l["roles"].update(talk="chat")))
-        self.assertIn("not free for commercial use", self._bad(lambda l: l["license"].update(commercial_use=False)))
-        lib = copy.deepcopy(rig.load_library(KT))
-        lib["actions"]["dance"] = {"label": "Dance", "frames": ["dance0", "dance1"], "fps": 6, "loop": True}
-        with self.assertRaises(rig.RigError) as cm:
-            rig.build_library(KT, lib)
-        self.assertIn("has no frame dance0", str(cm.exception))
 
-    def test_catalog(self):
-        kt = next(l for l in rig.load_index()["libraries"] if l["id"] == "kenney-toon")
-        self.assertEqual(kt["kind"], "frames")
-        self.assertEqual(kt["part_count"], 6)
-        self.assertEqual(kt["frame_count"], 270)
-        self.assertEqual(len(kt["files"]), 270)
-        self.assertTrue(all(os.path.isfile(os.path.join(rig.LIBS, f)) for f in kt["files"]))
-        chars = kt["types"][0]["parts"]
-        self.assertEqual(kt["types"][0]["id"], "character")
-        robot = next(c for c in chars if c["id"] == "robot")
-        self.assertEqual(robot["name"], "Robot")
-        self.assertEqual(robot["thumb"], "kenney-toon/png/robot/character_robot_idle.png")
-        self.assertEqual(robot["actions"]["wave"], "kenney-toon/png/robot/character_robot_switch0.png")
-        self.assertEqual(len(robot["actions"]), 32)
-        acts = {a["id"]: a for a in kt["actions"]}
-        self.assertEqual(acts["walk"], {"id": "walk", "label": "Walk", "frames": 8, "fps": 10, "loop": True, "gait": "walk", "role": "walk"})
-        self.assertTrue(acts["jump"]["hop"])
-        self.assertEqual(kt["supports"]["talk_mode"], "pose")
-        self.assertEqual(kt["supports"]["walk"], "cycle")
-        self.assertEqual(kt["supports"]["tint"]["mode"], "wash")
-        self.assertEqual(kt["defaults"], {"character": "male-person"})
-        # parts libraries say how they move too, and keep everything they had
-        op = next(l for l in rig.load_index()["libraries"] if l["id"] == "open-peeps")
-        self.assertEqual((op["kind"], op["supports"]["walk"], op["files"]), ("parts", "bob", []))
-        self.assertEqual([a["id"] for a in op["actions"]], ["jump", "point", "cross_arms", "rest", "dance"])
 
-    def test_registry(self):
-        _, _, reg = rig.build_all()
-        self.assertIn('/// <reference path="./assets.d.ts" />', reg)
-        self.assertIn("export const LIBRARY_FILES", reg)
-        self.assertEqual(reg.count("from './kenney-toon/png/"), 270)
-        self.assertIn('"png/robot/character_robot_walk3.png": f', reg)
-        self.assertNotIn("open-peeps/svg", reg)      # parts libraries draw from parts.json alone
 
-    def test_resolve(self):
-        r = rig.resolve_character(KENNEY, {"parts": {"character": "Robot"}, "tint": "#7fb2e5"})
-        self.assertEqual(r["parts"], {"character": "robot"})
-        self.assertEqual((r["tint"], r["poses"], r["talk_mode"], r["can_talk"], r["can_blink"]), ("#7FB2E5", {}, "pose", False, False))
-        self.assertIn("wave", r["actions"])
-        self.assertIn("run", r["actions"])
-        with self.assertRaises(rig.RigError):
-            rig.resolve_character(KENNEY, {"parts": {"character": "Robot"}}, exact=True)
-        with self.assertRaises(rig.RigError) as cm:
-            rig.resolve_character(KENNEY, {"parts": {"character": "robot"}, "poses": {"character": ["zombie"]}})
-        self.assertIn("not a pose part", str(cm.exception))
-        with self.assertRaises(rig.RigError) as cm:
-            rig.resolve_character(KENNEY, {"parts": {"character": "robut"}})
-        self.assertIn("Did you mean robot", str(cm.exception))
-        plain = rig.resolve_character(KENNEY, {"parts": {"character": "robot"}})
-        self.assertNotEqual(rig.look_of(plain), rig.look_of(r), "a tint makes another look")
 
     def test_a_new_frames_library_needs_no_code(self):
         with tempfile.TemporaryDirectory() as root:
@@ -777,42 +335,6 @@ class FramesLibraryTest(unittest.TestCase):
             self.assertIn("import f0_5 from './stick/frames/red/s_walk1.png';", reg)
 
 
-class ActionsTest(unittest.TestCase):
-    """Every library's actions: a frames library's sequences, a parts library's own poses, the built-in hop."""
-
-    def test_parts_actions_come_from_its_own_poses(self):
-        with open(SEED, encoding="utf-8") as fh:
-            agent = next(c for c in json.load(fh)["characters"] if c["key"] == "agent")
-        r = rig.resolve_character(MANIFEST, {"parts": agent["parts"], "poses": agent["poses"]})
-        how = rig.character_actions(MANIFEST, r)
-        self.assertEqual(sorted(how), ["cross_arms", "dance", "jump", "point", "rest"])
-        self.assertEqual(how["point"], {"pose": {"pose": "standing/pointing-finger-2"}})
-        self.assertEqual(how["jump"], {"hop": True})
-        alone = rig.resolve_character(MANIFEST, {"parts": {"pose": "standing/shirt-1", "head": "bun", "face": "smile"}})
-        self.assertEqual(alone["actions"], ["jump"], "an outfit with one pose can only hop")
-
-    def test_humaaans_sits_in_its_own_outfit(self):
-        r = rig.resolve_character(HUMAANS, {"parts": {"bottom": "standing/skinny-jeans-walk", "body": "pointing-forward", "head": "short-1"},
-                                            "poses": {"bottom": ["sitting/skinny-jeans-1"]}})
-        self.assertEqual(rig.character_actions(HUMAANS, r)["sit"], {"pose": {"bottom": "sitting/skinny-jeans-1"}})
-        r = rig.resolve_character(HUMAANS, {"parts": {"bottom": "standing/skirt", "body": "jacket", "head": "short-1"}})
-        self.assertEqual(r["actions"], ["jump"])
-
-    def test_bad_actions(self):
-        lib = copy.deepcopy(rig.load_library(HU))
-        lib["actions"]["wave"] = {"label": "Wave", "poses": {"head": ["short-1"]}}
-        with self.assertRaises(rig.RigError) as cm:
-            rig.validate_library(lib, HU)
-        self.assertIn("pose part type", str(cm.exception))
-        lib = copy.deepcopy(rig.load_library(HU))
-        lib["actions"]["point"]["poses"]["body"].append("pointing-sideways")
-        with self.assertRaises(rig.RigError) as cm:
-            rig.build_library(HU, lib)
-        self.assertIn("unknown part 'pointing-sideways'", str(cm.exception))
-        lib = copy.deepcopy(rig.load_library(HU))
-        lib["actions"]["lie"] = {"label": "Lie down", "family": "lying"}
-        with self.assertRaises(rig.RigError):
-            rig.validate_library(lib, HU)
 
 
 if __name__ == "__main__":

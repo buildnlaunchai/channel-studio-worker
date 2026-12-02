@@ -22,7 +22,6 @@ const WHO: Record<string, Who> = {
   rico: { label: 'Rico (upload sheet)', library: RICO.library, parts: RICO.defaults },
   desmond: { label: 'Desmond (upload sheet)', library: DES.library, parts: DES.defaults },
   openai: { label: `Hub-built, OpenAI (${OAI.library})`, library: OAI.library, parts: OAI.defaults },
-  extra: { label: 'Extra x06-office (shared Extras)', library: 'background-people', parts: { character: 'x06-office', view: 'three-quarter' } },
 };
 
 // 6 s: talking 0.3-2.4 s, a 1 s pause, talking 3.4-5.2 s, silence to the end

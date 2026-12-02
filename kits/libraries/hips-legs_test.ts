@@ -14,12 +14,11 @@ import mira from './caparison-rigs/parts.json' with { type: 'json' };
 import gus from './testdata/gus.parts.json' with { type: 'json' };
 import rico from './testdata/rico.parts.json' with { type: 'json' };
 import desmond from './testdata/desmond.parts.json' with { type: 'json' };
-import extras from './background-people/parts.json' with { type: 'json' };
 
 const M = (x: unknown) => x as unknown as RigManifest;
 type Who = { name: string; m: RigManifest; id: string; rig: CutoutRig };
 const people: Who[] = [];
-for (const [name, j] of Object.entries({ mira, gus, rico, desmond, extras })) {
+for (const [name, j] of Object.entries({ mira, gus, rico, desmond })) {
     const m = M(j);
     for (const id of Object.keys(m.parts[m.types[0].id])) {
         people.push({ name: name === 'extras' ? `extra ${id}` : name, m, id, rig: (m.parts[m.types[0].id][id] as unknown as { rig: CutoutRig }).rig });

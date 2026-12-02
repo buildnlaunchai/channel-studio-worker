@@ -143,9 +143,10 @@ voice-only narrator. With `voice` mode the narrator speaks and the people act on
 
 **The people on screen** (contracts 25–28; `CLAUDE.md` › People on screen):
 every person is a cast member (`<LibraryRig>` / `<LibraryActor>` with
-`castActor`, only its own actions from `characters.json`), a Look figure, a
-silhouette or off screen. A Character always wins over a figure; a Look that
-says "voice only" is never drawn; a speaking cast member is seen when it
+`castActor`, only its own actions from `characters.json`), a Repertory
+character, a person Claude designs, or off screen (never the same character twice
+in one shot; a silhouette only as an art choice). A Look that says "voice only"
+is never drawn; a speaking cast member is seen when it
 speaks, with `lipSync={lipSyncFor(line, fps, start)}`. Someone the story
 needs who is not in the cast is never a reason to stop: MAIN or SIDE, the
 library searched first, then OpenAI or Freestyle, exactly as
@@ -156,8 +157,7 @@ MAIN draft made with Freestyle); design in the channel's family style
 (`python3 tools/characters.py family $W/characters.json --out
 $W/family.json`), `tools/character_build.py draft`, `bin/hub
 character_draft`, then fetch the cast again and name their key. A Guide cast
-member with no Character is designed the same way; the Look figure is the
-last fallback. Supporting roles and crowds: `CLAUDE.md` › Supporting roles: one switch.
+member with no Character is designed the same way. Supporting roles and crowds: `CLAUDE.md` › Who draws the people.
 
 ## 3. Voice and sound
 

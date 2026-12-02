@@ -502,13 +502,15 @@ character for is designed and rigged as below.
 
 Every person on screen is **a member of the channel's cast**, drawn with
 `<LibraryRig>` from `kits/libraries/` (never a person from a reference or a
-look's frames), **a Look figure** (Reference mode only, below), **a
-silhouette**, or **off screen**. The cast lives in the Hub (Studio ›
+look's frames), **a Repertory character** (when the channel uses it), **a
+person Claude designs** (`appearance: new`), or **off screen** (`CLAUDE.md` ›
+People on screen: only Caparison rigs, built characters and Claude's designs; never
+the same character twice in one shot; a silhouette only as an art choice). The cast lives in the Hub (Studio ›
 Characters), not in a kit:
 
 ```bash
 python3 tools/characters.py fetch <channel_id> --out work/<ep>/characters.json   # once per stage that plans or draws people
-python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --out work/<ep>/characters.json   # Reference mode: + Look figures
+python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --out work/<ep>/characters.json   # Reference mode: + needs_design (Guide cast with no Character)
 ```
 
 - It answers each cast member's `key`, name, role, library, exact parts,
@@ -518,7 +520,8 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
   worker does not have: update the worker repo, then Retry."
 - **Plan** names who is in each scene: `scenes[].characters[]` =
   `{name, acting, cast: "<key>"}` for a cast member, or `{name, acting,
-  appearance: "silhouette" | "off_screen", role}` for someone who is not
+  appearance: "repertory" | "new" | "off_screen", role}` for someone who is not
+  (`"silhouette"` only with `art_choice`: why the shot wants a shadow)
   (no installed library has back views, so no `from_behind`). Before
   `save_plan`: `python3 tools/characters.py people work/plan/plan.json
   --cast work/<ep>/characters.json` must exit 0.
@@ -606,8 +609,8 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
   yourself and never look for its key.
 - **A Guide cast member with no Character** (Studio samples, Reference
   mode): design it the same way (Freestyle, a draft) so it is a real rig with
-  Rhubarb mouths; the Look figure (`figures`) is only the last fallback when
-  the design fails twice. "Voice only" is never drawn.
+  Rhubarb mouths; when the design fails twice, draw them in code yourself in
+  the Guide's style. "Voice only" is never drawn.
 - **Lip sync** (contract 28): `tools/eleven_tts.py run` runs Rhubarb on
   every line after the voice is made (`clips.json` → `mouth`, A–H and X);
   draw every speaking person with `lipSync={lipSyncFor(line, fps,
@@ -639,29 +642,14 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
   move): add the hold, or say in the scene why not. Animation passes the
   video's props: `castActor(cast, key, moves, heldProps)` with one
   `HeldProp` per named prop (`{node, size}`), the same design in every shot.
-- **Crowds and passers-by** (hub batch 5): a scene with background people
-  says so: `crowd: {mode: "extras" | "silhouettes", count: 1-12}` — the
-  channel's Crowds setting (`get_episode` → `channel.crowds`) is the default.
-  Extras are the shared generic people (`kits/libraries/background-people`), drawn in
-  this channel's style: `python3 tools/extras.py channel work/characters.json
-  --out work/extras` (built once per style; register its `library` like a
-  built character), then `extrasActor(library, key, moves)` per person
-  (`extrasCrowd(library, count, seed)` picks different ones). A single
-  passer-by is `appearance: "extra"` (optionally `extra: "<key>"`); an Extra
-  never speaks and is never a cast member.
-- **Look figures** (a Reference-mode video; a standard video has no Guide
-  cast): a Guide cast member (`get_episode.guide.cast`) who speaks or is on
-  screen and has **no Character** is drawn in code from its **Look**, age
-  and role, in the Guide's style (palette, outline, flat or shaded):
-  `fetch --guide` writes one spec per such member into `characters.json` →
-  `figures` (`tools/look_figures.py`). A Character with the same key or
-  name always wins; a Look that says **voice only** is never drawn (it is
-  in `figures_skipped`, off screen). Plan names a figure with `{name,
-  acting, guide_cast: "<guide key>"}` (or its name); a speaking cast member
-  is seen when it speaks; it may move like anyone, with its own actions
-  (`point`, `wave`, `think`, `explain`, `cross_arms` when its hands are
-  free, `jump`). It is never proposed as a new Character by this video.
-  What a figure cannot show (`unshown`) goes in the stage note.
+- **Crowds and passers-by**: a scene with background people says so:
+  `crowd: {mode: "repertory" | "claude", count: 1-12}`: different Repertory
+  characters (when the channel uses the Repertory), else different people you
+  design (`appearance: new` each, every one its own design). Never copies of one
+  character. `"silhouettes"` only with `crowd.art_choice` (why the shot wants
+  shadows). The shared Extras and the Look figures are gone: a Guide cast member
+  with no Character is in `characters.json` → `needs_design` and is designed by
+  you (`appearance: new`).
 - **Plan check** runs the same `people` check and fixes the plan, never the cast.
 - **Doors and walking shots in the plan** (hub batch 3): a scene where
   someone opens a door lists it (`scenes[].doors: [{at_s, id}]`, at the
@@ -675,14 +663,9 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
   word times (`speechFromWords`), poses only from the member's own list.
   A person with `motion` is `<LibraryActor {...castActor(cast, key,
   movesFromPlan(person.motion, fps, scene.start_s), heldProps)} stageWidth floorY
-  height />` (a silhouette: `{...silhouette(lib)} moves={…}`); the floor is
-  the set's floor line. A Look figure is `<FigureRig {...castFigure(cast,
-  key, pose)} speech={…} height />` or `<FigureActor {...figureActor(cast,
-  key, moves)} stageWidth floorY height />`; `person(cast, key)` /
-  `personActor` pick the Character or the figure. Every shot reads the same
-  `characters.json`, so a figure looks the same in every shot; `figureHead`
-  frames a close-up. A kit's own drawn characters are not used for people
-  any more.
+  height />` (a silhouette, only as an art choice: `{...silhouette(lib)} moves={…}`); the floor is
+  the set's floor line. Every shot reads the same `characters.json`, so a
+  person looks the same in every shot.
 - When a cast member speaks, its `voice` is used (else the DNA's or Guide's
   voice for the same key). The libraries' credit lines may go into the
   publish kit's description with the other credits.

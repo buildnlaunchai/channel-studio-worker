@@ -233,10 +233,10 @@ def _skinlike(rgb):
 
 
 def restyle_piece(rgba, style):
-    """A piece in the channel's style (tools/extras.py's family style: line, ink, palette): its outline (the darkest
+    """A piece in the channel's style (tools/family_style.py: line, ink, palette): its outline (the darkest
     pixels) in the channel's ink, each clothing color moved to the nearest palette color (extras._nearest; skin,
     near-black and near-white kept). Float RGBA."""
-    import extras
+    import family_style as extras
     a = np.array(rgba, dtype=np.float64, copy=True)
     if a.max() > 1.0 + 1e-6:
         a /= 255.0
@@ -265,16 +265,16 @@ def restyle_piece(rgba, style):
 
 
 def style_of_cast(cast, built_root=None):
-    """The channel's family style, exactly as the Extras take it (tools/extras.py channel)."""
+    """The channel's family style, (tools/family_style.py)."""
     import characters as ch
-    import extras
+    import family_style as extras
     return extras.style_of(ch.family(cast, built_root))
 
 
 def restyle_character(folder, style, out_root):
     """A downloaded Repertory character (its built library folder) -> a copy in the channel's style under a new library
     id built-rs<style>-…, cached by the style (the same style again is not redone). -> (folder, library id)."""
-    import extras
+    import family_style as extras
     with open(os.path.join(folder, "parts.json"), encoding="utf-8") as fh:
         m = json.load(fh)
     lid = re.sub(r"[^a-z0-9-]", "", f"built-rs{extras.style_hash(style)[:6]}-{m['library'][len('built-'):]}")[:40].rstrip("-")

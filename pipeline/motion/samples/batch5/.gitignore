@@ -1,4 +1,0 @@
-# the proof's inputs are copied in by render.sh (built characters, backgrounds); outputs go to out/natural-walk/
-public/
-node_modules
-.bundle/

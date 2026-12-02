@@ -1,155 +1,24 @@
 {
- "about": "Seed data for the Hub (yt_channel_hub_v26.sql inserts the same values, with the seed_key dit/<key>; yt_channel_hub_v27.sql adds Mira Hale, the lead): the Department of Impossible Things cast that used to live in kits/dit/rigs/cast.json. After the seed, the Hub is the only source: runs read a channel's characters with bin/hub channel_characters. tools/tests use this file as the Hub's answer.",
- "channel_name": "Department of Impossible Things",
- "characters": [
-  {
-   "key": "mira",
-   "name": "Mira Hale",
-   "role": "rookie field agent",
-   "library": "caparison-rigs",
-   "parts": {
-    "character": "mira-hale",
-    "view": "three-quarter"
-   },
-   "poses": {},
-   "expression": null,
-   "tint": null,
-   "seed": 7,
-   "flip": false,
-   "sway": 1,
-   "voice": null,
-   "notes": "The lead: the Department's rookie field agent. Mustard trench coat, teal shirt, burgundy tie, ID badge, clipboard. Our own cut-out rig: a real walk, gestures (point, open palm, fist, write on the clipboard, hand on hip), blinks, expressions and lip sync; front and three-quarter views."
-  },
-  {
-   "key": "agent",
-   "name": "Field agent",
-   "role": "agent",
-   "library": "open-peeps",
-   "parts": {
-    "pose": "standing/crossed-arms-2",
-    "head": "short-2",
-    "face": "driven",
-    "facial_hair": "chin",
-    "accessory": "none"
-   },
-   "poses": {
-    "pose": [
-     "standing/crossed-arms-2",
-     "standing/pointing-finger-2",
-     "standing/resting-2",
-     "standing/robot-dance-2"
-    ]
-   },
-   "expression": null,
-   "tint": null,
-   "seed": 11,
-   "flip": false,
-   "sway": 1,
-   "voice": null,
-   "notes": "Black long-sleeve, light trousers, chin beard, determined brows. Four poses in the same outfit. (No dark glasses: they would hide every blink.)"
-  },
-  {
-   "key": "scientist",
-   "name": "Staff scientist",
-   "role": "scientist",
-   "library": "open-peeps",
-   "parts": {
-    "pose": "standing/resting-1",
-    "head": "gray-medium",
-    "face": "smile",
-    "facial_hair": "none",
-    "accessory": "glasses-3"
-   },
-   "poses": {
-    "pose": [
-     "standing/resting-1",
-     "standing/pointing-finger-1",
-     "standing/crossed-arms-1",
-     "standing/robot-dance-1"
-    ]
-   },
-   "expression": null,
-   "tint": "#E4F2EE",
-   "seed": 23,
-   "flip": false,
-   "sway": 1,
-   "voice": null,
-   "notes": "Light long-sleeve (reads as a lab top), dark trousers, gray hair, glasses, mint paper tint. Four poses in the same outfit."
-  },
-  {
-   "key": "guard",
-   "name": "Security guard",
-   "role": "guard",
-   "library": "open-peeps",
-   "parts": {
-    "pose": "standing/shirt-4",
-    "head": "flat-top",
-    "face": "tired",
-    "facial_hair": "moustache-5",
-    "accessory": "none"
-   },
-   "poses": {
-    "pose": [
-     "standing/shirt-4"
-    ]
-   },
-   "expression": null,
-   "tint": "#E2E7F3",
-   "seed": 37,
-   "flip": false,
-   "sway": 1,
-   "voice": null,
-   "notes": "Dark button shirt, flat top, moustache, pale blue tint. One pose (the outfit has no other)."
-  },
-  {
-   "key": "clerk",
-   "name": "Records clerk",
-   "role": "clerk",
-   "library": "open-peeps",
-   "parts": {
-    "pose": "standing/shirt-3",
-    "head": "bun",
-    "face": "blank",
-    "facial_hair": "none",
-    "accessory": "glasses-5"
-   },
-   "poses": {
-    "pose": [
-     "standing/shirt-3"
-    ]
-   },
-   "expression": null,
-   "tint": "#F5EAD6",
-   "seed": 41,
-   "flip": false,
-   "sway": 1,
-   "voice": null,
-   "notes": "Light button shirt, dark trousers, bun, round glasses, manila tint. One pose."
-  },
-  {
-   "key": "civilian",
-   "name": "Civilian",
-   "role": "civilian",
-   "library": "open-peeps",
-   "parts": {
-    "pose": "standing/walking-1",
-    "head": "long-curly",
-    "face": "cute",
-    "facial_hair": "none",
-    "accessory": "none"
-   },
-   "poses": {
-    "pose": [
-     "standing/walking-1"
-    ]
-   },
-   "expression": null,
-   "tint": "#F6E2DE",
-   "seed": 53,
-   "flip": false,
-   "sway": 1,
-   "voice": null,
-   "notes": "Light tee, dark trousers, long curly hair, warm tint. One pose (walking)."
-  }
- ]
+  "about": "Seed data for the Hub (yt_channel_hub_v26.sql inserts the same values, with the seed_key dit/<key>; yt_channel_hub_v27.sql adds Mira Hale, the lead): the Department of Impossible Things cast that used to live in kits/dit/rigs/cast.json. After the seed, the Hub is the only source: runs read a channel's characters with bin/hub channel_characters. tools/tests use this file as the Hub's answer.",
+  "channel_name": "Department of Impossible Things",
+  "characters": [
+    {
+      "key": "mira",
+      "name": "Mira Hale",
+      "role": "rookie field agent",
+      "library": "caparison-rigs",
+      "parts": {
+        "character": "mira-hale",
+        "view": "three-quarter"
+      },
+      "poses": {},
+      "expression": null,
+      "tint": null,
+      "seed": 7,
+      "flip": false,
+      "sway": 1,
+      "voice": null,
+      "notes": "The lead: the Department's rookie field agent. Mustard trench coat, teal shirt, burgundy tie, ID badge, clipboard. Our own cut-out rig: a real walk, gestures (point, open palm, fist, write on the clipboard, hand on hip), blinks, expressions and lip sync; front and three-quarter views."
+    }
+  ]
 }

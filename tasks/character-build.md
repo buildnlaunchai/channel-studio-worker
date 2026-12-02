@@ -108,8 +108,7 @@ what to do): the Hub shows the idea as "Fix needed" with those exact words.
   **Regenerate** (`attempt` > 1): a NEW design — a different silhouette,
   face and clothes details within the same Look; `previous` lists what was
   made before. If two designs in a row fail the check, the build fails with
-  the reason; only then is the old template figure (a Look figure,
-  `tools/look_figures.py`) the last fallback for videos.
+  the reason; videos then draw that person in code in the Guide's style.
 
 ## An edit of an approved character (`build.edit`, v34)
 

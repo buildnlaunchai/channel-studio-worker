@@ -54,7 +54,7 @@ class Tagging(unittest.TestCase):
         cast = {"characters": [], "credits": []}
         rep = ch.check_people(plan(
             [{"name": "Mrs. Okafor", "acting": "knocks", "appearance": "new", "role": "landlady", "importance": "main", "aliases": ["landlord"]},
-             {"name": "Passers-by", "acting": "walk past", "appearance": "silhouette", "role": "crowd"}],
+             {"name": "Passers-by", "acting": "walk past", "appearance": "silhouette", "role": "crowd", "art_choice": "shadows only, at night"}],
             [{"name": "Mrs. Okafor", "acting": "shouts", "appearance": "new", "role": "landlady", "speaks": True}]), cast)
         self.assertEqual(len(rep["designs_needed"]), 1)
         d = rep["designs_needed"][0]

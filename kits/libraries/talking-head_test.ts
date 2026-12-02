@@ -15,12 +15,11 @@ import gus from './testdata/gus.parts.json' with { type: 'json' };
 import rico from './testdata/rico.parts.json' with { type: 'json' };
 import desmond from './testdata/desmond.parts.json' with { type: 'json' };
 import pepper from './testdata/pepper.parts.json' with { type: 'json' };
-import extras from './background-people/parts.json' with { type: 'json' };
 
 const M = (x: unknown) => x as unknown as RigManifest;
 type Who = { name: string; m: RigManifest; id: string };
 const people: Who[] = [];
-for (const [name, j] of Object.entries({ mira, gus, rico, desmond, pepper, extras })) {
+for (const [name, j] of Object.entries({ mira, gus, rico, desmond, pepper })) {
     const m = M(j);
     for (const id of Object.keys(m.parts[m.types[0].id])) people.push({ name: name === 'extras' ? `extra ${id}` : name, m, id });
 }

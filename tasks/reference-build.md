@@ -87,7 +87,7 @@ Everything below still applies; the note decides these four things (it wins over
   `look` describes them in this style (shapes, colours from the Palette, clothes, one prop). Then
   `bin/hub quick_cast_add episode_id=$EP people=@$W/quick-cast.json`, `bin/hub get_episode episode_id=$EP >
   work/episode.json` again and redo the snapshot: the video is now pinned to the Guide with these people. They
-  are drawn as Look figures (`<FigureRig>`) in the style; never parts sheets or rigs. Their voices are made as
+  are designed by Claude in the style (`appearance: new`); never parts sheets. Their voices are made as
   for any cast member without one.
 - **Shape:** "VERTICAL 9:16" means the whole video is 1080 × 1920: give the kit a vertical composition with the
   same theme, compose every scene for a phone (no reframed 16:9), `SafeBox` for text and `ShortsCaptions` (word by
@@ -123,14 +123,13 @@ Everything below still applies; the note decides these four things (it wins over
   On screen item below. Never a video with nobody on screen because the cast is empty or voice-only.
 - **On screen** (contract 25): `python3 tools/characters.py fetch
   <channel_id> --guide $W/episode.json --out $W/characters.json`; every
-  person shown is a cast member drawn with `<LibraryRig>`, a **Look
-  figure** (a Guide cast member with no Character, drawn from its Look:
-  `guide_cast` in the plan, `<FigureRig>`; never one whose Look says voice
-  only), a silhouette or off screen (`tasks/production-worker.md` ›
-  Characters: the channel's cast), and a role that repeats is proposed with
-  `character_propose`. Contract 28: a new person the story needs is designed
+  person shown is a cast member drawn with `<LibraryRig>`, a Repertory
+  character, a person Claude designs (`appearance: new`; never one whose Look
+  says voice only) or off screen (`tasks/production-worker.md` › Characters:
+  the channel's cast); never the same character twice in one shot, a
+  silhouette only as an art choice. Contract 28: a new person the story needs is designed
   in the family style and used at once as a draft, a Guide cast member with
-  no Character is designed (the Look figure is the last fallback), and every
+  no Character is designed by Claude, and every
   speaking person's mouth follows `lipSyncFor(line, fps, start)` (Rhubarb,
   else word times) — `tasks/production-worker.md` › New characters in a
   script, Lip sync.

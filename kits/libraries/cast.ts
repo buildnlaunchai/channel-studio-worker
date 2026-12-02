@@ -16,7 +16,7 @@
 // the Character when there is one (it always wins), else the figure.
 import type { FigureActorProps, FigureRigProps, LibraryActorProps, LibraryRigProps } from './LibraryRig';
 import { getLibrary, libraryIds, registerCast } from './LibraryRig';
-import { RigError, characterActions, characterProblems, gaitStyleFromText, isFrames, isRig, rand, type GaitStyle, type HeldProp, type Move, type PoseKey, type RigManifest } from './rig-core';
+import { RigError, characterActions, characterProblems, gaitStyleFromText, isFrames, isRig, type GaitStyle, type HeldProp, type Move, type PoseKey, type RigManifest } from './rig-core';
 import { FIGURE_POSES, figureManifest, figurePoses, type FigureSpec } from './look-figure';
 
 export type CastCharacter = {
@@ -222,36 +222,6 @@ export const personActor = (cast: Cast, key: string, moves: Move[]):
 };
 
 export { FIGURE_POSES };
-
-// ---- hub batch 5: the shared Extras (generic background people; tools/extras.py) ----
-
-/** The Extras library a video uses: the channel-style one tools/extras.py channel built (registered like a built
- *  character, `built-extras-<style>`), else the shared neutral one — found by the library's `extras` flag, never by
- *  name (libraries are data). */
-export const extrasLibrary = (): string => {
-    const ids = libraryIds().filter((id) => getLibrary(id).extras === true);
-    const built = ids.find((id) => id.startsWith('built-'));
-    if (built) return built;
-    if (!ids.length) throw new RigError('extras: no Extras library is installed (python3 tools/extras.py library)');
-    return ids[0];
-};
-
-/** <LibraryActor> props for one Extra (a crowd, a passer-by; never a cast member, never speaks). */
-export const extrasActor = (library: string, key: string, moves: Move[]): Omit<LibraryActorProps, 'stageWidth' | 'floorY' | 'height'> => {
-    const m = getLibrary(library);
-    const id = m.types[0].id;
-    if (!m.parts[id] || !m.parts[id][key]) throw new RigError(`extras: no "${key}" in ${library} (it has: ${Object.keys(m.parts[id] || {}).join(', ')})`);
-    let seed = 1;
-    for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
-    return { library, parts: { [id]: key, view: 'three-quarter' }, moves, seed };
-};
-
-/** `count` Extras for a crowd, all different while there are enough, the same for the same seed. */
-export const extrasCrowd = (library: string, count: number, seed = 0): string[] => {
-    const m = getLibrary(library);
-    const keys = Object.keys(m.parts[m.types[0].id] || {}).sort((a, b) => rand(`${seed}:${a}`) - rand(`${seed}:${b}`));
-    return Array.from({ length: Math.max(0, count) }, (_, i) => keys[i % keys.length]);
-};
 
 // ---- ERP v44: the shared Repertory (tools/repertory.py fetch → repertory.json) ----
 
