@@ -46,6 +46,7 @@ few shots could finish without them, and Render found only the older source.)
 Exit 0 = finished ok; 4 = the stage was failed (the message is printed).
 """
 import argparse
+import datetime
 import glob
 import hashlib
 import io
@@ -264,7 +265,7 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
     # (OFF, or an SFX-only round: nothing is checked, nothing changes)
     if source and not sfx_only and os.path.isdir(source):
         import depth_look
-        g = depth_look.gate(source, episode)
+        g = depth_look.gate(source, episode, fix_flag=True)
         if not g["ok"]:
             return fail("Animation is not built in the channel's Look: 2.5D Depth: " + " ".join(g["problems"]),
                         "Retry Animation: build every scene on <DepthStage> with <DepthPlane>s, light the people with "
@@ -333,6 +334,58 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
             "artifacts": [{k: a[k] for k in ("part", "name", "url")} | {"bytes": len(a["data"])} for a in arts]}
 
 
+SOURCE_NOTE = re.compile(r"^Animation source: (\S+) \(round (\d+)[^)]*\)(.*)$", re.S)
+
+
+def _when(v):
+    try:
+        return datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+
+
+def finished_source(episode):
+    """The Animation source note this stage already made: of this card's round and written after the stage began
+    (stage_changed_at), so a stage that failed only at the hand-off (or whose run stopped after the upload) is not
+    built again. -> {"note", "urls"} or None."""
+    card = episode.get("card") or {}
+    began = _when(card.get("stage_changed_at") or episode.get("stage_changed_at"))
+    rnd = episode_round(episode)
+    best = None
+    for n in episode.get("notes") or []:
+        body = (n.get("body") or "").strip()
+        m = SOURCE_NOTE.match(body)
+        if not m or int(m.group(2)) != rnd or "SFX only" in body:
+            continue
+        at = _when(n.get("created_at"))
+        if began is None or at is None or at <= began:
+            continue
+        if best is None or at > best[0]:
+            urls = [m.group(1)] + re.findall(r"https?://\S+", m.group(3))
+            best = (at, {"note": body, "urls": urls})
+    return best[1] if best else None
+
+
+def resume(episode, run_id, note, hub_fn=None, head_fn=None):
+    """Finish a stage whose outputs are already on the Hub (finished_source): every file answers, then ONE
+    finish_stage ok=true. -> {"ok", "message"}; {"ok": False, "resumable": False} = build it as usual."""
+    hub_fn, head_fn = hub_fn or hub, head_fn or head
+    card = episode.get("card") or {}
+    eid = card.get("id") or episode.get("episode_id")
+    done = finished_source(episode)
+    if not done:
+        return {"ok": False, "resumable": False, "message": "No Animation source of this round was uploaded after "
+                "the stage began: build it as usual."}
+    gone = [u for u in done["urls"] if head_fn(u) in (None, 0)]
+    if gone:
+        return {"ok": False, "resumable": False, "message": "The earlier Animation source is not all on the Hub ("
+                + ", ".join(gone) + "): build it as usual."}
+    final = (f"{note} The outputs were already uploaded by the earlier run (round {episode_round(episode)}, "
+             f"{len(done['urls'])} files checked on the Hub); only the hand-off finished now.")
+    hub_fn("finish_stage", {"episode_id": eid, "run_id": run_id, "ok": True, "note": final[:2000]})
+    return {"ok": True, "resumable": True, "message": final}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -347,7 +400,17 @@ def main(argv=None):
     f.add_argument("--stems")
     f.add_argument("--sfx-only", action="store_true")
     f.add_argument("--legacy", action="store_true", help="a card with no final plan (no shots files)")
+    r = sub.add_parser("resume", help="finish a stage whose outputs an earlier run of it already uploaded")
+    r.add_argument("--episode", required=True)
+    r.add_argument("--run", required=True)
+    r.add_argument("--note", default="Animation done.")
     a = ap.parse_args(argv)
+    if a.cmd == "resume":
+        with open(a.episode) as fh:
+            ep = json.load(fh)
+        res = resume(ep.get("result", ep), a.run, a.note)
+        print(json.dumps(res, indent=1, ensure_ascii=False))
+        return 0 if res["ok"] else 5
     with open(a.episode) as fh:
         ep = json.load(fh)
     ep = ep.get("result", ep)

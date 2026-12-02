@@ -1444,6 +1444,11 @@ adds the `Music:` credit block from `log_music_use`.
 
 ### Animation
 
+**Already built?** First, before anything else in this stage: `python3 tools/handoff.py resume --episode
+work/episode.json --run $RUN --note "<what was made>"`. Exit 0 = an earlier run of this stage already uploaded this
+round's Animation source after the stage began (it failed or stopped only at the hand-off): the stage is finished,
+build nothing. Exit 5 = build as below.
+
 **Cards with a final plan** (`plan.final` set): follow its **story** exactly:
 its scenes, energy, on-screen text (exact words), SFX cues and timing. Its
 **visuals** are where you start, not where you stop (Quality unlock): you

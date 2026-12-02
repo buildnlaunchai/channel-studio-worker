@@ -223,3 +223,31 @@ class BinHubContract19(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Resume(unittest.TestCase):
+    def ep(self, notes, began="2026-12-02T02:18:50+00:00", rnd=0):
+        return {"card": {"id": "e1", "stage_changed_at": began, "review_round": rnd}, "notes": notes}
+
+    def test_finishes_with_the_uploaded_source(self):
+        n = {"body": "Animation source: https://x/a.tar.gz (round 0) · shots: https://x/s.tar.gz",
+             "created_at": "2026-12-02T02:20:38+00:00"}
+        calls = []
+        r = handoff.resume(self.ep([n]), "run1", "Build done.", hub_fn=lambda t, a: calls.append((t, a)),
+                           head_fn=lambda u: 100)
+        self.assertTrue(r["ok"])
+        self.assertEqual(calls[0][0], "finish_stage")
+        self.assertTrue(calls[0][1]["ok"])
+
+    def test_an_older_source_is_built_again(self):
+        n = {"body": "Animation source: https://x/a.tar.gz (round 0)", "created_at": "2026-12-01T00:00:00+00:00"}
+        r = handoff.resume(self.ep([n]), "run1", "x", hub_fn=lambda t, a: None, head_fn=lambda u: 100)
+        self.assertFalse(r["resumable"])
+
+    def test_other_round_or_missing_file_is_built_again(self):
+        n = {"body": "Animation source: https://x/a.tar.gz (round 1)", "created_at": "2026-12-02T03:00:00+00:00"}
+        self.assertFalse(handoff.resume(self.ep([n]), "r", "x", hub_fn=lambda t, a: None,
+                                        head_fn=lambda u: 100)["resumable"])
+        n = {"body": "Animation source: https://x/a.tar.gz (round 0)", "created_at": "2026-12-02T03:00:00+00:00"}
+        self.assertFalse(handoff.resume(self.ep([n]), "r", "x", hub_fn=lambda t, a: None,
+                                        head_fn=lambda u: None)["resumable"])

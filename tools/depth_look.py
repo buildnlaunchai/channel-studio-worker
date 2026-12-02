@@ -276,13 +276,17 @@ def project_uses(project):
     return found
 
 
-def gate(project, doc):
+def gate(project, doc, fix_flag=False):
     """Before a render: Look: 2.5D Depth OFF -> always ok (nothing changes). ON -> the project draws its scenes on the
-    depth stage, lights its characters and uses the depth finish, and its switch file says on."""
+    depth stage, lights its characters and uses the depth finish, and its switch file says on. fix_flag: a project
+    that is built on the depth stage but has no switch file gets it written here (it only mirrors the channel's
+    switch), instead of failing a finished build for it."""
     on = look_of(doc)
     if not on:
         return {"ok": True, "on": False, "missing": []}
     used = project_uses(project)
+    if fix_flag and used & {"DepthSpace", "DepthStage"}:
+        write_project_flag(project, True)
     if "DepthSpace" in used:   # Snowy Studio: the real camera (space.tsx); people may be drawn without <LitFigure>
         missing = [u for u in ("DepthSpace", "DepthFinish") if u not in used]
     else:
