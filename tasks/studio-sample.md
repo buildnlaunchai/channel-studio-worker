@@ -99,6 +99,18 @@ below) with everything reusable in the kit and the sample's scenes in `src/this-
 - **The idea:** the person's `idea` when given; else pick a topic the channel
   would really make (its basics, style, cast, rules, the golden recipe's
   subject), with a plain title of at most 120 characters.
+  **A sample shows ACTION** (3 Dec 2026): with no idea given, pick ONE story
+  moment where something physically happens on screen (a machine explodes, a
+  door is broken down, armor is forged and catches fire, a chase), in 1–2
+  places, with 2 people who react to each other — never a montage of portraits
+  or a life summary. Draw the event with the story blocks (`story.tsx`), give
+  every shot an action and an expression, and frame people: feet in wide and
+  full shots, sized to the set's floor (`placeOn`), not centred in every shot.
+- **Sets:** the sample's own `options.set_maker` (not `channel`) is an admin's
+  test of a set maker: run `place_plates.py find … --set-maker <it> --sample
+  $SAMPLE --fresh` for every place, so its sets are NEW (at most 3 places), made
+  by that maker, never a kept or older place. Otherwise as in CLAUDE.md (kept
+  places, else new with the channel's set maker).
 - Write **only the first ~30 s**: the hook and its first beat, as the video
   would really open, in American English. Hook timings from the hook owner
   (first line by `first_voice_s`, the hook ending by about `hook_end_s`), line

@@ -43,7 +43,8 @@ const clean = (s: string) => s.replace(/[^a-zA-Z0-9]/g, '');
 /** The scene's light on standing things: a rim of `rim` color on the side the light comes from (a lamp, the moon, a
  *  window), and a soft contact shadow on the floor. Default: a soft warm rim from the left. `null` rim = no rim. */
 export type SpaceLighting = { rim?: string | null; side?: 'left' | 'right'; strength?: number; shadow?: number };
-const DEFAULT_LIGHT: Required<SpaceLighting> = { rim: 'rgba(255, 228, 190, 0.85)', side: 'left', strength: 1, shadow: 0.55 };
+// 3 Dec 2026: a thin edge only (the old glow read as a cut-out sticker); raise strength for a strong back light.
+const DEFAULT_LIGHT: Required<SpaceLighting> = { rim: 'rgba(255, 228, 190, 0.6)', side: 'left', strength: 0.5, shadow: 0.55 };
 
 /** A rim light as stacked drop shadows: a crisp edge plus a soft glow on the lit side (it follows the drawing's own
  *  alpha, so it works on any person or prop drawn in code). */
@@ -51,7 +52,9 @@ const rimFilter = (l: Required<SpaceLighting>, size: number) => {
     if (!l.rim || l.strength <= 0) return '';
     const dir = l.side === 'right' ? 1 : -1;
     const px = Math.max(1.5, Math.min(5, size / 140)) * l.strength;
-    return `drop-shadow(${(dir * px).toFixed(1)}px ${(-px * 0.4).toFixed(1)}px 0 ${l.rim}) drop-shadow(${(dir * px * 2.2).toFixed(1)}px 0 ${(px * 3).toFixed(1)}px ${l.rim})`;
+    const edge = `drop-shadow(${(dir * px).toFixed(1)}px ${(-px * 0.4).toFixed(1)}px 0 ${l.rim})`;
+    // the soft glow only for a strong back light (strength ≥ 0.8)
+    return l.strength >= 0.8 ? `${edge} drop-shadow(${(dir * px * 2.2).toFixed(1)}px 0 ${(px * 3).toFixed(1)}px ${l.rim})` : edge;
 };
 
 export type DepthSpaceProps = {
@@ -100,7 +103,7 @@ export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, 
     const uid = 'sp' + clean(useId());
     const D = dur ?? durationInFrames;
     const t = D > 1 ? frame / (D - 1) : 0;
-    const base: SpaceCam = { ...restCam(width), focusZ: focus?.z ?? 0, aperture: focus === null ? 0 : (focus?.aperture ?? 7) };
+    const base: SpaceCam = { ...restCam(width), focusZ: focus?.z ?? 0, aperture: focus === null ? 0 : (focus?.aperture ?? 4) };
     // the named moves, chained: each starts where the last one ended
     let cam = base;
     const list = (moves ?? (move ? [move] : [])).map((m) => (painted === 'depth' ? depthPlaceMove(m) : painted ? paintedMove(m) : m));
@@ -392,7 +395,7 @@ export const placeOn = (place: SpacePlace, fx: number, fy: number, width: number
     return { x: (fx - 0.5) * width * k, y: (fy - horizon) * height * k, z, scale: k };
 };
 const PLACE_Z: Record<string, number> = { far: 5200, sky: 5200, distant: 2200, mid: 2200, middle: 900, floor: 260, ground: 260, foreground: -520, fore: -520 };
-export const SpaceLocation: React.FC<{ place: SpacePlace; base: string; mode?: 'painting' | 'plates'; z?: number; soft?: number; life?: boolean }> = ({ place, base, mode = 'painting', z: zPaint = 1400, soft = 1.2, life = true }) => {
+export const SpaceLocation: React.FC<{ place: SpacePlace; base: string; mode?: 'painting' | 'plates'; z?: number; soft?: number; life?: boolean }> = ({ place, base, mode = 'painting', z: zPaint = 1400, soft = 0, life = true }) => {
     const st = useSpace();
     if (!st) return null;
     const url = (f: string) => `${base.replace(/\/+$/, '')}/${f}`;
@@ -420,7 +423,7 @@ export const SpaceLocation: React.FC<{ place: SpacePlace; base: string; mode?: '
     if (mode === 'painting') {
         // ONE picture at one depth behind the people: its plates stacked back into the painting, never pulled apart (a
         // painting has nothing painted behind its walls and tables, so split plates tear on any move). No fog (the
-        // painting has its own light), a soft lens so people stand out. Overscan 5 % a side (PLACE_BOX). Use
+        // painting has its own light), sharp (3 Dec 2026: the soft lens blurred the whole place; soft={1} only on purpose). Overscan 5 % a side (PLACE_BOX). Use
         // <DepthSpace painted>. Without depth layers (tools/place_depth.py make) the place is flat: run it.
         return (
             <>

@@ -177,18 +177,51 @@ def budget(channel_id, episode=None, sample=None, hub_fn=None):
         return {"error": str(e)[:80]}
 
 
-def find(channel_id, name, words="", key=None, hub_fn=None, episode=None, sample=None):
+def made_for(episode=None, sample=None):
+    """Hub 046: the video or sample a new place is made for ('episode:<id>' | 'sample:<id>')."""
+    return f"episode:{episode}" if episode else f"sample:{sample}" if sample else None
+
+
+def reusable(locations, episode=None, sample=None, fresh=False):
+    """Hub 046 (3 Dec 2026): every video makes its own sets. Reused: the places a person KEPT (pinned) and the ones made
+    earlier for THIS video or sample (the same place looks the same in every scene). fresh (an admin's Compare set
+    makers): only this sample's own. An older Hub without `pinned`: every place, as before."""
+    mine = made_for(episode, sample)
+    if not any("pinned" in L for L in locations):
+        return [] if fresh else list(locations)
+    return [L for L in locations if (mine and L.get("made_for") == mine) or (not fresh and L.get("pinned"))]
+
+
+def new_key(base, locations):
+    """A key for a new set that never lands on a kept place (the Hub refuses to overwrite one)."""
+    taken = {L.get("key") for L in locations if L.get("pinned")}
+    if base not in taken:
+        return base
+    for i in range(2, 100):
+        k = f"{base[:36]}_{i}"
+        if k not in taken:
+            return k
+    return f"{base[:30]}_{len(locations)}"
+
+
+SET_MAKERS = ("claude", "recraft_vector", "flux2", "nano_banana", "openai", "mix")
+
+
+def find(channel_id, name, words="", key=None, hub_fn=None, episode=None, sample=None, set_maker=None, fresh=False):
     hub_fn = hub_fn or _hub
     b = budget(channel_id, episode, sample, hub_fn)
     mode = b.get("openai_use") or "on"
+    every = _locations(channel_id, hub_fn)
     if mode == "off":   # Hub 041: no OpenAI pictures at all, not even a saved painted place
-        return {"status": "make", "maker": "claude", "openai_use": "off", "key": key or slug(name),
-                "reason": "OpenAI is off for this video: draw the place in code (2.5D Depth), never a painted place"}
-    L, score = match(name, words, _locations(channel_id, hub_fn), key)
+        return {"status": "make", "maker": "claude", "openai_use": "off", "key": new_key(key or slug(name), every),
+                "reason": "pictures are off for this video: draw the place in code (2.5D Depth), never a painted place"}
+    pool = every if mode == "saved" else reusable(every, episode, sample, fresh)
+    L, score = match(name, words, pool, key)
     if L:
         loc = L.get("location") or {}
-        res = {"status": "reuse", "key": L["key"], "name": L.get("name"), "score": round(score, 2), "location": L, "openai_use": mode}
-        painted = bool(loc.get("synthetic")) or (loc.get("source") or {}).get("maker") == "openai"
+        res = {"status": "reuse", "key": L["key"], "name": L.get("name"), "score": round(score, 2), "location": L, "openai_use": mode,
+               "kept": bool(L.get("pinned"))}
+        painted = bool(loc.get("synthetic")) or (loc.get("source") or {}).get("maker") in ("openai", "recraft_vector", "flux2", "nano_banana")
         if painted and not (loc.get("depth") or {}).get("layers"):
             res["needs_depth"] = True      # painted before depth existed: place_plates.py upgrade (no OpenAI, once)
         if painted and not (loc.get("life") or {}).get("spots"):
@@ -198,17 +231,29 @@ def find(channel_id, name, words="", key=None, hub_fn=None, episode=None, sample
                          + (f" --sample {sample}" if sample else "") + " (depth + a first "
                          "animation map, saved as its next version), then " + LIFE_TODO)
         return res
-    maker, reason = "claude", "the channel draws its places with Claude (Guide › Places)"
+    k = new_key(key or slug(name), every)
+    sm = set_maker if set_maker in SET_MAKERS else None
+    maker, reason = "claude", "the channel draws its sets with Claude (Guide › Pictures and sets)"
     if b.get("error"):
         reason = f"the Hub has no places switch yet ({b['error']})"
     elif mode == "saved":
-        reason = "OpenAI is on saved pictures only for this video: a new place is drawn in code"
+        reason = "pictures are on saved only for this video: a new place is drawn in code"
+    elif float(b.get("cap_usd") or 0) and float(b.get("cap_usd") or 0) - float(b.get("spent_usd") or 0) < 0.25:
+        reason = "the monthly picture limit is reached: draw it in code"
+    elif sm and sm not in ("claude", "mix"):
+        maker, reason = sm, f"the set maker is {sm}: make the still set with tools/set_maker.py, cut it, save it"
+    elif sm == "mix":
+        maker, reason = "mix", "you choose: a picture (tools/set_maker.py) for a big place, code for a simple one"
     elif b.get("places_maker") == "openai":
-        if float(b.get("cap_usd") or 0) - float(b.get("spent_usd") or 0) < 0.25:
-            reason = "the monthly OpenAI cap is reached"
-        else:
-            maker, reason = "openai", "the channel paints new places with OpenAI"
-    return {"status": "make", "maker": maker, "key": key or slug(name), "reason": reason, "closest": round(score, 2), "openai_use": mode}
+        maker, reason = "openai", "the channel paints new places with OpenAI"
+    res = {"status": "make", "maker": maker, "key": k, "reason": reason, "closest": round(score, 2), "openai_use": mode,
+           "made_for": made_for(episode, sample)}
+    if maker not in ("claude", "mix", "openai"):
+        mf = f" --episode {episode}" if episode else f" --sample {sample}" if sample else ""
+        res["do"] = (f"python3 tools/set_maker.py make {channel_id} --maker {maker} --key {k} --prompt-file <prompt>{mf} "
+                     f"--out <kit>/public/places/{k}; place_cut.py cut; place_anim.py; "
+                     f"python3 tools/place_plates.py save {channel_id} --folder <kit>/public/places/{k}{mf}")
+    return res
 
 
 def _put(up, path):
@@ -249,7 +294,7 @@ def make(channel_id, key, name, words="", claim=None, brief=None, scene=None, ep
     note(sample, f"Place {name[:40]}: depth map")
     loc = deepen(folder, log)
     note(sample, f"Place {name[:40]}: saving")
-    saved, base, preview = save(channel_id, key, name, words, folder, hub_fn, put_fn, public)
+    saved, base, preview = save(channel_id, key, name, words, folder, hub_fn, put_fn, public, made=made_for(episode, sample))
     log(f"place {key}: painted with OpenAI (about ${img.get('cost_usd')}), saved as version {(saved or {}).get('version')}")
     return {"status": "made", "key": key, "base": f"locations/{key}", "files_base": base, "location": loc, "saved": saved,
             "cost_usd": img.get("cost_usd"), "folder": folder, "life_todo": LIFE_TODO}
@@ -301,7 +346,7 @@ def deepen(folder, log=print):
     return loc
 
 
-def save(channel_id, key, name, words, folder, hub_fn=None, put_fn=None, public=None):
+def save(channel_id, key, name, words, folder, hub_fn=None, put_fn=None, public=None, made=None):
     """Every file of a place folder uploaded into a new Hub folder, then location_save (the same key = a new version).
     -> (saved, files_base, preview_url)."""
     import uuid as _uuid
@@ -323,7 +368,7 @@ def save(channel_id, key, name, words, folder, hub_fn=None, put_fn=None, public=
         raise PlaceError("location.json was not uploaded")
     saved = hub_fn("location_save", {"channel_id": channel_id, "key": key, "name": name or loc.get("name") or key,
                                      "words": (words or loc.get("words") or "")[:300], "files_base": base, "location": loc,
-                                     "preview_url": preview})
+                                     "preview_url": preview, **({"made_for": made} if made else {})})
     if public:
         import shutil
         dest = os.path.join(public, "locations", key)
@@ -378,6 +423,8 @@ def main(argv=None):
         s.add_argument("--out")
         s.add_argument("--episode", help="the video (Hub 041: its own OpenAI choice)")
         s.add_argument("--sample", help="the Studio sample (Hub 041: its own OpenAI choice)")
+        s.add_argument("--set-maker", choices=SET_MAKERS, help="Hub 045: who makes a NEW set (has_work set_makers, or the sample's own)")
+        s.add_argument("--fresh", action="store_true", help="Hub 046: an admin's Compare set makers sample: reuse nothing but its own")
     m = sub.add_parser("make")
     m.add_argument("channel_id")
     m.add_argument("--key", required=True)
@@ -402,6 +449,8 @@ def main(argv=None):
     sv.add_argument("channel_id")
     sv.add_argument("--folder", required=True)
     sv.add_argument("--public")
+    sv.add_argument("--episode", help="Hub 046: the video this place was made for")
+    sv.add_argument("--sample", help="Hub 046: the sample this place was made for")
     sv.add_argument("--out")
     pr = sub.add_parser("prompt")
     pr.add_argument("--name", required=True)
@@ -419,7 +468,7 @@ def main(argv=None):
 
     try:
         if a.cmd == "find":
-            res = find(a.channel_id, a.name, a.words, a.key, episode=a.episode, sample=a.sample)
+            res = find(a.channel_id, a.name, a.words, a.key, episode=a.episode, sample=a.sample, set_maker=a.set_maker, fresh=a.fresh)
         elif a.cmd == "upgrade":
             try:
                 res = upgrade(a.channel_id, a.key, a.work, a.public, sample=a.sample)
@@ -433,7 +482,7 @@ def main(argv=None):
             with open(os.path.join(a.folder, "location.json"), encoding="utf-8") as fh:
                 loc = json.load(fh)
             saved, fb, _p = save(a.channel_id, loc.get("key") or os.path.basename(os.path.normpath(a.folder)), loc.get("name"),
-                                 loc.get("words"), a.folder, public=a.public)
+                                 loc.get("words"), a.folder, public=a.public, made=made_for(a.episode, a.sample))
             res = {"status": "saved", "key": loc.get("key"), "files_base": fb, "saved": saved}
         elif a.cmd == "prompt":
             look, _ = guide_look(load(a.guide) or {})
