@@ -441,8 +441,16 @@ class Runner:
             raise Exit(FAIL, f"No voiceover in the final mix: {speech.get('lines_voiced', 0)} of {speech.get('lines', 0)} lines are heard.",
                        suggestion="Make sample again; if it repeats, pick another voice.")
         if r.returncode != 0:
+            # the fix (a new mix or a new render) takes longer than the check's quiet limit: say so on the panel, as
+            # "building", so the Hub waits for it instead of stopping the sample
+            try:
+                self.progress("building", detail="Fixing what the check found, then rendering again")
+            except Exit as e:
+                if e.code == STOP:
+                    raise
             raise Exit(NEEDS, "A safety gate failed; fix it once (the mix: sound again; the picture: the project, then render) "
-                              "and check again: " + (r.stdout or "")[-600:], report=rep)
+                              "and check again. While you fix it, report every few minutes: python3 tools/sample_run.py step "
+                              f"{self.sample} building --detail \"Fixing …\". " + (r.stdout or "")[-600:], report=rep)
         return {"ok": True, "speech": speech, "seconds": rep.get("duration_s")}
 
     # ---- save / fail / stop
