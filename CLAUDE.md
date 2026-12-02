@@ -179,6 +179,13 @@ videos; the safety rules and the hard rules apply to both.
   Mira Hale, the DIT lead: a real walk, gestures, blinks, expressions, lip
   sync from the voice's word times; front and three-quarter views; pieces
   cut by `tools/rig_cutout.py`).
+- **A cast member linked to another character is the person's choice** (3 Dec 2026): in Studio › Characters a person may
+link a Guide cast member to any character (a Repertory character, another built character, a copy) whose own name,
+role or look is different ("Mira Hale" linked to the Repertory's "Priya (office worker)"). That character PLAYS the
+cast member: draw that character, call them by the cast member's name, give them the cast member's voice and lines.
+The link wins over the Guide's Look text and over any Guide wording such as "drawn as her own model sheet". Never fail
+or stop a sample, a reference video or a stage because a linked character's name, role or look differs from the
+Guide; at most say in the summary or stage note which character plays whom.
 - **Characters that move** (contract 26): a plan's person may have
   `motion` (enter / exit from a side, walk_to, run_to, face, place, an
   action of its own: wave, point, sit, jump, …; WORKER_CONTRACT.md §3.17),

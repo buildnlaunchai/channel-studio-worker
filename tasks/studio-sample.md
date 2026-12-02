@@ -169,7 +169,15 @@ MAIN draft made with Freestyle); design in the channel's family style
 (`python3 tools/characters.py family $W/characters.json --out
 $W/family.json`), `tools/character_build.py draft`, `bin/hub
 character_draft`, then fetch the cast again and name their key. A Guide cast
-member with no Character is designed the same way. Supporting roles and crowds: `CLAUDE.md` › Who draws the people.
+member with no Character is designed the same way.
+
+**A cast member linked to another character is the person's choice** (3 Dec 2026): in Studio › Characters a person may
+link a Guide cast member to any character (a Repertory character, another built character, a copy) whose own name,
+role or look is different ("Mira Hale" linked to the Repertory's "Priya (office worker)"). That character PLAYS the
+cast member: draw that character, call them by the cast member's name, give them the cast member's voice and lines.
+The link wins over the Guide's Look text and over any Guide wording such as "drawn as her own model sheet". Never fail
+or stop a sample, a reference video or a stage because a linked character's name, role or look differs from the
+Guide; at most say in the summary or stage note which character plays whom. Supporting roles and crowds: `CLAUDE.md` › Who draws the people.
 
 ## 3. Voice and sound
 

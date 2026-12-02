@@ -560,6 +560,13 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
   "<role> is in scenes S2 and S6" --out work/<ep>/propose.json` then `bin/hub
   character_propose @work/<ep>/propose.json` — and say so in the stage note.
   A person approves it in Studio › Characters; the next video can cast it.
+- **A cast member linked to another character is the person's choice** (3 Dec 2026): in Studio › Characters a person may
+link a Guide cast member to any character (a Repertory character, another built character, a copy) whose own name,
+role or look is different ("Mira Hale" linked to the Repertory's "Priya (office worker)"). That character PLAYS the
+cast member: draw that character, call them by the cast member's name, give them the cast member's voice and lines.
+The link wins over the Guide's Look text and over any Guide wording such as "drawn as her own model sheet". Never fail
+or stop a sample, a reference video or a stage because a linked character's name, role or look differs from the
+Guide; at most say in the summary or stage note which character plays whom.
 - **New characters in a script** (contract 28; contract 30 = hub batch 2,
   WORKER_CONTRACT.md §3.19 and §3.22): someone the story needs who is not in
   the cast is never a reason to stop. Snowy Studio: after the plan is saved, save who is on screen:
