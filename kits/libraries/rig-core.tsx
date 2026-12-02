@@ -1971,16 +1971,33 @@ export const frontGaitPose = (rig: CutoutRig, view: string, kind: Gait, step: nu
  */
 export const SMILE_MOUTHS = ['smile', 'grin', 'b', 'd', 'ee', 'wide', 'ah', 'shout', 'happy'];
 export const EXPRESSION_RULES: Record<string, { eye: string[]; brow: string[]; mouth: string[]; never?: string[]; brows: Pt }> = {
+    // 2 Dec 2026: the standard set every character can show (tools/rig_library.py STANDARD_EXPRESSIONS)
+    neutral: { eye: ['open', 'neutral'], brow: ['neutral'], mouth: ['x', 'rest', 'mbp'], brows: [0, 0] },
+    happy: { eye: ['happy', 'closed', 'open'], brow: ['happy', 'raised', 'neutral'], mouth: ['smile', 'b', 'grin'], brows: [0, -0.03] },
+    smile: { eye: ['happy', 'open'], brow: ['happy', 'neutral'], mouth: ['smile', 'b'], brows: [0, -0.02] },
+    sad: { eye: ['sad', 'half'], brow: ['worried', 'sad'], mouth: ['frown', 'sad', 'a'], never: SMILE_MOUTHS, brows: [0.03, -0.04] },
+    scared: { eye: ['wide', 'open'], brow: ['worried', 'surprised', 'raised'], mouth: ['shout', 'e', 'tense', 'a'], never: ['smile', 'grin', 'b'], brows: [0.05, -0.09] },
+    surprised: { eye: ['wide', 'open'], brow: ['surprised', 'raised'], mouth: ['shout', 'e', 'o', 'a'], never: ['smile', 'grin'], brows: [0, -0.1] },
+    shocked: { eye: ['wide', 'open'], brow: ['surprised', 'raised'], mouth: ['shout', 'e', 'o'], never: ['smile', 'grin'], brows: [0, -0.12] },
+    determined: { eye: ['narrow', 'open', 'half'], brow: ['angry', 'neutral'], mouth: ['tight', 'mbp', 'x'], never: SMILE_MOUTHS, brows: [0.06, 0.05] },
+    scheming: { eye: ['half', 'narrow'], brow: ['angry', 'raised'], mouth: ['smile', 'b'], brows: [0.05, 0.04] },
+    suspicious: { eye: ['half', 'narrow'], brow: ['angry', 'raised'], mouth: ['frown', 'tight', 'a'], never: SMILE_MOUTHS, brows: [0.05, 0.03] },
     angry: { eye: ['angry', 'narrow', 'half'], brow: ['angry'], mouth: ['tight', 'frown', 'mbp', 'a', 'rest', 'x'], never: SMILE_MOUTHS, brows: [0.1, 0.08] },
     worried: { eye: ['wide', 'open', 'neutral'], brow: ['worried'], mouth: ['tense', 'sad', 'frown', 'mbp', 'a'], never: SMILE_MOUTHS, brows: [0.04, -0.06] },
     tired: { eye: ['half', 'narrow'], brow: ['neutral'], mouth: ['x', 'rest'], never: SMILE_MOUTHS, brows: [0, 0.08] },
 };
+export const ENFORCED_EXPRESSIONS = ['angry', 'worried', 'tired'];
+/** The standard expressions every rig character with eyes and a mouth can show (tools/rig_library.py STANDARD_EXPRESSIONS). */
+export const STANDARD_EXPRESSIONS = ['neutral', 'happy', 'sad', 'angry', 'scared', 'surprised', 'shocked', 'worried', 'tired', 'suspicious', 'determined', 'scheming'];
 /** The face slot states an expression shows on this rig (its stored states, then EXPRESSION_RULES on top). */
 export const expressionStates = (rig: CutoutRig, exprId: string): Record<string, string> => {
     const face = rig.face;
-    const out: Record<string, string> = { ...((face && face.expressions[exprId]) || {}) };
+    const stored = face && face.expressions[exprId];
+    const out: Record<string, string> = { ...(stored || {}) };
     const rule = EXPRESSION_RULES[exprId];
-    if (!rule) return out;
+    // angry, worried and tired always follow their rule (hub batch 5); the rest of the standard set only fills an
+    // expression the rig did not store (a stored one keeps its own look)
+    if (!rule || (stored && !ENFORCED_EXPRESSIONS.includes(exprId))) return out;
     for (const slot of ['eye', 'brow', 'mouth'] as const) {
         const sl = rig.slots[slot];
         if (!sl) continue;
@@ -2099,11 +2116,11 @@ export const rigFrameState = (m: RigManifest, opts: {
     }
     // the face: the expression's eyes, brows and mouth; a blink; the mouth while speaking
     const face = rig.face;
-    const exprId = opts.expression && face && face.expressions[opts.expression] ? opts.expression : 'neutral';
+    const exprId = opts.expression && face && (face.expressions[opts.expression] || EXPRESSION_RULES[opts.expression]) ? opts.expression : 'neutral';
     const expr = expressionStates(rig, exprId);
     for (const [slot, st] of Object.entries(expr)) states[slot] = st;
     // hub batch 5: the brows move with the expression (angry: lowered and pinched; worried: up; tired: flat and low)
-    const rule = EXPRESSION_RULES[exprId];
+    const rule = face && face.expressions[exprId] && !ENFORCED_EXPRESSIONS.includes(exprId) ? undefined : EXPRESSION_RULES[exprId];
     const vb = rig.views[view];
     if (rule && vb && (rule.brows[0] || rule.brows[1])) {
         const bones = Object.fromEntries(vb.bones.map((b) => [b.id, b]));

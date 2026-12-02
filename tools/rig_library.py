@@ -213,6 +213,21 @@ def bbox(d, dx=0.0, dy=0.0):
     return [min(xs) + dx, min(ys) + dy, max(xs) + dx, max(ys) + dy]
 
 
+# Every character can show the standard expressions (2 Dec 2026: "expression set must"): its own stored ones first,
+# then each standard one rig-core draws from the rig's eye, brow and mouth states (EXPRESSION_RULES there).
+STANDARD_EXPRESSIONS = ("neutral", "happy", "sad", "angry", "scared", "surprised", "shocked", "worried", "tired",
+                        "suspicious", "determined", "scheming")
+
+
+def rig_expressions(rig):
+    """A rig character's expressions: its stored ones, plus the standard set when it has eyes and a mouth to show them."""
+    have = list((rig.get("face") or {}).get("expressions", {}))
+    slots = rig.get("slots") or {}
+    if "eye" in slots and "mouth" in slots:
+        have += [e for e in STANDARD_EXPRESSIONS if e not in have]
+    return have
+
+
 def _union(boxes):
     boxes = [b for b in boxes if b]
     if not boxes:
@@ -2065,7 +2080,7 @@ def build_rig_library(folder, lib):
                 views_seen[vid]["thumb"] = t
         chars[cid] = {"name": c["label"], "file": thumbs.get(out["default_view"], next(iter(thumbs.values()))), "family": RIG_FAMILY,
                       "thumbs": thumbs, "views": list(rig["views"]), "rig": out, "actions": acts,
-                      "expressions": list((rig.get("face") or {}).get("expressions", {}))}
+                      "expressions": rig_expressions(rig)}
         files.extend(thumbs.values())
     u = _union([list(b) for b in boxes])
     pad = 30

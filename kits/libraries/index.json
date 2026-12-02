@@ -51,7 +51,14 @@
         "shocked",
         "tired",
         "determined",
-        "smile"
+        "smile",
+        "happy",
+        "sad",
+        "angry",
+        "scared",
+        "surprised",
+        "worried",
+        "scheming"
        ],
        "actions": {
         "idle": "caparison-rigs/mira-hale/thumbs/three-quarter.png",
@@ -262,7 +269,14 @@
     "shocked",
     "tired",
     "determined",
-    "smile"
+    "smile",
+    "happy",
+    "sad",
+    "angry",
+    "scared",
+    "surprised",
+    "worried",
+    "scheming"
    ],
    "defaults": {
     "character": "mira-hale",

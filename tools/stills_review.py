@@ -2,6 +2,8 @@
 """Look at your own frames before rendering (Quality unlock, docs/ART_DIRECTION.md › 4).
 
     python3 tools/stills_review.py frames --frames 0-899 [--recipe recipe.json] [--count 8]
+    python3 tools/stills_review.py shoot --project <dir> --composition <Comp> --plan plan.json --out $W/storyboard
+                                                     # the storyboard: one still of EVERY shot (the shot planner)
     python3 tools/stills_review.py shoot --project <dir> --composition Sample --frames 0-899 [--recipe recipe.json] \\
         [--count 8] [--entry src/index.ts] --out $W/review/pass1 [--pass 1] [--props '{…}']
     python3 tools/stills_review.py check $W/review/pass1 [--json $W/review/pass1/check.json]
@@ -237,8 +239,9 @@ def main(argv=None):
     fr = sub.add_parser("frames")
     s = sub.add_parser("shoot")
     for p in (fr, s):
-        p.add_argument("--frames", required=True, help="the window, first-last")
+        p.add_argument("--frames", help="the window, first-last (not with --plan)")
         p.add_argument("--recipe")
+        p.add_argument("--plan", help="the storyboard: the middle frame of EVERY shot of this plan (tools/shot_plan.py), no cap")
         p.add_argument("--count", type=int, default=8)
         p.add_argument("--fps", type=int, default=30)
     s.add_argument("--project", required=True)
@@ -266,7 +269,18 @@ def main(argv=None):
         if a.recipe:
             with open(a.recipe, encoding="utf-8") as fh:
                 recipe = json.load(fh)
-        frames = pick_frames(parse_window(a.frames), recipe, a.count, a.fps)
+        if a.plan:
+            import shot_plan
+            with open(a.plan, encoding="utf-8") as fh:
+                pl = json.load(fh)
+            frames = sorted({f["frame"] for f in shot_plan.frames(pl.get("plan", pl), a.fps)})
+            if a.frames:
+                lo, hi = parse_window(a.frames)
+                frames = [f for f in frames if lo <= f <= hi]
+        elif not a.frames:
+            ap.error("--frames or --plan is needed")
+        else:
+            frames = pick_frames(parse_window(a.frames), recipe, a.count, a.fps)
         if a.cmd == "frames":
             print(json.dumps({"frames": frames}))
             return 0

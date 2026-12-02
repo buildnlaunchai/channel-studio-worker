@@ -474,9 +474,19 @@ Applies to every standard video, reference video and Studio sample (it wins over
   real version of it holds ("brass desk lamp with a green shade", never "props"), where the light comes from (color,
   side), something near, mid and far, the focal point and the shot size. Then draw what the brief says. An empty
   frame is almost always a brief that was never written.
-- **Shot variety.** More than half the shots are medium, close, extreme close or an insert (a face, hands, the object
-  the line is about); wide shots open a place or a chapter. Direction, not a gate: say why when a video needs
-  otherwise.
+- **The shot planner decides the shots** (2 Dec 2026, `.claude/skills/shot-planner/SKILL.md`: read it before Plan,
+  Plan check, a reference video's Build and a sample's build). No quotas anywhere: how often a set comes back, how
+  many wide shots, whether a shot has no people, how people interact: you decide for THIS video from the story and
+  the Guide's **Direction** (`guide.direction`: `shots`, `colour`, `action`, the person's own words; empty = your
+  call). Every scene gets `shots` (size, framing, who is in it with an `expression` and an `action`, who they look
+  at, the `story` event drawn on screen, the set and its angle, the camera, why); chapters get a colour script
+  (`chapters[].colour`). `python3 tools/shot_plan.py check` refuses only real mistakes; `summary` shows the mix for
+  you to judge. **Always:** faces show feelings (every character has the standard expressions: neutral, happy, sad,
+  angry, scared, surprised, shocked, worried, tired, suspicious, determined, scheming; rig-core draws the ones a rig
+  did not store), people do what the script says (an action in every shot unless stillness is the point), people
+  react to each other, the story's events are drawn (story blocks, effects, your own components), and each chapter
+  has its colour. **Storyboard before the render:** `python3 tools/stills_review.py shoot … --plan <plan.json>`
+  gives one still of EVERY shot; check each against its line, the reference and the Guide, fix, then render.
 - **Look like the channel.** After each stills review, run `python3 tools/ref_review.py run --stills <the stills>
   --guide <claim or episode JSON> --out <dir>` (the sample's `review` step runs it for you): your stills under the
   Guide's style pictures and the reference frames, with measured gaps. Fill in `ref-notes.md` and fix what is off
@@ -666,6 +676,7 @@ bin/hub export_characters [channel_id=<id>] [repertory=true] > $W/chars.json   #
 python3 tools/character_package.py export $W/chars.json --out out/packages --hub-url https://<the Hub's address> [--collection "All"]   # then: verify out/packages/*.zip
 python3 tools/characters.py fetch <channel_id> [--guide $W/claim.json] --out $W/characters.json   # contract 25: the channel's cast from the Hub, checked against kits/libraries/; --guide lists the Guide cast members Claude must design (`needs_design`)
 python3 tools/look_figures.py spec "<look>" --role "<role>" --age "<age>"   # what a Look turns into (a figure spec)
+python3 tools/shot_plan.py check $W/plan.json --cast $W/characters.json   # the shot planner: real mistakes only (summary: the mix, never a gate)
 python3 tools/characters.py people $W/plan.json --cast $W/characters.json  # every person is a cast member, a Repertory character, a new design or off screen; never one twice in a shot; appearance new → designs_needed
 python3 tools/character_build.py job <build_id> [--design $W/design.json] [--changes $W/changes.json]  # contract 28: a New character build → the still preview sheet (tasks/character-build.md); --changes: a person's note (tools/build_notes.py)
 python3 tools/character_build.py draft --channel <id> --role "<role>" --reason "…" --design $W/new.json --family $W/family.json --out $W/draft.json  # a new person a script needs

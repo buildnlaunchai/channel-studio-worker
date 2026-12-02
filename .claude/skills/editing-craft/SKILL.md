@@ -90,6 +90,9 @@ outside a range is fine when the plan says why.
 
 ## Variety: every video should feel different
 
+Everything below is a guideline, never a quota: the shot planner (`.claude/skills/shot-planner/SKILL.md`) decides
+each video's shots, sets, interaction and colour from its story and the Guide's Direction.
+
 - **Signature moves.** Each plan names 2–3 signature moves chosen for this
   story, in `rules_applied.look` as items that start `Signature move:`
   (e.g. `Signature move: the lamp flame is the match-cut anchor between

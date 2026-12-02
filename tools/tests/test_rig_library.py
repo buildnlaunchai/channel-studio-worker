@@ -410,7 +410,7 @@ class RigLibraryTest(unittest.TestCase):
         self.assertEqual(mira["name"], "Mira Hale")
         self.assertEqual(mira["views"], ["front", "three-quarter"])
         self.assertEqual(len(mira["rig"]["pieces"]), 61)           # 66 cut, minus the three reference figures and the two whole skirts (drawn as panels)
-        self.assertEqual(mira["expressions"], ["neutral", "suspicious", "shocked", "tired", "determined", "smile"])
+        self.assertEqual(mira["expressions"], ["neutral", "suspicious", "shocked", "tired", "determined", "smile", "happy", "sad", "angry", "scared", "surprised", "worried", "scheming"])
         self.assertEqual(sorted(mira["rig"]["poses"]), ["fist", "hand_on_hip", "open_palm", "point", "write"])
         self.assertEqual(sorted(RIGS["actions"]), ["fist", "hand_on_hip", "idle", "jump", "open_palm", "point", "run", "walk", "write"])
         # 7 eyes and 5 brows a side, 10 mouths, 6 hands; the mouth shapes lip sync uses are the face's own
