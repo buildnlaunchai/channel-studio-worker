@@ -59,15 +59,45 @@ def _hub(tool, args):
     return data
 
 
+def _chrome():
+    """A headless Chrome the run already has (Remotion renders with it): google-chrome, chromium, or Remotion's shell."""
+    import glob
+    for c in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome-headless-shell"):
+        if shutil.which(c):
+            return shutil.which(c)
+    for pat in ("/usr/bin/google-chrome", os.path.expanduser("~/.cache/remotion/*/chrome-headless-shell*/chrome-headless-shell"),
+                "**/node_modules/.remotion/chrome-headless-shell/*/chrome-headless-shell*/chrome-headless-shell"):
+        hits = glob.glob(pat, recursive=True)
+        if hits:
+            return hits[0]
+    return None
+
+
 def svg_to_png(svg_path, png_path):
-    """An SVG at 1920 x 1080 (rsvg-convert, else ImageMagick)."""
+    """An SVG at 1920 x 1080: rsvg-convert, else ImageMagick, else headless Chrome (3 Dec 2026: the cloud worker has
+    neither of the first two, so a Recraft set was thrown away and drawn in code)."""
     for cmd in (["rsvg-convert", "-w", str(W), "-h", str(H), "--keep-aspect-ratio", svg_path, "-o", png_path],
                 ["convert", "-background", "none", "-density", "192", svg_path, "-resize", f"{W}x{H}", png_path]):
         if shutil.which(cmd[0]):
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
             if r.returncode == 0 and os.path.isfile(png_path):
                 return png_path
-    raise RuntimeError("no SVG renderer here (rsvg-convert or ImageMagick)")
+    chrome = _chrome()
+    if chrome:
+        page = os.path.abspath(png_path) + ".html"
+        with open(page, "w", encoding="utf-8") as fh:
+            fh.write(f'<!doctype html><html><body style="margin:0;background:#000"><img src="file://{os.path.abspath(svg_path)}" '
+                     f'style="display:block;width:{W}px;height:{H}px;object-fit:cover"></body></html>')
+        r = subprocess.run([chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files",
+                            f"--window-size={W},{H}", f"--screenshot={os.path.abspath(png_path)}", "--virtual-time-budget=3000",
+                            "file://" + page], capture_output=True, text=True, timeout=180)
+        try:
+            os.remove(page)
+        except OSError:
+            pass
+        if r.returncode == 0 and os.path.isfile(png_path) and os.path.getsize(png_path) > 1000:
+            return png_path
+    raise RuntimeError("no SVG renderer here (rsvg-convert, ImageMagick or a headless Chrome)")
 
 
 def make(channel, maker, key, text, out, episode=None, sample=None, hub_fn=_hub, fetch=None):
