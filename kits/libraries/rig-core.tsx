@@ -165,6 +165,33 @@ export type RigFigureProps = {
     hold?: HoldState | null;
     /** The props a hold may name: key -> its picture and size (castActor fills it from the plan's props). */
     heldProps?: Record<string, HeldProp>;
+    /** 4 Dec 2026, rig libraries: who this character is looking at while not talking (-1 = screen left .. 1 = screen
+     *  right): the eyes and the head turn a little that way (listening to someone). */
+    lookAt?: number | null;
+    /** 4 Dec 2026, rig libraries: Claude moves the character itself (Puppet), on top of everything else. */
+    puppet?: Puppet | null;
+};
+
+/**
+ * 4 Dec 2026: a rig character moved by the video's own code, not only by the actions its build named. A shot can put
+ * the hands on a gun's grip or a steering wheel, the feet on pedals, the hips on a seat, lay the body down in a bed:
+ * any pose, from any rig, in the figure's own units (the units its parts are drawn in; a prop drawn in an SVG with
+ * the figure's viewBox, over or under it, shares them, so an anchor on a prop is a target here).
+ */
+export type Puppet = {
+    /** degrees on top of the rest pose, per bone (torso, head, upper_arm_r, forearm_l, thigh_r, shin_l, ...) */
+    angles?: Record<string, number>;
+    /** slot states that win over the face and the gestures: {hand_r: 'grip', eye: 'closed', mouth: 'x'} */
+    states?: Record<string, string>;
+    /** a hand or a foot put on a point (figure units), the two bones above it solved (IK); bend picks the elbow or
+     *  knee side (default: the one nearest the current pose); tip = the point of the end piece that lands (piece px) */
+    reach?: Array<{ end: 'hand_r' | 'hand_l' | 'foot_r' | 'foot_l'; at: Pt; bend?: 1 | -1; tip?: Pt }>;
+    /** bones drawn last, in this order */
+    front?: string[];
+    /** the whole body turned about the hips (degrees; lying down = 90 or -90) and moved (figure units) */
+    body?: { turn?: number; dx?: number; dy?: number };
+    /** a pose that holds: no idle sway and no talk gestures (breathing stays) */
+    still?: boolean;
 };
 
 export class RigError extends Error {}
@@ -534,7 +561,9 @@ export type CutoutRig = {
     views: Record<string, RigViewDef>;
     poses?: Record<string, { label: string; views: Record<string, RigPoseView> }>;
     gaits?: Record<string, RigGaitDef>;
-    idle?: { breathe?: { torso?: number; period?: number }; sway?: Record<string, number> };
+    idle?: { breathe?: { torso?: number; period?: number }; sway?: Record<string, number>;
+        /** 4 Dec 2026: false = the old idle (straight arms, one slow sway); default on (see LIVELY). */
+        lively?: boolean };
     /** Batch 2: how the character walks and runs (weight and energy, 0-1 each; see GaitStyle). */
     motion?: GaitStyle;
     /** Hub batch 5: props the character always carries (a lantern), drawn from its own piece when a hold names them and
@@ -791,10 +820,12 @@ export const reachTarget = (placed: Record<string, PlacedBone>, r: RigReach, t =
  */
 export const solveReach = (rig: CutoutRig, viewId: string, angles: Record<string, number>, r: RigReach, opts: {
     states?: Record<string, string>; mirror?: Record<string, boolean>; grow?: Record<string, Pt>; t?: number;
+    /** 4 Dec 2026 (puppet): a point to reach in the figure's own units (the props' coordinates), and the figure's offset */
+    target?: Pt; offset?: Pt;
 } = {}): Record<string, number> => {
     const [b1, b2] = r.bones;
-    const placed = rigPose(rig, viewId, { angles, states: opts.states, mirror: opts.mirror, grow: opts.grow });
-    const [tx, ty] = reachTarget(placed, r, opts.t || 0);
+    const placed = rigPose(rig, viewId, { angles, states: opts.states, mirror: opts.mirror, grow: opts.grow, offset: opts.offset });
+    const [tx, ty] = opts.target || reachTarget(placed, r, opts.t || 0);
     const u = placed[b1].frame, f = placed[b2].frame;
     const [sx, sy] = [u[4], u[5]];
     const [ex, ey] = [f[4], f[5]];
@@ -1174,6 +1205,84 @@ export const GESTURE_OUT = 6;
 /** Frames a walk or run takes to come into its stride and out of it. */
 export const GAIT_EASE = 6;
 
+/**
+ * 4 Dec 2026: a rig character standing or talking no longer reads as a robot. The idle had straight arms hanging
+ * dead down, one slow sine (about 1 degree), the same for every bone, and nothing moved while a line was said unless
+ * the plan named a gesture. Now (rig.idle.lively, default on): the elbows are a little bent and the arms off the body,
+ * the sway is two slow waves per bone (forearms a beat behind the upper arms), the weight shifts from leg to leg every
+ * few seconds, the hands gesture with the words (talkGestures) and the eyes go to whoever is talking (lookAt).
+ */
+export const LIVELY = {
+    /** relaxed rest angles added on top of the rig's own (degrees; 'r' = the character's right). */
+    restSide: { upper_arm_r: -4, forearm_r: -16, upper_arm_l: -3, forearm_l: -12 } as Record<string, number>,
+    restFront: { upper_arm_r: 5, forearm_r: -9, upper_arm_l: -5, forearm_l: 9 } as Record<string, number>,
+    /** the idle sway's strength over the rig's own amplitudes */
+    body: 1.8, head: 2.0, arm: 1.6, follow: 1.4, breathe: 1.3,
+    /** the weight shift's angles at its fullest (degrees) */
+    shift: { pelvis: 1.8, torso: -2.6, head: 1.6 },
+    /** frames a talk gesture takes to come in and to go out; a stressed syllable's beat (degrees, frames) */
+    gestureIn: 8, gestureOut: 10, beat: 6, beatFrames: 8,
+    /** a talk gesture's beat lasts this long (s), starts this many frames before the words */
+    gestureMin: 1.4, gestureMax: 3.2, lead: 4,
+    /** listening: how far the eyes move (eye widths) and the head turns (degrees) toward the one talking */
+    lookEyes: 0.14, lookHead: 3,
+};
+
+/** The gestures a talking character picks from (a rig's own poses with these names; the first ones are the calmest). */
+export const TALK_GESTURES = ['small_open', 'explain', 'open_palm', 'count', 'hand_on_chest', 'shrug', 'lean_in'];
+
+/** The weight shift at a frame (-1 .. 1): it holds on one leg 3-6 s, then moves over in about a second (seeded). */
+export const weightShift = (frame: number, fps: number, seed: number): number => {
+    const keys: Array<[number, number]> = [];
+    let t = -Math.round(rand(`rig-shift-0-${seed}`) * 3 * fps), v = rand(`rig-shift-s-${seed}`) < 0.5 ? -1 : 1, k = 1;
+    while (t <= frame) {
+        keys.push([t, v]);
+        t += Math.round((3 + 3 * rand(`rig-shift-${k}-${seed}`)) * fps);
+        v = -v * (0.6 + 0.4 * rand(`rig-shift-a-${k}-${seed}`));
+        k++;
+    }
+    const [at, to] = keys[keys.length - 1];
+    const from = keys.length > 1 ? keys[keys.length - 2][1] : 0;
+    return from + (to - from) * smooth01((frame - at) / (1.1 * fps));
+};
+
+export type TalkGesture = { pose: string; from: number; to: number; amount: number };
+const talkGestureCache = new WeakMap<object, Map<string, TalkGesture[]>>();
+
+/** A talking character's gestures: every phrase cut into beats of 1.4-3.2 s, each a gesture of the rig's own (or a
+ *  rest, now and then), never the same one twice in a row; led a few frames ahead of the words, overlapping the next. */
+export const talkGestures = (rig: CutoutRig, view: string, plan: TalkPlan, fps: number, seed: number): TalkGesture[] => {
+    const hit = talkGestureCache.get(plan)?.get(`${fps}-${seed}-${view}`);
+    if (hit) return hit;
+    const pool = TALK_GESTURES.filter((g) => rig.poses && rig.poses[g] && (rig.poses[g].views[view] || Object.keys(rig.poses[g].views).length));
+    const out: TalkGesture[] = [];
+    let last = '';
+    let n = 0;
+    if (pool.length) for (const [a, b] of plan.phrases) {
+        if (b >= 1e8) continue;
+        let t = a;
+        while (t < b - 0.6 * fps) {
+            const len = Math.round((LIVELY.gestureMin + (LIVELY.gestureMax - LIVELY.gestureMin) * rand(`talk-g-len-${seed}-${n}`)) * fps);
+            const end = Math.min(b, t + len);
+            const r = rand(`talk-g-${seed}-${n}`);
+            if (r >= 0.2 || n === 0) {
+                const choices = pool.filter((g) => g !== last);
+                // the calm gestures more often than the big ones
+                const i = Math.min(choices.length - 1, Math.floor(choices.length * Math.pow(rand(`talk-g-pick-${seed}-${n}`), 1.6)));
+                const pose = choices[i] || pool[0];
+                out.push({ pose, from: t - LIVELY.lead, to: end + Math.round(0.25 * fps), amount: 0.6 + 0.35 * rand(`talk-g-amt-${seed}-${n}`) });
+                last = pose;
+            } else last = '';
+            t = end;
+            n++;
+        }
+    }
+    let m = talkGestureCache.get(plan);
+    if (!m) talkGestureCache.set(plan, (m = new Map()));
+    m.set(`${fps}-${seed}-${view}`, out);
+    return out;
+};
+
 // ---------------------------------------------------------------- the natural walk and run (batch 2)
 //
 // A rig character's walk and run are made here, when it is drawn, from its own bones: every rig (Mira, a built,
@@ -1260,12 +1369,15 @@ export const gaitParams = (kind: Gait, style: GaitStyle = {}, quad = false): Gai
     // hub batch 5: a person's two steps are identical (no random timing or swing: an uneven step reads as a limp), the
     // hips and the chest stay level (each sways at most SWAY_MAX degrees either way, once per step)
     return kind === 'run'
+        // 4 Dec 2026: a run reads as a run: the body well forward (it was 9 degrees: upright on screen), the arms pumping
+        // further with the elbows at a right angle and the fists closed (RUN_FISTS), a longer moment in the air
         ? { ...common, quad, frames: 20 * (1 + 0.15 * w) * (1 - 0.1 * e), stride: 1 + 0.12 * e - 0.15 * w, knee: 1 + 0.1 * e, duty: LEG_KEYS.run.duty,
-            flight: 0.035 + 0.025 * e - 0.02 * heavy, lean: 9 + 2 * e + 2 * heavy, leanOsc: 0.9, pelvis: 0.9, steady: 0.9, nod: 1.2,
-            arm: 36 * (1 + 0.25 * e - 0.2 * heavy), armBias: -4, elbow: [78, 16], hand: 4, lag: 0.05, antic: 0.2, settle: 0.55, vary: 0 }
+            flight: 0.06 + 0.03 * e - 0.025 * heavy, lean: 15 + 3 * e + 2 * heavy, leanOsc: 1, pelvis: 0.9, steady: 0.9, nod: 1.4,
+            arm: 46 * (1 + 0.25 * e - 0.2 * heavy), armBias: 6, elbow: [88, 14], hand: 4, lag: 0.05, antic: 0.2, settle: 0.55, vary: 0 }
+        // 4 Dec 2026: a walk a little more alive: leaning into it, the arms swinging further with soft elbows, a clearer nod
         : { ...common, quad, frames: 32 * (1 + 0.2 * w) * (1 - 0.12 * e), stride: 1 + 0.05 * e - 0.12 * w, knee: 1 + 0.25 * e + 0.15 * heavy,
-            duty: LEG_KEYS.walk.duty, flight: 0, lean: 2.5 + 1 * e + 4 * heavy, leanOsc: 0.7 + 0.2 * e, pelvis: 0.8, steady: 0.85, nod: 0.8 + 0.5 * e,
-            arm: 15 * (1 + 0.45 * e - 0.35 * heavy), armBias: 0, elbow: [8, 16 + 6 * e], hand: 6, lag: 0.07, antic: 0.2 + 0.06 * heavy,
+            duty: LEG_KEYS.walk.duty, flight: 0, lean: 4 + 1.5 * e + 4 * heavy, leanOsc: 0.8 + 0.2 * e, pelvis: 0.8, steady: 0.85, nod: 1.1 + 0.5 * e,
+            arm: 21 * (1 + 0.45 * e - 0.35 * heavy), armBias: 2, elbow: [14, 18 + 6 * e], hand: 8, lag: 0.08, antic: 0.2 + 0.06 * heavy,
             settle: 0.45 + 0.12 * heavy, vary: 0 };
 };
 
@@ -2018,6 +2130,10 @@ export const rigFrameState = (m: RigManifest, opts: {
     /** Hub batch 3: a hold on top of the body (the arms only) and the held props' sizes (0-1 of the figure's height). */
     hold?: HoldState | null; propSize?: (prop: string) => Pt | null; propKind?: (prop: string) => PropKind | null;
     propGrip?: (prop: string) => Pt | null;
+    /** 4 Dec 2026: -1..1, see RigFigureProps.lookAt. */
+    lookAt?: number | null;
+    /** 4 Dec 2026: see Puppet. */
+    puppet?: Puppet | null;
 }) => {
     const { rig } = rigOf(m, opts.parts);
     const { frame, sway = 1, seed = 1, fps = 30 } = opts;
@@ -2029,8 +2145,10 @@ export const rigFrameState = (m: RigManifest, opts: {
     let front: string[] = [];
     let reach: RigReach | null = null;
     let dy = 0;
+    let dx = 0;
     let show: string[] = [];
     let nudge: Record<string, Pt> | undefined;
+    const pup = opts.puppet || null;
     const add = (b: string, v: number) => { angles[b] = (angles[b] || 0) + v; };
     const act = opts.action && m.actions ? m.actions[opts.action] : undefined;
     const gait = act && act.gait && rig.gaits ? rig.gaits[act.gait] : undefined;
@@ -2042,6 +2160,7 @@ export const rigFrameState = (m: RigManifest, opts: {
         dy = opts.gaitPose.dy;
         nudge = opts.gaitPose.nudge;
         Object.assign(grow, opts.gaitPose.grow || {});
+        if (act && act.gait === 'run' && rig.slots.hand && rig.slots.hand.states.includes('fist')) { states.hand_r = 'fist'; states.hand_l = 'fist'; }
     } else if (gait) {
         const i = opts.actionStep !== undefined ? opts.actionStep : Math.floor(((opts.actionFrame ?? frame) * 30) / fps);
         // the legs ease into the stride and out of it (a few frames), so starting and stopping never pop
@@ -2056,6 +2175,8 @@ export const rigFrameState = (m: RigManifest, opts: {
         if (nat) {
             view = nat.view;
             for (const [b, v] of Object.entries(nat.angles)) add(b, v * w);
+            // 4 Dec 2026: a runner's hands are fists (an open hand at the end of a bent arm reads as reaching for something)
+            if (act && act.gait === 'run' && w > 0.5 && rig.slots.hand && rig.slots.hand.states.includes('fist')) { states.hand_r = 'fist'; states.hand_l = 'fist'; }
             dy = nat.dy * w;
             if (nat.nudge) nudge = Object.fromEntries(Object.entries(nat.nudge).map(([k, v]) => [k, [v[0] * w, v[1] * w] as Pt]));
             for (const [k, v] of Object.entries(nat.grow || {})) grow[k] = [1 + (v[0] - 1) * w, 1 + (v[1] - 1) * w];
@@ -2070,29 +2191,115 @@ export const rigFrameState = (m: RigManifest, opts: {
         // idle: breathing from the torso, a slow sway; arms and coat follow a little later
         const idle = rig.idle || {};
         const br = idle.breathe || {};
-        if (br.torso) grow.torso = [1, 1 + sway * br.torso * Math.sin((2 * Math.PI * frame) / (br.period || 120) + ph)];
-        for (const [b, amp] of Object.entries(idle.sway || {})) {
-            const lag = b === 'skirt' ? 0.5 : b.startsWith('upper_arm') ? 0.25 : 0;
-            add(b, sway * amp * Math.sin(frame / 34 + ph - lag));
-        }
+        const lively = idle.lively !== false && sway > 0 && !(pup && pup.still);
+        if (br.torso) grow.torso = [1, 1 + sway * br.torso * (lively ? LIVELY.breathe : 1) * Math.sin((2 * Math.PI * frame) / (br.period || 120) + ph)];
+        // how far a gesture has taken each bone (its idle rest bend and sway give way to it)
+        const posed: Record<string, number> = {};
+        const applyPose = (pv: RigPoseView, w: number, af: number, strong: boolean) => {
+            for (const [b, v] of Object.entries(pv.angles || {})) { add(b, v * w); posed[b] = Math.max(posed[b] || 0, Math.min(1, w)); }
+            for (const [b, [amp, period]] of Object.entries(pv.wiggle || {})) add(b, amp * Math.sin((2 * Math.PI * af) / period) * Math.min(1, w));
+            if (pv.drop) dy += pv.drop * w;
+            for (const [b, rate] of Object.entries(pv.spin || {})) add(b, rate * af);
+            if (pv.bob) dy += pv.bob[0] * Math.sin((2 * Math.PI * af) / Math.max(2, pv.bob[1])) * Math.min(1, w);
+            if (pv.show && w > 0.02) show = pv.show;
+            if (strong) {
+                Object.assign(states, pv.slots || {});
+                Object.assign(mirror, pv.mirror || {});
+                front = [...front.filter((b) => !(pv.front_of || []).includes(b)), ...(pv.front_of || [])];
+                reach = pv.reach || reach;
+            }
+        };
         if (act && act.pose && rig.poses && rig.poses[act.pose]) {
             const pv = rig.poses[act.pose].views[view] || Object.values(rig.poses[act.pose].views)[0];
             const af = opts.actionFrame ?? 0;
             const win = settleIn((af + 1) / GESTURE_IN);
             const wout = opts.actionEnd !== undefined ? smooth01((opts.actionEnd - af) / GESTURE_OUT) : 1;
             const w = Math.min(win, wout);
-            for (const [b, v] of Object.entries(pv.angles || {})) add(b, v * w);
-            for (const [b, [amp, period]] of Object.entries(pv.wiggle || {})) add(b, amp * Math.sin((2 * Math.PI * af) / period) * Math.min(1, w));
-            if (pv.drop) dy += pv.drop * w;
-            for (const [b, rate] of Object.entries(pv.spin || {})) add(b, rate * af);
-            if (pv.bob) dy += pv.bob[0] * Math.sin((2 * Math.PI * af) / Math.max(2, pv.bob[1])) * Math.min(1, w);
-            if (pv.show && w > 0.02) show = pv.show;
-            if (Math.min(win, wout) > 0.5) {
-                Object.assign(states, pv.slots || {});
-                Object.assign(mirror, pv.mirror || {});
-                front = pv.front_of || [];
-                reach = pv.reach || null;
+            applyPose(pv, w, af, Math.min(win, wout) > 0.5);
+        } else if (lively && !opts.hold && !pup) {
+            // 4 Dec 2026: while talking, the hands talk too (talkGestures: a gesture per beat of 1.4-3.2 s, led a little
+            // ahead of the words, crossfaded, with a small beat on stressed syllables); a plan's own action wins
+            const tp = talkPlan(fps, opts.lipSync, opts.speech, !!opts.talking);
+            for (const g of talkGestures(rig, view, tp, fps, seed)) {
+                if (frame < g.from || frame > g.to) continue;
+                const pv = rig.poses![g.pose].views[view] || Object.values(rig.poses![g.pose].views)[0];
+                const win = settleIn((frame - g.from + 1) / LIVELY.gestureIn);
+                const wout = smooth01((g.to - frame) / LIVELY.gestureOut);
+                const w = Math.min(win, wout) * g.amount;
+                applyPose(pv, w, frame - g.from, Math.min(win, wout) > 0.5);
+                // a beat on a stressed syllable: the gesturing forearm dips and comes back (a raised cosine)
+                const s = tp.stress.find((f) => frame >= f && frame < f + LIVELY.beatFrames);
+                if (s !== undefined) {
+                    const fa = Object.keys(pv.angles || {}).find((b) => b.startsWith('forearm'));
+                    if (fa) add(fa, Math.sign((pv.angles || {})[fa] || -1) * LIVELY.beat * w * (1 - Math.cos((2 * Math.PI * (frame - s)) / LIVELY.beatFrames)) / 2);
+                }
             }
+        }
+        if (lively) {
+            const vb = rig.views[view];
+            const has = new Set((vb ? vb.bones : []).map((b) => b.id));
+            const camera = !!vb && vb.faces === 'camera';
+            const free = (b: string) => 1 - (posed[b] || 0);
+            // relaxed: the elbows a little bent, the arms off the body (a straight-armed stance reads as a robot)
+            if (!pup) for (const [b, v] of Object.entries(camera ? LIVELY.restFront : LIVELY.restSide)) if (has.has(b)) add(b, v * free(b));
+            // a layered sway (two slow waves per bone, each its own phase): never a metronome; the forearms and hands
+            // follow their upper arm a beat later
+            const wave = (key: string, lag: number) => {
+                const p1 = rand(`rig-wave1-${seed}-${key}`) * Math.PI * 2, p2 = rand(`rig-wave2-${seed}-${key}`) * Math.PI * 2;
+                return 0.62 * Math.sin(frame / 34 + p1 - lag) + 0.38 * Math.sin(frame / 57 + p2 - lag);
+            };
+            for (const [b, amp] of Object.entries(idle.sway || {})) {
+                const lag = b === 'skirt' || b === 'coat' ? 0.5 : b.startsWith('upper_arm') ? 0.25 : 0;
+                const k = b === 'head' ? LIVELY.head : b.startsWith('upper_arm') ? LIVELY.arm : LIVELY.body;
+                add(b, sway * amp * k * wave(b.startsWith('upper_arm') ? 'arms' : b, lag) * free(b));
+                if (b.startsWith('upper_arm')) {
+                    const side = b.slice('upper_arm'.length);
+                    if (has.has(`forearm${side}`)) add(`forearm${side}`, sway * amp * LIVELY.follow * wave('arms', lag + 0.6) * free(`forearm${side}`));
+                }
+            }
+            // a weight shift every few seconds: the hips tilt onto one leg (the legs stay straight down), the chest
+            // and the head answer the other way
+            const s = sway * weightShift(frame, fps, seed);
+            const ws = LIVELY.shift;
+            if (has.has('pelvis') && !pup) {
+                add('pelvis', ws.pelvis * s);
+                for (const t of ['thigh_r', 'thigh_l']) if (has.has(t)) add(t, -ws.pelvis * s);
+                if (has.has('torso')) add('torso', ws.torso * s * free('torso'));
+                if (has.has('head')) add('head', ws.head * s);
+            }
+        } else if (!(pup && pup.still)) {
+            for (const [b, amp] of Object.entries(idle.sway || {})) {
+                const lag = b === 'skirt' ? 0.5 : b.startsWith('upper_arm') ? 0.25 : 0;
+                add(b, sway * amp * Math.sin(frame / 34 + ph - lag));
+            }
+        }
+    }
+    // 4 Dec 2026: the video's own pose (Puppet): angles, the whole body turned and moved, then the hands and feet on
+    // their points (two-bone IK from the shoulder or the hip, after everything above has moved)
+    if (pup && rig.views[view]) {
+        const vb = rig.views[view];
+        const rootId = (vb.bones.find((b) => !b.parent) || vb.bones[0]).id;
+        if (pup.body && pup.body.turn) add(rootId, pup.body.turn);
+        for (const [b, v] of Object.entries(pup.angles || {})) add(b, v);
+        if (pup.body) { dx += pup.body.dx || 0; dy += pup.body.dy || 0; }
+        if (pup.front && pup.front.length) front = [...front.filter((b) => !pup.front!.includes(b)), ...pup.front];
+        if (pup.states) Object.assign(states, pup.states);
+        for (const r of pup.reach || []) {
+            const side = r.end.slice(-1);
+            const hand = r.end.startsWith('hand');
+            const bones: [string, string] = hand ? [`upper_arm_${side}`, `forearm_${side}`] : [`thigh_${side}`, `shin_${side}`];
+            const endBone = hand ? `hand_${side}` : `shin_${side}`;
+            const eb = vb.bones.find((b) => b.id === endBone);
+            if (!eb || !vb.bones.some((b) => b.id === bones[0]) || !vb.bones.some((b) => b.id === bones[1])) continue;
+            const pd = rig.pieces[rigPieceOf(rig, eb, states)];
+            if (!pd) continue;
+            // a hand lands on its palm (the piece's middle); a foot on the ball of the foot (low in the shin piece, toward the toe)
+            const pv = eb.pivot || pd.pivot || [pd.size[0] / 2, 0];
+            const tip: Pt = r.tip || (hand ? [pd.size[0] / 2, pd.size[1] * 0.55] : [pv[0] + (pd.size[0] - pv[0]) * 0.35, pd.size[1] * 0.9]);
+            const solved = solveReach(rig, view, angles, { bones, end: endBone, tip, to: rootId, at: [0, 0], bend: r.bend } as RigReach,
+                { states, mirror, grow, target: r.at, offset: [dx, vb.shift + dy] });
+            angles[bones[0]] = solved[bones[0]];
+            angles[bones[1]] = solved[bones[1]];
         }
     }
     // a reach (two-bone IK): the pen tip stays on the clipboard, a hand rests on the hip, whatever the rest does
@@ -2148,13 +2355,31 @@ export const rigFrameState = (m: RigManifest, opts: {
     if (rig.slots[mouthSlot]) states[mouthSlot] = rigMouthAt(rig, frame, own, opts.lipSync, opts.speech, !!opts.talking, seed);
     // hub batch 6: the head moves with the phrase (talkHead: slow nods and tilt, still in silence), never per frame
     if (!gait) {
-        const th = talkHead(frame, fps, seed, talkPlan(fps, opts.lipSync, opts.speech, !!opts.talking));
+        const tp = talkPlan(fps, opts.lipSync, opts.speech, !!opts.talking);
+        const th = talkHead(frame, fps, seed, tp);
         if (th.angle) add('head', th.angle);
+        // 4 Dec 2026: listening — the eyes, then the head, go to whoever is talking (eased: lookAt is per frame)
+        const talkingNow = tp.phrases.some(([a, b]) => frame >= a && frame <= b);
+        if (opts.lookAt && !talkingNow && vb) {
+            const L = Math.max(-1, Math.min(1, opts.lookAt));
+            const eb = vb.bones.find((b) => b.id === 'eye_r');
+            const ep = eb ? rig.pieces[rigPieceOf(rig, eb, {})] : undefined;
+            if (ep) {
+                const ew = ep.size[0] * pair(ep.scale ?? (rig.slots.eye && rig.slots.eye.scale))[0];
+                const facing = vb.faces === 'side' ? (m.facing === 'left' ? -1 : 1) : 1;
+                for (const e of ['eye_r', 'eye_l']) if (vb.bones.some((b) => b.id === e)) {
+                    const cur = (nudge && nudge[e]) || [0, 0];
+                    nudge = { ...(nudge || {}), [e]: [cur[0] + L * LIVELY.lookEyes * ew * facing, cur[1]] };
+                }
+            }
+            add('head', L * LIVELY.lookHead * (vb.faces === 'side' ? -1 : 1));
+        }
     }
+    if (pup && pup.states) Object.assign(states, pup.states);       // a puppet's eyes and hands win over the face
     // `held` only when a hold is given: a figure that holds nothing is exactly what it was before
-    return { view, angles, states, mirror, grow, front, dy, show, gait: !!gait, ...(opts.hold ? { held } : {}), ...(nudge ? { nudge } : {}) } as {
+    return { view, angles, states, mirror, grow, front, dy, dx, show, gait: !!gait, ...(opts.hold ? { held } : {}), ...(nudge ? { nudge } : {}) } as {
         view: string; angles: Record<string, number>; states: Record<string, string>; mirror: Record<string, boolean>; grow: Record<string, Pt>;
-        front: string[]; dy: number; show: string[]; gait: boolean; held?: HeldPlacement[]; nudge?: Record<string, Pt>;
+        front: string[]; dy: number; dx: number; show: string[]; gait: boolean; held?: HeldPlacement[]; nudge?: Record<string, Pt>;
     };
 };
 
@@ -2814,7 +3039,7 @@ const RigCutoutFigure = (props: RigFigureProps): React.ReactElement => {
     const st = rigFrameState(m, {
         parts, frame, view: props.view, action: props.action, actionFrame: props.actionFrame, actionStep: props.actionStep,
         actionEnd: props.actionEnd, expression: props.expression, blink: props.blink, speech: props.speech, lipSync: props.lipSync,
-        talking: props.talking, sway: props.sway, seed, fps: props.fps, gaitPose: props.gaitPose, gaitStyle: props.gaitStyle,
+        talking: props.talking, sway: props.sway, seed, fps: props.fps, gaitPose: props.gaitPose, gaitStyle: props.gaitStyle, lookAt: props.lookAt, puppet: props.puppet,
         hold: props.hold, propSize: (p) => (props.heldProps && props.heldProps[p] ? props.heldProps[p].size : ownPropSize(m, rig, p)),
         propKind: (p) => (props.heldProps && props.heldProps[p] ? props.heldProps[p].kind || null : null),
         propGrip: (p) => (props.heldProps && props.heldProps[p] ? props.heldProps[p].grip || null : (rig.props && rig.props[p] && rig.props[p].grip) || null),
@@ -2827,7 +3052,7 @@ const RigCutoutFigure = (props: RigFigureProps): React.ReactElement => {
     // a camera-facing view is never mirrored (its badge stays on its side)
     const mirrored = flip && view.faces === 'side';
     const K: Affine = mirrored ? [-k, 0, 0, k, w + vx * k, -vy * k] : [k, 0, 0, k, -vx * k, -vy * k];
-    const placed = rigPose(rig, st.view, { angles: st.angles, states: st.states, mirror: st.mirror, grow: st.grow, offset: [0, view.shift + st.dy], nudge: st.nudge });
+    const placed = rigPose(rig, st.view, { angles: st.angles, states: st.states, mirror: st.mirror, grow: st.grow, offset: [st.dx || 0, view.shift + st.dy], nudge: st.nudge });
     const fid = `${uid}-f`;
     let filter: React.ReactNode = null;
     // the filter region is the whole stage around the figure box, not the default box + 10 %: a gesture

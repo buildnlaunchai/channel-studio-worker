@@ -121,6 +121,8 @@ def _library_json(lid, cid, name, source, body="biped"):
             "point": {"label": "Point", "pose": "point"}, "open_palm": {"label": "Open palm", "pose": "open_palm"},
             "fist": {"label": "Fist", "pose": "fist"}, "wave": {"label": "Wave", "pose": "wave", "loop": True},
             "hand_on_hip": {"label": "Hand on hip", "pose": "hand_on_hip"},
+            # 4 Dec 2026: the talk gestures (autorig.TALK_POSES; rig-core also picks them by itself while a line is said)
+            **{k: {"label": v["label"], "pose": k} for k, v in autorig.TALK_POSES.items()},
         },
         "roles": {"idle": "idle", "walk": "walk", "run": "run"},
         "tint": {"label": "Color wash", "mode": "wash", "strength": 0.25, "presets": ["#7FB2E5", "#F2C46D", "#E58F7F", "#8FD19E"]},
@@ -291,6 +293,9 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
                                        + (f" (head lowered {r['lowered']} px)" if r["lowered"] else "") for v, r in neck.items()))
     if note is not None:
         done, not_done = _note_neck_words(ch, neck, before, done, not_done)
+    pieces, plain = autorig.plain_joints(pieces)          # 4 Dec: no grey ball joints (the sheet's mannequin discs)
+    if plain:
+        log("grey ball joints painted in the limb's colour: " + ", ".join(plain))
     pieces = autorig.round_joints(pieces, parts)          # round, overlapping ends at the shoulders, elbows, hips and knees
     if face["front"].get("scale") and not face["side"].get("scale"):
         # Snowy Studio: a three-quarter face with no size of its own takes the front one's (heads drawn at one scale)

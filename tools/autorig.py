@@ -20,6 +20,7 @@ be replaced by a new picture; the rig is then built again with the same rules.
 
     python3 tools/autorig.py measure <pieces dir>           # the joints it finds (JSON)
 """
+import copy
 import json
 import math
 import os
@@ -970,6 +971,138 @@ def round_end(rgba, joint, end, over=False):
     return a
 
 
+# 4 Dec 2026: an AI parts sheet often draws a light grey disc on the cut ends of the limbs (a mannequin's ball joint).
+# Kept, it shows at every elbow, knee and shoulder and the character reads as a toy robot (Victor in The Elseverse).
+# The disc takes the limb's own colour; the outline stays. Only the joint ends of the limb pieces are looked at, so a
+# grey sleeve, a bracer or a shoe's sole elsewhere is left alone.
+JOINT_ENDS = {"upper-arm": ("top", "bottom"), "forearm": ("top", "bottom"), "thigh": ("top", "bottom"),
+              "shin-front": ("top",), "shin-side": ("top",)}
+JOINT_ZONE = 0.3          # how far into the piece an end reaches (of its height)
+JOINT_GREY_SPREAD = 0.10  # a disc pixel: its channels this close together (no colour) ...
+JOINT_GREY_LIGHT = 0.55   # ... and this light (0-1)
+JOINT_INK = 0.25          # darker than this: the outline, never painted over
+
+
+def _box_mean(m, r):
+    """The mean of a 0/1 mask over a (2r+1) square around each pixel (summed-area table)."""
+    h, w = m.shape
+    p = np.pad(m.astype(np.float64), r + 1, mode="constant")
+    c = p.cumsum(0).cumsum(1)
+    y0, x0 = np.arange(h)[:, None], np.arange(w)[None, :]
+    y1, x1 = y0 + 2 * r + 1, x0 + 2 * r + 1
+    tot = c[y1, x1] - c[y0, x1] - c[y1, x0] + c[y0, x0]
+    return tot / float((2 * r + 1) ** 2)
+
+
+def plain_joint_disc(rgba, ends=("top", "bottom")):
+    """One limb piece: a light grey disc at its joint ends painted in the limb's own colour. -> (new RGBA, pixels)."""
+    a = _flat(rgba)
+    h, w = a.shape[:2]
+    op = a[..., 3] > 0.5
+    if op.sum() < 50:
+        return a, 0
+    rgb = a[..., :3]
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    grey = op & ((mx - mn) < JOINT_GREY_SPREAD) & (mx > JOINT_GREY_LIGHT)
+    rows = np.where(op.any(1))[0]
+    y0, y1 = rows[0], rows[-1]
+    ph = y1 - y0 + 1
+    yy = np.arange(h)[:, None] + np.zeros((1, w), dtype=int)
+    zone = np.zeros((h, w), bool)
+    if "top" in ends:
+        zone |= yy <= y0 + JOINT_ZONE * ph
+    if "bottom" in ends:
+        zone |= yy >= y1 - JOINT_ZONE * ph
+    r = max(2, int(round(0.02 * max(h, w))))
+    disc = (_box_mean(grey, r) > 0.45) & op & zone
+    if disc.sum() < 0.004 * op.sum():
+        return a, 0
+    # the limb's own colour: the commonest coloured, not-outline colour away from the ends (16 levels a channel)
+    body = op & ~grey & (mx > JOINT_INK)
+    core = body & ~zone if (body & ~zone).sum() >= 20 else body
+    if core.sum() < 20:
+        return a, 0
+    q = np.round(rgb[core] * 15).astype(int)
+    key = q[:, 0] * 256 + q[:, 1] * 16 + q[:, 2]
+    top = np.bincount(key).argmax()
+    col = rgb[core][key == top].mean(0)
+    if col.max() - col.min() < JOINT_GREY_SPREAD and col.max() > JOINT_GREY_LIGHT:
+        return a, 0                                   # a light grey limb: its disc already is its colour
+    paint = disc & (mx >= JOINT_INK)
+    a = a.copy()
+    a[..., :3] = np.where(paint[..., None], col[None, None, :], rgb)
+    return a, int(paint.sum())
+
+
+def plain_joints(pieces):
+    """Every limb piece's joint ends without a grey ball joint (JOINT_ENDS). -> (new {part: RGBA}, {part: pixels})."""
+    out, done = dict(pieces), {}
+    for part, ends in JOINT_ENDS.items():
+        if part in out:
+            out[part], n = plain_joint_disc(out[part], ends)
+            if n:
+                done[part] = n
+    return out, done
+
+
+# 4 Dec 2026: the gestures a character talks with (rig-core TALK_GESTURES picks from these while a line is said; a plan
+# can name them too). Angles on top of the rest pose, degrees; the three-quarter view faces right ('r' = the near arm,
+# forward = minus), the front view's 'r' arm is on screen left (out = plus) and 'l' on screen right (out = minus).
+_FR = ["forearm_r", "hand_r"]
+_FL = ["forearm_l", "hand_l"]
+TALK_POSES = {
+    "small_open": {"label": "Small open hand", "views": {
+        "front": {"angles": {"upper_arm_l": -20, "forearm_l": -62}, "slots": {"hand_l": "open"}, "front_of": _FL},
+        "three-quarter": {"angles": {"upper_arm_r": -14, "forearm_r": -52}, "slots": {"hand_r": "open"}, "front_of": _FR}}},
+    "explain": {"label": "Explain (both hands)", "views": {
+        "front": {"angles": {"upper_arm_r": 20, "forearm_r": 62, "upper_arm_l": -20, "forearm_l": -62},
+                  "slots": {"hand_r": "open", "hand_l": "open"}, "front_of": _FR + _FL},
+        "three-quarter": {"angles": {"upper_arm_r": -30, "forearm_r": -58, "upper_arm_l": -22, "forearm_l": -52, "torso": 1},
+                          "slots": {"hand_r": "open", "hand_l": "open"}, "front_of": _FR}}},
+    "count": {"label": "Count (one finger up)", "views": {
+        "front": {"angles": {"upper_arm_l": -18, "forearm_l": -140}, "slots": {"hand_l": "point"}, "front_of": _FL},
+        "three-quarter": {"angles": {"upper_arm_r": -48, "forearm_r": -86}, "slots": {"hand_r": "point"}, "front_of": _FR}}},
+    "hand_on_chest": {"label": "Hand on chest (me, honestly)", "views": {
+        "front": {"angles": {"upper_arm_l": 4, "forearm_l": 100}, "slots": {"hand_l": "open"}, "front_of": _FL},
+        "three-quarter": {"angles": {"upper_arm_r": -4, "forearm_r": -118}, "slots": {"hand_r": "open"}, "front_of": _FR}}},
+    "shrug": {"label": "Shrug", "views": {
+        "front": {"angles": {"upper_arm_r": 30, "forearm_r": 62, "upper_arm_l": -30, "forearm_l": -62, "head": 3},
+                  "slots": {"hand_r": "open", "hand_l": "open"}, "front_of": _FR + _FL},
+        "three-quarter": {"angles": {"upper_arm_r": 4, "forearm_r": -78, "upper_arm_l": 6, "forearm_l": -72, "head": -7, "torso": -2},
+                          "slots": {"hand_r": "open", "hand_l": "open"}, "front_of": _FR}}},
+    "lean_in": {"label": "Lean in", "views": {
+        "front": {"angles": {"head": 5}},
+        "three-quarter": {"angles": {"torso": 4, "head": 3, "upper_arm_r": -8, "forearm_r": -34}, "slots": {"hand_r": "open"}}}},
+    "think": {"label": "Think (hand to chin)", "views": {
+        "front": {"angles": {"upper_arm_l": 14, "forearm_l": 150, "head": 3}, "slots": {"hand_l": "fist"}, "front_of": _FL},
+        "three-quarter": {"angles": {"upper_arm_r": -14, "forearm_r": -148, "head": 4}, "slots": {"hand_r": "fist"}, "front_of": _FR}}},
+    "both_up": {"label": "Both hands up (whoa)", "views": {
+        "front": {"angles": {"upper_arm_r": 55, "forearm_r": 70, "upper_arm_l": -55, "forearm_l": -70, "head": -2},
+                  "slots": {"hand_r": "open", "hand_l": "open"}, "front_of": _FR + _FL},
+        "three-quarter": {"angles": {"upper_arm_r": -62, "forearm_r": -72, "upper_arm_l": -55, "forearm_l": -70, "torso": -3, "head": -3},
+                          "slots": {"hand_r": "open", "hand_l": "open"}, "front_of": _FR}}},
+}
+
+
+def add_talk_poses(manifest):
+    """A built character's manifest (parts.json) with every TALK_POSES gesture its rig lacks (and its action). -> names added."""
+    import copy
+    added = []
+    for ch in (manifest.get("parts", {}).get("character") or {}).values():
+        rig = ch.get("rig")
+        if not rig:
+            continue
+        rig.setdefault("poses", {})
+        for k, pose in TALK_POSES.items():
+            if k not in rig["poses"]:
+                rig["poses"][k] = copy.deepcopy(pose)
+                added.append(k)
+    acts = manifest.setdefault("actions", {})
+    for k, pose in TALK_POSES.items():
+        acts.setdefault(k, {"label": pose["label"], "fps": 0, "loop": False, "pose": k})
+    return sorted(set(added))
+
+
 def round_joints(pieces, parts):
     """Every limb's joint ends made round (CAP_ENDS), from the measured joints. -> new {part: RGBA}."""
     out = dict(pieces)
@@ -1669,6 +1802,7 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
     fist = size["hand-fist"]
     hip_at = hand_on_hip_target(J, size)
     poses = {
+        **{k: copy.deepcopy(v) for k, v in TALK_POSES.items()},
         "point": {"label": "Point", "views": {
             "front": {"angles": {"upper_arm_l": -72, "forearm_l": -8, "head": -3}, "slots": {"hand_l": "point"}},
             "three-quarter": {"angles": {"upper_arm_r": -78, "forearm_r": -6, "torso": 2}, "slots": {"hand_r": "point"}}}},
@@ -1748,6 +1882,24 @@ def apply_fixes(parts, face, fixes):
 def main(argv=None):
     import png_io
     argv = argv if argv is not None else sys.argv[1:]
+    if len(argv) == 2 and argv[0] == "add-poses":
+        # a built character's parts.json: the talk gestures its rig lacks (TALK_POSES) added in place
+        with open(argv[1], encoding="utf-8") as fh:
+            man = json.load(fh)
+        added = add_talk_poses(man)
+        with open(argv[1], "w", encoding="utf-8") as fh:
+            json.dump(man, fh, indent=1)
+        print(json.dumps({"added": added}))
+        return 0
+    if len(argv) == 2 and argv[0] == "plain-joints":
+        # a built character's folder (…/<id>/pieces): its limb pieces rewritten without grey ball joints
+        d = argv[1]
+        pieces = {p: png_io.read_rgba(os.path.join(d, f"{p}.png")) for p in JOINT_ENDS if os.path.isfile(os.path.join(d, f"{p}.png"))}
+        new, done = plain_joints(pieces)
+        for p in done:
+            png_io.write_png(os.path.join(d, f"{p}.png"), (np.clip(new[p], 0, 1) * 255).round().astype(np.uint8))
+        print(json.dumps({"painted": done}))
+        return 0
     if len(argv) != 2 or argv[0] != "measure":
         print(__doc__)
         return 2
