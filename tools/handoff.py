@@ -267,10 +267,14 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
         import depth_look
         g = depth_look.gate(source, episode, fix_flag=True)
         if not g["ok"]:
-            return fail("Animation is not built in the channel's Look: 2.5D Depth: " + " ".join(g["problems"]),
-                        "Retry Animation: build every scene on <DepthStage> with <DepthPlane>s, light the people with "
-                        "<LitFigure>, finish with <DepthFinish> and write src/depth-look.ts (tools/depth_look.py look "
-                        "work/episode.json --project <dir>).")
+            # 3 Dec 2026: a check the run can fix right now never fails the stage (a card showed "Build failed" after the
+            # run had fixed it and handed off). Nothing is sent to the Hub: fix it, then run finish again (exit 3).
+            return {"ok": False, "fix_first": True,
+                    "message": "Not handed off yet: the source is not built in the channel's Look: 2.5D Depth: " + " ".join(g["problems"]),
+                    "do": "Build every scene on <DepthSpace> (or <DepthStage>), light the people with <LitFigure>, finish "
+                          "with <DepthFinish> and write src/depth-look.ts (tools/depth_look.py look work/episode.json "
+                          "--project <dir>), then run handoff.py finish again. If this run cannot fix it, fail the stage "
+                          "with this message (bin/hub finish_stage ok=false, with a retry suggestion)."}
 
     restored, failed = restore_sfx(sfx_cues, episode, sfx_dir, restore_fn)
     if failed:
@@ -416,7 +420,7 @@ def main(argv=None):
     ep = ep.get("result", ep)
     res = finish(ep, a.run, a.note, a.source, a.shots, a.sfx_cues, a.sfx_dir, a.stems, a.sfx_only, a.legacy)
     print(json.dumps(res, indent=1, ensure_ascii=False))
-    return 0 if res["ok"] else 4
+    return 0 if res["ok"] else 3 if res.get("fix_first") else 4
 
 
 if __name__ == "__main__":

@@ -315,8 +315,9 @@ class HandoffGate(unittest.TestCase):
                                  restore_fn=lambda cs, e, sd: {"failed": []})
             self.assertFalse(res["ok"])
             self.assertIn("Look: 2.5D Depth", res["message"])
-            self.assertEqual(res["suggestion"]["action"], "retry")
-            self.assertEqual([t for t, _ in fake.calls], ["finish_stage"])               # nothing uploaded
+            # 3 Dec 2026: the run fixes it and hands off again; the card is never marked failed for it
+            self.assertTrue(res["fix_first"])
+            self.assertEqual(fake.calls, [])                                             # nothing sent, no finish_stage
 
     def test_off_the_hand_off_is_unchanged(self):
         from test_handoff import FakeHub, Work

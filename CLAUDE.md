@@ -600,9 +600,11 @@ surroundings) and the 2.5D camera moves the result; the Guide's Look decides how
 - `mix`: you choose per scene (a painted or vector set for big places, code for simple ones), and say why.
 - The channel's picture mode (on / saved / off) and its monthly picture budget apply to every maker (`set_image` and
   `place_image` refuse when they do not allow it).
-- **Tiled frames** (cloud renders of depth scenes came out as a 3 x 3 grid): every rendered chunk passes
-  `python3 tools/tile_check.py video <chunk>` before it is joined; a tiled chunk is rendered again on the person's
-  computer, or in the cloud with `--gl=swangle`.
+- **Tiled frames** (cloud renders of depth scenes came out as a 3 x 3 grid): fixed in the renderer (3 Dec 2026).
+  Chunks of a 2.5D source are marked `depth` (few tabs, `--gl=swangle` in the cloud), and the renderer checks every
+  rendered file for a repeated grid; when it finds one it renders again with one tab (swangle, then swiftshader, then
+  the default GL), and a file that stays tiled is never saved (the render fails with a plain message). You never pass
+  `--gl` yourself; `tools/tile_check.py video <chunk>` stays as a manual check.
 
 ## Hard rules
 

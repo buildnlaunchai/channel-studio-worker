@@ -97,3 +97,22 @@ class Chunk(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DepthSpec(unittest.TestCase):
+    def test_a_depth_project_marks_its_chunks_depth(self):
+        """3 Dec 2026: video chunks of a 2.5D Depth source were rendered as flat ones (all tabs, plain SwiftShader) and
+        came out as a 3 x 3 grid in the cloud."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "src"))
+            with open(os.path.join(d, "src", "Scene.tsx"), "w") as fh:
+                fh.write("export const S = () => <DepthSpace move={{type: 'dolly_in'}} />;")
+            seen = {}
+            try:
+                cr.make_bundle(d, "Main", (0, 99), os.path.join(d, "b.json"), "ep1",
+                               bundle_fn=lambda project, tgz, spec, audio, entry: (seen.update(spec), (_ for _ in ()).throw(RuntimeError("stop"))))
+            except RuntimeError:
+                pass
+            self.assertTrue(seen.get("depth"))
+            self.assertFalse(cr.chunk_spec("Main", (0, 9))["depth"])

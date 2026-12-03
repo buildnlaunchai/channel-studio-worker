@@ -100,6 +100,42 @@ export function glitchRuns(gray, w, h, { big = 14, back = 0.4 } = {}) {
 }
 export const durationS = (spec) => frameCount(spec) / spec.fps;
 
+/** Normalized correlation of two equal-length runs of pixels. */
+function corr(a, b) {
+  const n = a.length; let ma = 0, mb = 0;
+  for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; }
+  ma /= n; mb /= n;
+  let sab = 0, saa = 0, sbb = 0;
+  for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; sab += x * y; saa += x * x; sbb += y * y; }
+  const d = Math.sqrt(saa * sbb);
+  return d > 1e-6 ? sab / d : 0;
+}
+
+/**
+ * 3 Dec 2026: frames drawn as a repeated grid (cloud renders of 2.5D Depth scenes came out as the same picture
+ * 3 × 3 or 2 × 2, for whole chunks: not a short glitch, so glitchRuns never saw it). A frame is tiled when it matches
+ * itself shifted by a third (or a half) of its width AND of its height. gray: w×h 8-bit frames (w, h divisible by 6).
+ * → the frame numbers that are tiled (0-based).
+ */
+export function tiledFrames(gray, w, h, { thresh = 0.92 } = {}) {
+  const n = Math.floor(gray.length / (w * h));
+  const out = [];
+  for (let f = 0; f < n; f++) {
+    const g = gray.subarray(f * w * h, (f + 1) * w * h);
+    let mean = 0; for (let i = 0; i < g.length; i++) mean += g[i]; mean /= g.length;
+    let v = 0; for (let i = 0; i < g.length; i++) v += (g[i] - mean) ** 2;
+    if (Math.sqrt(v / g.length) < 4) continue;              // a flat frame (black, a fade) repeats trivially
+    for (const k of [3, 2]) {
+      const sx = w / k, sy = h / k;
+      const a = [], b = [], c = [], d = [];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w - sx; x++) { a.push(g[y * w + x]); b.push(g[y * w + x + sx]); }
+      for (let y = 0; y < h - sy; y++) for (let x = 0; x < w; x++) { c.push(g[y * w + x]); d.push(g[(y + sy) * w + x]); }
+      if (corr(a, b) > thresh && corr(c, d) > thresh) { out.push(f); break; }
+    }
+  }
+  return out;
+}
+
 /**
  * The commands for one job (pure: the tests check them).
  * cli: Remotion's remotion-cli.js; node: the node binary.
@@ -107,7 +143,7 @@ export const durationS = (spec) => frameCount(spec) / spec.fps;
  */
 export function renderPlan({
   spec, bundleDir, workDir, out, platform = process.platform, cpus = 4, nvenc = false, ffmpeg = 'ffmpeg',
-  cli, node = process.execPath, browserExecutable, hardware = true, gl = true,
+  cli, node = process.execPath, browserExecutable, hardware = true, gl = true, glName = null,
 }) {
   // Windows paths on Windows (and in the tests that check the Windows commands on a Mac).
   const { join, resolve } = pathFor(platform);
@@ -130,16 +166,18 @@ export function renderPlan({
 
   let flags;
   if (platform === 'darwin') {
-    flags = [...(gl ? ['--gl=angle'] : []), '--codec=h264',
+    flags = [...(gl ? [`--gl=${glName || 'angle'}`] : []), '--codec=h264',
       ...(hardware ? ['--hardware-acceleration=if-possible', `--video-bitrate=${vb}`] : [`--crf=${crf}`])];
   } else if (platform === 'win32') {
     flags = useNvenc
       ? [...(gl ? ['--gl=angle'] : []), '--sequence', '--image-format=jpeg', '--jpeg-quality=95', '--image-sequence-pattern=frame_[frame].[ext]']
-      : [...(gl ? ['--gl=angle'] : []), '--codec=h264', `--crf=${crf}`];
+      : [...(gl ? [`--gl=${glName || 'angle'}`] : []), '--codec=h264', `--crf=${crf}`];
   } else {
     // WebGL (a three.js bundle, spec.webgl): SwiftShader through ANGLE renders it in software, the same
     // picture as a GPU, only slower; plain swiftshader cannot create a three.js context.
-    flags = [...(gl ? [`--gl=${spec.webgl ? 'swangle' : 'swiftshader'}`] : []), '--codec=h264', `--crf=${crf}`];
+    // 3 Dec 2026: a 2.5D Depth bundle starts on swangle too (SwiftShader alone drew some depth scenes as a 3 × 3 grid);
+    // renderBundle checks every frame for a grid and renders again another way when it finds one.
+    flags = [...(gl ? [`--gl=${glName || (spec.webgl || spec.depth ? 'swangle' : 'swiftshader')}`] : []), '--codec=h264', `--crf=${crf}`];
     const chrome = browserExecutable ?? (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : null);
     if (chrome) flags.push(`--browser-executable=${chrome}`);
   }
@@ -250,6 +288,31 @@ export async function renderBundle({
     first = again;
     bad = b2;
   }
+  // 3 Dec 2026: frames drawn as a repeated grid → render again another way; a tiled video is never shipped
+  const tiles = async (p) => {
+    if (p.steps[1].kind === 'nvenc' || !existsSync(p.video)) return [];
+    const W = 72, H = 42, file = join(workDir, 'tiles.gray');
+    const g = await runFn(p.steps[1].cmd, [cli, 'ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-i', p.video, '-vf', `fps=2,scale=${W}:${H},format=gray`, '-f', 'rawvideo', file],
+      { cwd: p.steps[1].cwd, signal, platform });
+    if (g.code !== 0 || !existsSync(file)) return [];
+    return tiledFrames(readFileSync(file), W, H);
+  };
+  let tiled = await tiles(first.plan);
+  const ways = platform === 'linux' || (platform !== 'darwin' && platform !== 'win32')
+    ? [{ glName: 'swangle', cpus: 1 }, { glName: 'swiftshader', cpus: 1 }, { gl: false, cpus: 1 }]
+    : [{ cpus: 1 }, { cpus: 1, hardware: false, gl: false }];
+  for (const opts of ways) {
+    if (!tiled.length) break;
+    const note = `${tiled.length} frame(s) drawn as a repeated grid (first at ${(tiled[0] / 2).toFixed(1)} s): rendered again (${opts.gl === false ? 'default GL' : opts.glName || 'GPU'}, one tab)`;
+    log(note);
+    fallback = fallback ? `${fallback}; ${note}` : note;
+    report('rendering', 0, 'rendering again: some frames came out as a grid');
+    const again = await attempt(opts);
+    if (again.r.code !== 0) continue;
+    first = again;
+    tiled = await tiles(again.plan);
+  }
+  if (tiled.length) throw new Error(`Some frames came out as a repeated grid (first at ${(tiled[0] / 2).toFixed(1)} s) however it was rendered; the video was not saved. Render it on your computer (Render on › My computer), then try again.`);
   const { plan } = first;
 
   report('encoding', 0, plan.audio ? 'adding the audio' : 'finishing the file');

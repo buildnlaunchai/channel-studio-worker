@@ -486,7 +486,9 @@ characters, palette and fonts never change.
   glowing object of a set — masked to the character's alpha, with a soft
   contact shadow), and `<DepthFinish />` (grain, vignette, a gentle light
   flicker) once on top. The hand-off (`tools/handoff.py finish`) refuses a
-  depth channel's source that does not use them.
+  depth channel's source that does not use them **without failing the stage**
+  (exit 3, `fix_first`: nothing was sent): fix what it names and run finish
+  again. Only when this run cannot fix it, fail the stage with its message.
 - **Render**: on Best/1080p a depth scene costs about 1.4–1.7× a flat one
   (10 s DIT sample on an M2 Pro with ANGLE: 7.0–7.5 s flat, 10.2–12.6 s
   depth). Keep blur to the rules' far plane and foreground; never add a

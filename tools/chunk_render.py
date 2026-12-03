@@ -57,7 +57,7 @@ def hub(tool, args):
     return ans
 
 
-def chunk_spec(composition, frames, fps=30, quality="final", vertical=False, remotion_version=None, webgl=False):
+def chunk_spec(composition, frames, fps=30, quality="final", vertical=False, remotion_version=None, webgl=False, depth=False):
     """render.json for a whole video (frames = every frame; each chunk job narrows it). No audio."""
     q = rj.QUALITY[quality]
     w, h = (1080, 1920) if vertical else (1920, 1080)
@@ -65,13 +65,17 @@ def chunk_spec(composition, frames, fps=30, quality="final", vertical=False, rem
             "width": w, "height": h, "scale": q["scale"], "out_width": round(w * q["scale"] / 2) * 2,
             "out_height": round(h * q["scale"] / 2) * 2, "quality": quality, "codec": "h264", "crf": q["crf"],
             "video_bitrate": q["video_bitrate"], "audio": None, "audio_bitrate": "192k",
-            "remotion_version": remotion_version, "props": {}, "webgl": bool(webgl)}
+            "remotion_version": remotion_version, "props": {}, "webgl": bool(webgl),
+            # 3 Dec 2026: a 2.5D Depth video renders with few tabs and swangle (it was missing here: cloud chunks came
+            # out as a 3 x 3 grid)
+            "depth": bool(depth)}
 
 
 def make_bundle(project, composition, frames, out_json, episode_id, fps=30, quality="final", vertical=False, entry=None,
                 webgl=False, hub_fn=None, put_fn=None, bundle_fn=None):
     hub_fn, put_fn = hub_fn or hub, put_fn or asset_cache.put_file
-    spec = chunk_spec(composition, frames, fps, quality, vertical, rj.remotion_version(project) if not bundle_fn else None, webgl)
+    spec = chunk_spec(composition, frames, fps, quality, vertical, rj.remotion_version(project) if not bundle_fn else None, webgl,
+                      rj.uses_depth(project) if os.path.isdir(project) else False)
     tgz = os.path.join(os.path.dirname(os.path.abspath(out_json)), "bundle.tgz")
     (bundle_fn or rj.make_bundle)(project, tgz, spec, None, entry)
     digest = rj.bundle_hash(tgz)

@@ -137,3 +137,25 @@ test('a 2.5D Depth bundle renders with at most 3 tabs', async () => {
   assert.equal(concurrencyFor({}, 10), 10);
   assert.equal(concurrencyFor({ depth: true }, 2), 2);
 });
+
+// 3 Dec 2026: frames drawn as a repeated grid (cloud 2.5D renders)
+test('tiledFrames finds a 3 × 3 grid and leaves a normal frame alone', async () => {
+  const { tiledFrames } = await import('../lib/render.mjs');
+  const W = 72, H = 42;
+  let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % 256; };
+  const tile = Array.from({ length: (W / 3) * (H / 3) }, rnd);
+  const frames = new Uint8Array(W * H * 3);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) frames[y * W + x] = tile[(y % (H / 3)) * (W / 3) + (x % (W / 3))];
+  for (let i = 0; i < W * H; i++) frames[W * H + i] = rnd();   // a normal (noisy) frame
+  // frame 2 stays black: flat frames never count
+  assert.deepEqual(tiledFrames(frames, W, H), [0]);
+});
+
+test('a 2.5D Depth bundle renders with swangle in the cloud; glName overrides', async () => {
+  const { renderPlan } = await import('../lib/render.mjs');
+  const spec = { schema: 'ytch.render/1', composition: 'Main', fps: 30, frames: [0, 29], width: 1920, height: 1080, depth: true };
+  const a = renderPlan({ spec, bundleDir: '/b', workDir: '/w', out: '/o.mp4', platform: 'linux', cli: '/r/node_modules/@remotion/cli/dist/index.js', browserExecutable: '/c' }).steps[0].args;
+  assert.ok(a.includes('--gl=swangle') && a.includes('--concurrency=3'));
+  const b = renderPlan({ spec, bundleDir: '/b', workDir: '/w', out: '/o.mp4', platform: 'linux', cli: '/r/node_modules/@remotion/cli/dist/index.js', browserExecutable: '/c', glName: 'swiftshader', cpus: 1 }).steps[0].args;
+  assert.ok(b.includes('--gl=swiftshader') && b.includes('--concurrency=1'));
+});
