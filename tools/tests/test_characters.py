@@ -90,12 +90,12 @@ class PeopleTest(unittest.TestCase):
         self.assertFalse(rep["ok"])
         self.assertIn("janitor", rep["problems"][0])
 
-    def test_a_repeated_role_is_proposed(self):
+    def test_a_repeated_role_is_never_proposed(self):
         rep = ch.check_people(plan([{"name": "Night janitor", "appearance": "silhouette", "art_choice": "only his shadow"}],
                                    [{"name": "Night Janitor", "appearance": "silhouette", "art_choice": "only his shadow"}],
                                    [{"name": "A courier", "appearance": "off_screen"}]), self.cast)
         self.assertTrue(rep["ok"])
-        self.assertEqual(rep["proposals"], [{"role": "Night janitor", "scenes": ["S1", "S2"]}])
+        self.assertNotIn("proposals", rep)       # 3 Dec 2026: no proposals; Claude never builds a cast member
 
     def test_no_scenes(self):
         with self.assertRaises(ch.CastError):

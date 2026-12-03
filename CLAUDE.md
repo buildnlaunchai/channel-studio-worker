@@ -15,6 +15,72 @@ contract 25 adds the channel's cast of characters; contract 26 lets them
 move; contract 27 adds rig characters; contract 28 the character system:
 New character builds, drafts, Rhubarb lip sync).
 
+## Snowy Studio, 3 Dec 2026: people, sets and shots (wins over everything below)
+
+Everything below that says otherwise is out of date: this section wins (after the safety rules and the hard rules).
+
+**The Guide is the rulebook.** A Studio sample and every video of a channel follow that channel's Guide (the pinned
+version the claim names): its Look is followed; its other parts are direction (see "the Guide is direction").
+
+**Who draws the people** (the Guide's "Who draws the people"; `bin/hub has_work` → `claude_draws_characters` lists
+the "Only Claude" channels; every other channel is "Cast + Repertory + Claude"):
+
+1. **Only Claude.** You draw every person yourself in code (SVG / canvas inside the composition): no rigs at all.
+   If the Guide says how characters look (its Look, the cast cards' Looks, its rules), follow it exactly; if it says
+   nothing, design them from the story, the way you think is best. One design per person, the same in every shot,
+   with real faces (the standard expressions), hands, walks and a mouth on `lipSyncFor(line, fps, start)`.
+2. **Cast + Repertory + Claude.** For each person the story needs, in this order:
+   a. the channel's own cast character who IS that person (`cast:` in the plan; a person's link in Studio ›
+      Characters wins: a linked character plays that cast member);
+   b. else the Repertory character whose roles match (`appearance: "repertory"`; `tools/repertory.py`);
+   c. else the NEAREST Repertory character (its gender, age and look against the person's: `nearest: true`);
+   d. else you draw that person in code (`appearance: "new"`), in the Guide's style and matching the cast's
+      drawing (line, proportions, palette), so they sit well next to the rigs.
+   **Never the nearest member of the cast**: a cast member plays only themselves (a main role in one episode is
+   never a random extra in another). The same person keeps one character in every scene, and one character never
+   plays two people in one video.
+
+**Claude never builds a rig.** No Freestyle, no character drafts, no proposals, no "smart main characters", no
+OpenAI character pictures from a run (`tools/freestyle.py` and `tools/main_characters.py` are deleted;
+`character_build.py draft`, `characters.py propose|family`, `bin/hub character_draft | character_propose |
+character_reuse` are never called). A person builds every rig (Studio › Characters › Upload rig). A person drawn
+by you exists only in this video's code.
+
+**A story about people shows people.** Off screen only for a voice-only narrator. Never leave the frame empty of
+people because a character is missing: draw them (rule d).
+
+**Sets: every video designs its own, and nothing is kept.** There are no saved places (the Hub's Places section is
+gone): never `place_plates.py find` a kept place, never a channel's earlier set, never a saved kit of furniture.
+You decide, for THIS video, what every set holds and how it looks. A set is reused only inside the same video (the
+same place looks the same in each of its scenes).
+
+- **Set design comes before animation** (a stage of its own in a video's Animation stage, before any scene, and a
+  step of a sample's build): from the plan list every set, its scenes and the shot sizes it needs (wide, medium,
+  close, over the shoulder). A set that comes back often gets full detail; a set for one short shot is simpler.
+- **Draw it in code, in layers**: sky / far / back wall / mid / floor / near, every object its own element at its own
+  depth (`<DepthSpace>` and `<SpaceLayer>`, `<SpaceBox>`, `<SpaceItem>` on 2.5D Depth; plain layered SVG on a flat
+  look). Vector stays sharp, so a close shot is the camera moving in (or a tighter framing of the same set), never a
+  blurry zoom of a picture. Paid image models are used only when the admin turned them on (Admin › Paid models) and
+  the sample's or channel's set maker names one; otherwise every set is yours.
+- **Five passes, looking each time**: (1) brief: `$W/build/brief.json`, 15-25 SPECIFIC objects for a main set
+  ("a brass oil lamp with a cracked glass chimney", never "props"), the key light (side, colour), near / mid / far;
+  (2) layout: horizon, floor, walls, perspective, where people stand; (3) detail: the objects, wear, small things
+  that say who lives there; (4) light: one key light with shadows on the floor and walls, darker corners, warm and
+  cool, light falling from lamps, windows and fire onto what is near them; (5) texture and finish from the Guide's
+  Look (line weight, palette, paper / grain / film). Then `python3 tools/set_design.py check $W/build/sets.json` and
+  `python3 tools/set_design.py stills <stills dir>` (a still per set at wide, medium and close): fix what they name.
+- **Blur is your call**, shot by shot: depth of field, haze and rim light when the story wants them (a close-up
+  that should isolate a face, a dream), none when the frame should read clearly. No default either way.
+
+**Shots are checked on the stills, before every render (Fast samples too: one review pass).**
+`python3 tools/shot_check.py $W/build/shots.json --stills <stills dir>` (the build writes `shots.json`: per shot
+its size, the people with their box in the frame and which way they face, who speaks, held props). It refuses:
+every shot the same size in a piece of 20 s or more; the main person never taller than 45 % of the frame; two
+people who talk both facing the camera or away from each other; a shot with no people longer than 3 s that is not
+an establishing or insert shot; a washed-out or black frame mid-video; a prop that floats over a head or face
+instead of sitting in a hand. Fix the shot (closer camera, turn them to each other, put the prop in the hand), shoot
+the stills again, then render.
+
 ## What decides a video
 
 - **Channel DNA** = who the channel is (audience, tone, length, hook and
@@ -209,28 +275,16 @@ Guide; at most say in the summary or stage note which character plays whom.
   video's prop in its hands (`castActor(…, heldProps)`; rig-core
   `holdPose`: the arms only, the walk and planted feet untouched); a prop
   never appears, floats or moves on its own.
-- **New characters** (contract 28, WORKER_CONTRACT.md §3.19): a person
+- **New characters** (contract 28, WORKER_CONTRACT.md §3.19): a PERSON
   builds one in Studio › Characters › New character (library, upload rig,
-  Freestyle, OpenAI); the fire text `character_build <uuid>` →
+  OpenAI when the admin allows it); the fire text `character_build <uuid>` →
   `tasks/character-build.md` → `tools/character_build.py job` ends with a
   STILL preview sheet the person approves (into the Guide Cast, locked) or
-  regenerates. Freestyle = you design the character yourself in code (SVG
-  parts with joints, no template body; `kits/libraries/samples/gus-freestyle.json`
-  shows the format, never its shapes). Someone a script needs who is not in
-  the cast is never a reason to stop: `appearance: "new"` in the plan, design
-  them in the channel's family style, `tools/character_build.py draft` +
-  `bin/hub character_draft`, name their new cast key. A locked character is
-  never redrawn. Never call OpenAI
-  yourself and never look for its key: the Hub makes OpenAI pictures
-  (`bin/hub openai_image`). **Smart main characters** (hub batch 2,
-  contract 30, `tools/main_characters.py`): a new person is MAIN (named,
-  speaks, 2+ scenes, central; `importance` in the plan) or SIDE. MAIN: the
-  team's library is searched first (fuzzy name, role, aliases, look) and a
-  match is reused (`character_reuse`), never built twice; no match → an
-  OpenAI parts sheet + torso when `openai_status` allows (the channel's
-  "Main characters: OpenAI / Claude only" and its monthly cap), else
-  Freestyle with "Built without OpenAI: <reason>" on the draft — a video
-  never fails for it. SIDE: Freestyle.
+  regenerates. Claude never designs or builds a rig (3 Dec 2026: Freestyle,
+  drafts, proposals and smart main characters were removed). Someone a script
+  needs who is not in the cast is never a reason to stop: see "Who draws the
+  people" above. A locked character is never redrawn. Never call OpenAI
+  yourself and never look for its key.
   **Animals** (hub batch 1): a cast member who is a cat, a dog or any pet is
   built on four legs (`tools/quadruped.py`; the build's `input.body`
   `"quadruped"`): actions `walk`, `trot` (its run), `sit`, `lie_down`,
@@ -368,29 +422,8 @@ over any wording above or in a task file that says otherwise (for example
   or make them all silhouettes, because the cast is empty or holds only a
   voice-only narrator. A voice-only narrator stays off screen; that never
   means the video has no people.
-- **Who draws the people: two choices** (the Guide's "Who draws the people"; `bin/hub repertory` →
-  `supporting_repertory`, `bin/hub has_work` → `claude_draws_characters`). The main cast always comes first.
-  **Repertory, then Claude** (`supporting_repertory` on): every supporting role, crowds and passers-by too, is a
-  Repertory character (`tools/repertory.py`, `repertoryActor`, the person's own rigs included), drawn in this
-  channel's own style; a role the Repertory has no match for is designed by Claude (`appearance: new`). **Claude
-  designs everyone** (`claude_draws_characters`): see below; no rigs at all. With neither, you design every
-  supporting person yourself (`appearance: new`). There is no Crowds setting and no Extras library; a silhouette is
-  only ever your own art choice for a shot (`art_choice`), never a rule, and never the same character twice in one
-  shot.
-- **Who draws them**: `bin/hub has_work` → `claude_draws_characters` lists
-  the channels where the person chose "Claude draws everything".
-  - **Claude draws everything**: you decide every character. Design each
-    person yourself in code (SVG/canvas in the composition) from the Guide's
-    Look and the way it says characters are drawn, with the same design in
-    every shot, and animate them your own way (walks, gestures, faces, a
-    mouth that follows `lipSyncFor(line, fps, start)` on their lines). The
-    cast gives names, roles and voices, and a cast member's Look is how that
-    person looks; anyone else the story needs you design yourself. No rigs,
-    drafts or proposals. This wins over "People on screen" above.
-  - **Use my characters** (the default): the cast's characters are used as
-    they are defined; anyone the story needs that the cast does not define
-    is designed by you in the Guide's style (New characters: a draft),
-    never left out.
+- **Who draws the people**: see "Snowy Studio, 3 Dec 2026" at the top (Only Claude, or Cast + Repertory + Claude;
+  never the nearest cast member; a silhouette only as your own art choice, `art_choice`).
 - A person who is seen but does not speak never needs to be in the cast.
   Who speaks follows the task file (speakers need voices).
 
@@ -504,28 +537,17 @@ Applies to every standard video, reference video and Studio sample (it wins over
   shadow. A painted place is always SHARP (`<SpaceLocation>` `soft` 0): never blur the set to make people stand out;
   light, framing and contrast do that. Keep camera moves on a painted place small (amount ≤ 0.3) so the picture is never
   enlarged past ~1.15x.
-- **Every video makes its own sets; only KEPT places come back** (Hub 046, 3 Dec 2026). For each place in the brief:
-  `python3 tools/place_plates.py find <channel> --name … --words … --set-maker <maker> --episode <id> | --sample <id>
-  [--fresh]` (`--set-maker`: `has_work` → `set_makers.<channel>.maker`, or the sample's own `options.set_maker`;
-  `--fresh`: a sample whose options name a set maker, an admin's Compare set makers: nothing reused but its own).
-  `reuse` = a place a person KEPT (Guide › Places › Keep), or one made earlier for THIS video (the same place looks the
-  same in every scene): fetch it with `tools/backgrounds.py fetch --public`, draw it with `<SpaceLocation>` on 2.5D
-  Depth, else `<DepthLocation>` / `<LocationScene>`. `make` = a NEW set for this video, under the key `find` gives
-  (never a kept place's): `maker` recraft_vector / flux2 / nano_banana / openai → its `do` (tools/set_maker.py make, cut
-  it, the animation map, `place_plates.py save … --episode|--sample`, so it is reused inside this video and shows in
-  Places › Made in videos, where a person may keep it); `maker: openai` from the old places switch →
-  `place_plates.py make … --episode|--sample`; `maker: claude` or exit 4 = draw the place in code; `mix` = your call.
-  One place = one set per video: make it once, reuse it in every scene of that video. A new angle of a place is its own
-  key next to it (`office_desk` beside `office`). Never put people or words in a painted set: people and props are
-  drawn on top in code.
+- **Every video makes its own sets; nothing is kept** (3 Dec 2026, see the top section): no Places, no Keep, no
+  reuse across videos. `place_plates.py find` is only for a paid set maker the admin allowed (it then makes a NEW set
+  for this video, `--episode | --sample`, reused only inside it).
 - **OpenAI on, saved only or off** (Hub 041): a channel, a video or a sample says how much OpenAI it may use
   (`bin/hub openai_budget channel_id=… episode_id=…|sample_id=…` → `openai_use`; the video's or sample's own choice wins
   over the channel's). `on` = as above. `saved` = reuse saved Places and the cast as they are, nothing new from OpenAI
-  (a new place is drawn in code, a new main character with Freestyle). `off` = no OpenAI pictures at all, not even a
+  (a new place is drawn in code, a person Claude draws in code). `off` = no OpenAI pictures at all, not even a
   saved painted place: every place is drawn in code with 2.5D Depth (`<DepthSpace>`, `<SpaceLayer>`, `<SpaceGround>`,
   `<SpaceBox>`, `<SpaceItem>`), the way it was before Places; the cast's own characters are still used. Always pass
   `--episode <id>` (a video) or `--sample <id>` (a sample) to `tools/place_plates.py find|make` and
-  `tools/main_characters.py status`; the Hub refuses OpenAI pictures the mode does not allow (`reason_code
+  (3 Dec 2026: `tools/main_characters.py` is gone); the Hub refuses OpenAI pictures the mode does not allow (`reason_code
   openai_off`), and a video never fails for it.
 - **A painted place is never sliced by depth bands** (it tore pillars in two): a NEW painted set is cut into whole objects
   with `tools/place_cut.py` (see How sets are made). An older Place keeps its depth layers until it is cut. Never cut it
@@ -723,14 +745,13 @@ python3 tools/characters.py fetch <channel_id> [--guide $W/claim.json] --out $W/
 python3 tools/look_figures.py spec "<look>" --role "<role>" --age "<age>"   # what a Look turns into (a figure spec)
 python3 tools/set_maker.py make <channel> --maker recraft_vector --key <place> --prompt-file $W/p.txt --sample <id> --out <folder>   # a set's still back (exit 4: draw it in code)
 python3 tools/place_cut.py cut <folder> --objects $W/objects.json   # a painted or vector set -> whole objects + painted-in background, each at its depth
+python3 tools/set_design.py check $W/build/sets.json; python3 tools/set_design.py stills <stills dir>   # 3 Dec: every set of this video, before animation
+python3 tools/shot_check.py $W/build/shots.json --stills <stills dir>   # 3 Dec: the shot checks before every render
 python3 tools/tile_check.py video <chunk.mp4>    # a chunk drawn as a repeated grid: render it again
 python3 tools/shot_plan.py check $W/plan.json --cast $W/characters.json   # the shot planner: real mistakes only (summary: the mix, never a gate)
 python3 tools/characters.py people $W/plan.json --cast $W/characters.json  # every person is a cast member, a Repertory character, a new design or off screen; never one twice in a shot; appearance new → designs_needed
 python3 tools/character_build.py job <build_id> [--design $W/design.json] [--changes $W/changes.json]  # contract 28: a New character build → the still preview sheet (tasks/character-build.md); --changes: a person's note (tools/build_notes.py)
-python3 tools/character_build.py draft --channel <id> --role "<role>" --reason "…" --design $W/new.json --family $W/family.json --out $W/draft.json  # a new person a script needs
-bin/hub character_draft @$W/draft.json           # on screen now, "Draft - approve?" in Studio › Characters
 python3 tools/lipsync.py which                    # the pinned Rhubarb (tools/eleven_tts.py run uses it per line)
-bin/hub character_propose @$W/propose.json       # a role that repeats (tools/characters.py propose writes the file); a person approves it
 bin/hub finish_run run_id=$RUN result="..." episodes_touched='["<id>"]'
 ```
 

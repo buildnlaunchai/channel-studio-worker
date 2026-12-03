@@ -25,9 +25,10 @@ def hub(budget=None):
 
 
 class KeepTest(unittest.TestCase):
-    def test_kept_is_reused(self):
+    def test_a_kept_place_is_never_reused(self):
+        # 3 Dec 2026: nothing is kept across videos
         r = pp.find("c", "Throne hall", "throne, pillars", hub_fn=hub(), episode=EP, set_maker="recraft_vector")
-        self.assertEqual((r["status"], r["key"], r["kept"]), ("reuse", "throne_hall", True))
+        self.assertEqual(r["status"], "make")
 
     def test_another_videos_place_is_made_new(self):
         r = pp.find("c", "Forge", "anvil, fire", hub_fn=hub(), episode=EP, set_maker="flux2")
@@ -48,9 +49,9 @@ class KeepTest(unittest.TestCase):
         r = pp.find("c", "Forge", "anvil", hub_fn=hub({"openai_use": "on", "cap_usd": 10, "spent_usd": 9.9}), episode=EP, set_maker="flux2")
         self.assertEqual(r["maker"], "claude")
 
-    def test_older_hub_without_pinned_reuses_all(self):
+    def test_an_older_hub_reuses_nothing(self):
         old = [{k: v for k, v in L.items() if k not in ("pinned", "made_for")} for L in LOCS]
-        self.assertEqual(len(pp.reusable(old, episode=EP)), 3)
+        self.assertEqual(pp.reusable(old, episode=EP), [])
 
 
 if __name__ == "__main__":

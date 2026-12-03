@@ -409,6 +409,9 @@ the kit's, look's and skills' fonts, exactly as before).
 
 ### Backgrounds: the channel's places (hub batch 1)
 
+**Retired 3 Dec 2026:** a channel has no saved places any more; every video designs its own sets (Animation ›
+Set design first). Skip this section; never reuse a place from another video.
+
 A channel may have **backgrounds** a person built in the Hub (Studio ›
 Backgrounds): reusable places, each four image plates (sky, middle, ground
 plane, one foreground prop) with its horizon, floor band, lights and fog
@@ -491,14 +494,15 @@ characters, palette and fonts never change.
 
 ### Characters: the channel's cast (contract 25)
 
-**Snowy Studio: who draws the characters.** `bin/hub has_work` → `claude_draws_characters` lists the channels
-where the person chose "Claude draws everything". For a video of such a channel, skip this whole section: do not
-fetch or use the cast's rigs, do not build, propose or draft characters, and do not use `<LibraryRig>`. Draw
-every person yourself in code in the scene (SVG/canvas in the composition), in the channel's look from the Guide,
-keep each person looking the same in every scene of the video, and animate them your own way (walks, gestures,
-faces, lip movement on their lines). Names, roles and voices still come from the Guide's cast. Every other channel
-(the default, "Use my characters"): this section as written: the cast with the rig, and a person the cast has no
-character for is designed and rigged as below.
+**Snowy Studio, 3 Dec 2026: who draws the people** (`CLAUDE.md` › Snowy Studio, 3 Dec 2026 wins over the rest of
+this section). `bin/hub has_work` → `claude_draws_characters` lists the **Only Claude** channels: skip this whole
+section, fetch no rigs, and draw every person yourself in code (the Guide's instructions on how they look, else your
+own design from the story; one design per person in every scene; walks, gestures, faces, a mouth on their lines).
+Every other channel is **Cast + Repertory + Claude**: the cast member who IS the person (with the rig), else the
+Repertory's role match, else the NEAREST Repertory character (`tools/repertory.py plan`, `nearest: true`), else you
+draw them in code (`appearance: new`) matching the cast's drawing. Never the nearest cast member (a cast member plays
+only themselves). Claude never builds, drafts or proposes a rig: the parts of this section about drafts, proposals,
+Freestyle, `main_characters.py`, `character_draft`, `character_propose` and `character_reuse` are retired.
 
 Every person on screen is **a member of the channel's cast**, drawn with
 `<LibraryRig>` from `kits/libraries/` (never a person from a reference or a
@@ -553,13 +557,6 @@ python3 tools/characters.py fetch <channel_id> --guide work/<ep>/episode.json --
   work/<ep>/repertory.json --cast work/<ep>/characters.json --out
   <kit>/public/built` once. In Remotion: `repertoryActor(repertory,
   characterId, moves)` (cast.ts).
-- **A role that repeats** (contract 25; since contract 28 a role the story
-  really needs is a new character, below): when it stays a silhouette or off
-  screen in this video, propose a cast member once — `python3 tools/characters.py propose
-  "<role>" --cast work/<ep>/characters.json --channel <channel_id> --reason
-  "<role> is in scenes S2 and S6" --out work/<ep>/propose.json` then `bin/hub
-  character_propose @work/<ep>/propose.json` — and say so in the stage note.
-  A person approves it in Studio › Characters; the next video can cast it.
 - **A cast member linked to another character is the person's choice** (3 Dec 2026): in Studio › Characters a person may
 link a Guide cast member to any character (a Repertory character, another built character, a copy) whose own name,
 role or look is different ("Mira Hale" linked to the Repertory's "Priya (office worker)"). That character PLAYS the
@@ -567,57 +564,17 @@ cast member: draw that character, call them by the cast member's name, give them
 The link wins over the Guide's Look text and over any Guide wording such as "drawn as her own model sheet". Never fail
 or stop a sample, a reference video or a stage because a linked character's name, role or look differs from the
 Guide; at most say in the summary or stage note which character plays whom.
-- **New characters in a script** (contract 28; contract 30 = hub batch 2,
-  WORKER_CONTRACT.md §3.19 and §3.22): someone the story needs who is not in
-  the cast is never a reason to stop. Snowy Studio: after the plan is saved, save who is on screen:
-  `bin/hub set_cast_needs episode_id=<id> people=@<file>` (one `{name, kind: cast|repertory|new, cast_key?,
-  role?, scenes}` per person; a voice-only narrator left out). A person's note "Cast: I make these characters
-  myself: <names>" means do NOT make those: use each one once it is in the channel's cast
-  (characters.json); before Voice, if one is still missing, stop the stage with the note "Waiting for
-  <names> in Studio › Characters" and the next run goes on. "Cast: Claude makes …" (or no Cast note):
-  make them as below. (A channel without Auto-approve new characters stops at Script and plan ready
-  when its plan has new people, so the person can choose.) Mark them `{name, acting, appearance:
-  "new", role, look?, importance?: "main"|"side", aliases?}` in the plan —
-  MAIN when they are named, speak, appear in 2+ scenes or are central to the
-  story; SIDE otherwise; a crowd or a passer-by stays a silhouette.
-  `tools/characters.py people` lists them under `designs_needed`. Then:
-  1. `python3 tools/main_characters.py library <channel_id> --out
-     $W/library.json` and `python3 tools/main_characters.py status
-     <channel_id> --episode <episode_id> --out $W/openai.json` (Hub 041: the video's own OpenAI choice);
-  2. `python3 tools/main_characters.py decide $W/people.json --library
-     $W/library.json --openai $W/openai.json [--script <script.md>] --out
-     $W/decisions.json` → one decision per character (people whose roles
-     match are one character), and the run-log lines: **put them in the
-     stage note**;
-  3. per decision — **reuse**: `bin/hub character_reuse channel_id=…
-     character_id=… role="…" reason="<the decision's reason>"` (or its `key`
-     when it is already here), never build it; **openai** (MAIN only):
-     `bin/hub openai_image channel_id=… purpose=sheet prompt="…" role="…"`
-     (the prompt from `python3 tools/parts_sheet.py prompt`, in the family
-     style) and `purpose=torso` (`parts_sheet.TORSO_PROMPT`), download both,
-     `python3 tools/character_build.py draft … --sheet $W/sheet.png --torso
-     $W/torso.png --importance main --openai-cost <sum of cost_usd>
-     --spend-id <each spend_id> [--alias …] [--look …]`; when `openai_image`
-     answers an error, **fall back to Freestyle** with `--without-openai
-     "$(python3 tools/main_characters.py fallback '<its output>')"`;
-     **freestyle**: design it yourself (`$W/new-<role>.json`,
-     `tasks/character-build.md` › freestyle) and `character_build.py draft
-     … --design … --importance main|side` — for a MAIN one add
-     `--without-openai "<the decision's without_openai>"`.
-  Design in the channel's **family style** (`python3 tools/characters.py
-  family $W/characters.json --out $W/family.json`: the approved characters'
-  line weight, proportions and palette). `bin/hub character_draft
-  @$W/draft.json` (an answer with `reused: true` = the library had it: use
-  its key); fetch the cast again (`--public <kit>/public`) and name them by
-  their `cast` key. They appear in Studio › Characters as **"Draft -
-  approve?"** (with "Built without OpenAI: <reason>" when it was); until a
-  person approves (locks) or rejects them, later videos reuse the same
-  character; a rejected one gets a new design next time. Never call OpenAI
-  yourself and never look for its key.
-- **A Guide cast member with no Character** (Studio samples, Reference
-  mode): design it the same way (Freestyle, a draft) so it is a real rig with
-  Rhubarb mouths; when the design fails twice, draw them in code yourself in
-  the Guide's style. "Voice only" is never drawn.
+- **New characters in a script** (3 Dec 2026): someone the story needs who is not in the cast is never a reason to
+  stop. After the plan is saved, save who is on screen: `bin/hub set_cast_needs episode_id=<id> people=@<file>` (one
+  `{name, kind: cast|repertory|new, cast_key?, role?, scenes}` per person; a voice-only narrator left out). Mark the
+  person `{name, acting, appearance: "repertory", role, look?}` (the Repertory or its nearest character plays them)
+  or `{name, acting, appearance: "new", role, look?}` (you draw them in code in this video, in the Guide's style,
+  matching the cast's drawing; `tools/characters.py people` lists them under `drawn_by_claude`). Nothing is built,
+  drafted or proposed. A person's note "Cast: I make these characters myself: <names>": use each one once it is in
+  the cast (characters.json); before Voice, if one is still missing, stop the stage with "Waiting for <names> in
+  Studio › Characters".
+- **A Guide cast member with no Character**: you draw them in code from their Look, in the Guide's style. "Voice
+  only" is never drawn.
 - **Lip sync** (contract 28): `tools/eleven_tts.py run` runs Rhubarb on
   every line after the voice is made (`clips.json` → `mouth`, A–H and X);
   draw every speaking person with `lipSync={lipSyncFor(line, fps,
@@ -1439,6 +1396,15 @@ work/episode.json --run $RUN --note "<what was made>"`. Exit 0 = an earlier run 
 round's Animation source after the stage began (it failed or stopped only at the hand-off): the stage is finished,
 build nothing. Exit 5 = build as below.
 
+**Set design first** (3 Dec 2026, `CLAUDE.md` › Snowy Studio, 3 Dec 2026): before any scene, list every set of this
+video from the final plan in `work/<ep>/build/sets.json` (its scenes, the framings it needs, 15+ specific objects over
+3+ layers for a set that comes back, 6+ for a one-shot set, the key light), pass `python3 tools/set_design.py check
+work/<ep>/build/sets.json --plan work/plan/final_plan.json`, draw each set in code in layers (a component per set in
+`src/this-video/sets/`, reused by every scene in it; nothing from earlier videos), shoot its wide / medium / close
+stills and pass `python3 tools/set_design.py stills <dir>`. Then the scenes. Before the hand-off, write
+`work/<ep>/build/shots.json` from the composition's layout and pass `python3 tools/shot_check.py
+work/<ep>/build/shots.json --stills <the stills dir>` (fix, shoot again, then hand off). Blur is your call per shot.
+
 **Cards with a final plan** (`plan.final` set): follow its **story** exactly:
 its scenes, energy, on-screen text (exact words), SFX cues and timing. Its
 **visuals** are where you start, not where you stop (Quality unlock): you
@@ -1464,10 +1430,9 @@ A legacy card (no final plan) works as before: see the end of this section.
   transitions, `Camera` + `LayerG` for its camera paths and parallax,
   `Enter`/`Stagger`/`DrawOn` for every element, the text components for every
   on-screen word, `Particles`/`Float`/`Sway`/`Flicker`/`Glow` for living
-  frames, `<LibraryRig>` for every person (the channel's cast from
-  `characters.json`; in Reference mode `<FigureRig>` for a Guide cast
-  member with no Character; silhouettes for anyone else: "Characters: the
-  channel's cast" above; never a person drawn in code any other way). The kit supplies
+  frames, `<LibraryRig>` for every cast or Repertory person (`characters.json`), and your own code-drawn
+  people for everyone else (`appearance: new`, or every person on an Only Claude channel): "Characters: the
+  channel's cast" above. The kit supplies
   the sets and props. **Never render a raw pop** (an element that
   just appears or vanishes); if a component is missing, write it once in the
   episode with the same rules (≥ 6 frames, eased, themed) and say so in the

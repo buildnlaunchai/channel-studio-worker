@@ -76,7 +76,7 @@ class MissingCharacters(unittest.TestCase):
     def test_a_plan_without_the_missing_person_is_fine(self):
         cast = ch.load_cast(self.data, built_root=self.root)
         rep = ch.check_people({"scenes": [{"id": "S1", "characters": [{"name": "Rico", "cast": "rico"},
-                                                                        {"name": "Dave", "appearance": "silhouette"}]}]}, cast)
+                                                                        {"name": "Dave", "appearance": "new"}]}]}, cast)
         self.assertEqual(rep["problems"], [])
         self.assertEqual(rep["missing_characters"], [])
 

@@ -6,7 +6,7 @@ character) that any channel may use for SUPPORTING roles, when its Guide switch 
     python3 tools/repertory.py fetch <channel_id> --out $W/repertory.json [--public <kit>/public]
                                        # bin/hub repertory: the switch, the restyle and the Repertory characters (their files)
     python3 tools/repertory.py plan $W/plan.json --cast $W/characters.json --repertory $W/repertory.json [--out $W/who.json]
-                                       # who plays every person of every scene (and the alternatives), "needs a new character"
+                                       # who plays every person of every scene (and the alternatives), "Claude draws them"
     python3 tools/repertory.py channel $W/repertory.json --cast $W/characters.json --out <kit>/public/built
                                        # the Repertory characters in this channel's outline and colors (as the Extras)
 
@@ -16,7 +16,9 @@ WHO PLAYS A PERSON a scene needs (the Hub shows the same: _shared/hubRepertory.t
       its role words first (x3), then its gender and age tags against the person's words (x1), then its description and
       look (x1); a tie is broken by name, then id, so the same plan always gets the same character; the others that
       also match are listed as `alternatives`;
-  (c) nobody matches: "Needs a new character" (the grey stand-in, hub batch 6) — give the person `appearance: "new"`.
+  (c) 3 Dec 2026: no role match -> the NEAREST Repertory character (its gender, age and look words against the person's;
+      `nearest: true`). Never the nearest member of the channel's own cast: a cast member plays only themselves;
+  (d) nobody near at all: Claude draws the person in code (`appearance: "new"`).
 A person's choice wins: `plays: "<character id>"` on the plan's person, from a note line of Review script and plan
 ("Plays for S3 · the doctor: Dana (character id …)"). Crowds and Extras are unchanged.
 
@@ -104,7 +106,7 @@ def resolve(person, rep, cast_keys=(), scene_text="", exclude=(), plan_ref=None)
     """Who plays one person: {"as": "cast"|"repertory"|"new", …} (the order above). `rep` = bin/hub repertory.
     hub batch v45: matches with the same score go to the one this channel used least often, then least recently (the
     plan being made left out: `plan_ref`), then by name and id; `exclude` = characters already playing someone else in
-    this video (the same face never plays two roles): the next match plays, else "needs a new character"."""
+    this video (the same face never plays two roles): the next match plays, else "Claude draws them"."""
     if not isinstance(person, dict):
         raise RepertoryError("a person is an object")
     ck = person.get("cast")
@@ -125,7 +127,10 @@ def resolve(person, rep, cast_keys=(), scene_text="", exclude=(), plan_ref=None)
         free = [x for x in scored if x[4] not in exclude]
         if scored and not free:
             who = f"{role[:1].upper()}{role[1:]}"
-            return {"as": "new", "text": f"{who} needs a new character", "same_face": True,
+            near = nearest(person, rep, scene_text, exclude, plan_ref)
+            if near:
+                return near
+            return {"as": "new", "text": f"{who}: Claude draws them in code", "same_face": True,
                     "warning": f"{who}: every Repertory match already plays someone else in this video "
                                f"({', '.join(x[3] for x in scored)}); give them appearance new"}
         if free:
@@ -146,7 +151,41 @@ def resolve(person, rep, cast_keys=(), scene_text="", exclude=(), plan_ref=None)
                 out["tie"] = {"of": len(tie), "uses": best[1]}       # the variety rule decided between equal matches
             return out
     who = f"{role[:1].upper()}{role[1:]}" if role else "This person"
-    return {"as": "new", "text": f"{who} needs a new character"}
+    if rep.get("supporting_repertory") and role:
+        near = nearest(person, rep, scene_text, exclude, plan_ref)
+        if near:
+            return near
+    return {"as": "new", "text": f"{who}: Claude draws them in code"}
+
+
+def near_score(r, words):
+    """How close a Repertory character is to a person when no role matches: its tags (gender, age) and its
+    description and look against the person's words (0 = nothing in common)."""
+    tags = set().union(*[words_of(x) for x in (r.get("tags") or [])]) if r.get("tags") else set()
+    desc = words_of(" ".join(str(r.get(k) or "") for k in ("description", "look", "role")))
+    desc |= set().union(*[words_of(x) for x in (r.get("roles") or [])]) if r.get("roles") else set()
+    return TAG_W * len(words & tags) + DESC_W * len(words & desc - tags), sorted(words & (tags | desc))
+
+
+def nearest(person, rep, scene_text="", exclude=(), plan_ref=None):
+    """3 Dec 2026: no Repertory role matches -> the Repertory character nearest to the person (never a cast member)."""
+    # the person's own words only (never the scene's: a hospital scene does not make a stranger a doctor)
+    words = words_of(" ".join(str(person.get(k) or "") for k in ("role", "name", "look", "description", "gender", "age")))
+    scored = []
+    for r in rep.get("repertory") or []:
+        if str(r.get("character_id")) in set(exclude or ()):
+            continue
+        s, why = near_score(r, words)
+        if s > 0:
+            n, last = usage_of(r, plan_ref)
+            scored.append((-s, n, last, str(r.get("name") or ""), str(r.get("character_id")), r, why))
+    if not scored:
+        return None
+    scored.sort(key=lambda x: x[:5])
+    best = scored[0]
+    return {"as": "repertory", "character_id": best[4], "name": best[5].get("name"), "score": -best[0], "why": best[6],
+            "nearest": True, "picked": False,
+            "alternatives": [{"character_id": x[4], "name": x[5].get("name"), "score": -x[0]} for x in scored[1:6]]}
 
 
 def scene_text(scene):
@@ -168,7 +207,7 @@ def who_plays(plan, cast, rep, plan_ref=None):
     "needs_new", "warnings"} — `needs_new` lists the supporting roles nobody in the Repertory matches (make them
     appearance new). ERP v45 rules: the same person keeps one Repertory character in every scene; the same character
     never plays two different people in one video (a person's own pick is placed first, then scene order; the next
-    match plays, else a warning and "needs a new character"); ties go to the least used in this channel (`plan_ref`
+    match plays, else a warning and "Claude draws them"); ties go to the least used in this channel (`plan_ref`
     leaves this plan out of the counts)."""
     by_key = {c["key"]: c for c in (cast or {}).get("characters") or []}
     by_name = {}
@@ -356,7 +395,7 @@ def main(argv=None):
                 alts = ", ".join(y["name"] for y in x["alternatives"])
                 print(f"{x['scene']}: {x['name']} — played by {x['played_by']} ({', '.join(x['why'])})" + (f"; also matches: {alts}" if alts else ""))
         for x in res["needs_new"]:
-            print(f"needs a new character: {x['scene']}: {x['text']}")
+            print(f"Claude draws: {x['scene']}: {x['text']}")
         for w in res.get("warnings") or []:
             print(f"warning: {w}")
         return 0

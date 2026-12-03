@@ -1,4 +1,4 @@
-"""Hub batch 5, phase 5: expressions that read, for every character (tools/autorig.py, tools/freestyle.py, rig-core).
+"""Hub batch 5, phase 5: expressions that read, for every character (tools/autorig.py, rig-core).
 
 From Debtland: on Maya, "angry" drew a toothy smile/smirk (the build mapped angry → the grin mouth) and "worried"
 and "tired" looked the same. Now angry = lowered pinched brows + angry eyes + a frown or tight closed mouth (never a
@@ -18,12 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
 import autorig  # noqa: E402
-import freestyle  # noqa: E402
 import parts_sheet as ps  # noqa: E402
 
 FULL = {p: {} for p in ps.ALL_PARTS}                                          # a v3 sheet: every face part drawn
 MINIMAL = {p: {} for p in ps.CORE_PARTS}                                     # a Freestyle design / v1 sheet
-GUS = os.path.join(REPO, "kits", "libraries", "samples", "gus-freestyle.json")
 
 
 class ExpressionMapping(unittest.TestCase):
@@ -65,21 +63,6 @@ class ExpressionMapping(unittest.TestCase):
         self.assertGreater(tight.shape[1], tense.shape[1])                             # the tense mouth is small
         del rng
 
-    def test_freestyle_characters_get_the_made_face_parts_too(self):
-        design = freestyle.load(GUS)
-        extra = freestyle.face_extra_parts(design)
-        for p in ("eye-angry", "eye-sad", "mouth-tight", "mouth-tense", "brow-happy", "brow-surprised"):
-            self.assertIn(p, extra)
-        parts, _ = freestyle.rig_parts(design)
-        ex = autorig.expressions_for(parts)
-        self.assertEqual((ex["angry"]["eye"], ex["angry"]["mouth"]), ("angry", "tight"))
-        self.assertEqual(ex["worried"]["mouth"], "tense")
-        # the made SVG is as safe as a drawn part (the design's allow-list)
-        for name, part in extra.items():
-            self.assertIsNone(freestyle.check_svg(part["svg"], name), name)
-
-
-@unittest.skipUnless(shutil.which("deno"), "deno is not installed")
 class ExpressionRulesTest(unittest.TestCase):
     def test_deno(self):
         r = subprocess.run(["deno", "test", "--no-check", "--allow-read", "--allow-env=NODE_ENV", "--config", "kits/libraries/deno.test.json",

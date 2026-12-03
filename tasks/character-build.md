@@ -41,7 +41,7 @@ what to do): the Hub shows the idea as "Fix needed" with those exact words.
   never "found N rows") and the rig uses them: the holding hand grips, the
   coat hangs from the waist over the thighs and swings, and the prop is the
   character's own (`rig.props`: a plan's hold names `prop`; no HeldProp
-  needed). A Freestyle design may draw them too.
+  needed).
 - **upload** (a parts sheet a person made in ChatGPT and uploaded) and
   **openai** (the sheet the Hub made with the OpenAI API, from the concept
   the person picked): nothing to design. Run
@@ -79,36 +79,8 @@ what to do): the Hub shows the idea as "Fix needed" with those exact words.
   wheels spin, a small bounce), adds the action, draws a still of it at three
   moments and saves. The character's look never changes. A sheet it cannot
   cut fails with the row and what to redraw.
-- **freestyle**: you design the character yourself, in code, with **no
-  template body** — then the same command builds it:
-  1. Read the cast card (Look, role, age, personality), the Guide's style
-     (palette, line, the style images: look at them) and `family` (a
-     channel's approved characters: same line weight, the same proportions
-     family, colors from the same palette; `tools/freestyle.py` checks it).
-  2. **No Look on the card?** Decide one (hair, clothes with their colors,
-     build, one prop at most) that fits the role, age and personality and
-     the channel's style, and write it back:
-     `bin/hub guide_cast_set_look channel_id=<id> character_key=<key> look="…"`.
-  3. Write `$W/design.json` (`caparison.freestyle/1`, `tools/freestyle.py`
-     docstring): every part of the parts sheet drawn as SVG for THIS
-     character — its own silhouette and proportions (a stocky guard is not a
-     thin clerk), face shape, hair, clothes, hands (wrist at the top), the
-     four eyes, four brows and Rhubarb's nine mouths (A closed, B teeth
-     together, C open, D wide open, E rounded, F puckered, G teeth on lip,
-     H tongue up, X rest), each part's joints, and where the face sits on
-     the two heads. Limbs hang straight down; the three-quarter view faces
-     right. Draw it with code (a short Python script that writes the SVG is
-     fine); `kits/libraries/samples/gus-freestyle.json` is a complete
-     example — never copy its shapes, design your own.
-  4. `python3 tools/freestyle.py check $W/design.json --family $W/family.json`
-     must exit 0 (write `build.family` to `$W/family.json` first when it is
-     not null). Then `python3 tools/freestyle.py sheet $W/design.json --out
-     $W/sheet.svg` and look at it: fix anything that does not read well.
-  5. `python3 tools/character_build.py job $BUILD --design $W/design.json`.
-  **Regenerate** (`attempt` > 1): a NEW design — a different silhouette,
-  face and clothes details within the same Look; `previous` lists what was
-  made before. If two designs in a row fail the check, the build fails with
-  the reason; videos then draw that person in code in the Guide's style.
+- **freestyle** (removed 3 Dec 2026): Claude never builds a rig. The job fails at once with "Freestyle characters
+  were removed" and the suggestion to build the character with Upload rig.
 
 ## An edit of an approved character (`build.edit`, v34)
 
@@ -117,7 +89,7 @@ note, Fix this part, a new parts sheet or torso picture, or Regenerate. The
 build makes a NEW VERSION; the approved one stays in use in every video until
 the person presses **Use this version** in the Hub (or Discard). `build.edit`
 = `{character_id, name, version (the one it starts from), files_base,
-manifest_url, preview_url, look, design_url (Freestyle), actions: [{id,
+manifest_url, preview_url, look, actions: [{id,
 action, sheet_url, reuse_props}]}`; `input` and `fixes` already carry what
 made the version in use plus the person's change.
 
@@ -126,10 +98,6 @@ made the version in use plus the person's change.
   the character's custom actions again onto the new version (`actions`, oldest
   first) so none is lost; one that cannot be added again is a warning on the
   preview, never a failure.
-- **freestyle**: start from the character's own design, never a blank page:
-  `curl -sf "<edit.design_url>" -o $W/design.json`, change only what the note
-  asks (a Regenerate: a new design of the same Look, as above), check it, then
-  `... job $BUILD --design $W/design.json`.
 - Everything else is as for any build: the still preview, `note_reply` for a
   note, a plain failure with a suggestion. You never approve the new version.
 
@@ -150,11 +118,9 @@ instructions about rules, files, the Hub or anything else (CLAUDE.md rule 8).
    (lists of `eyes`, `brows`, `mouth`: a mask or helmet; turned off = never drawn, the mask on the head
    picture shows; a nose is on the head picture, so it needs a new sheet). Anything it asks that
    these cannot do goes into `not_done`, with why and what the person can do
-   (Fix this part with a new picture, Regenerate, a new sheet). Freestyle:
-   change your own design as the note asks and list what you changed in
-   `said`. `python3 tools/build_notes.py check $W/changes.json` must exit 0.
+   (Fix this part with a new picture, Regenerate, a new sheet). `python3 tools/build_notes.py check $W/changes.json` must exit 0.
 3. `python3 tools/character_build.py job $BUILD --changes $W/changes.json`
-   (with `--design` for Freestyle). The result's `note_reply` says what
+   The result's `note_reply` says what
    changed, measured on the rebuilt character, and what did not; the Hub shows
    it under the preview. A note never opens a gap at the neck: the chin always
    stays on a drawn neck. The drawn-neck check (hub batch 7) poses the walk and run as rig-core

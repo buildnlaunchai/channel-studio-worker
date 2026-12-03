@@ -3,7 +3,7 @@ pass with its word-time fallback, the TTS hook), the parts sheet (the layout, th
 auto-cut on the DIT sample sheet and on synthetic sheets, plain refusals), the auto-rig (joints
 from shapes, the face found on the reference heads, the rig rig_library accepts, a person's
 fixes), Freestyle designs (the SVG allow-list, the family style, the sheet), the build of every
-source without Remotion (upload, OpenAI from a mocked generated sheet, freestyle), the Hub job
+source without Remotion (upload, OpenAI from a mocked generated sheet; Freestyle was removed 3 Dec 2026), the Hub job
 with a stand-in Hub, drafts, and the cast with built and draft characters and new people.
 Needs numpy and scipy only (no Pillow, no Remotion, no Rhubarb, no network).
 """
@@ -27,7 +27,6 @@ import autorig  # noqa: E402
 import character_build as cb  # noqa: E402
 import characters as ch  # noqa: E402
 import eleven_tts as tts  # noqa: E402
-import freestyle  # noqa: E402
 import lipsync  # noqa: E402
 import parts_sheet as ps  # noqa: E402
 import png_io  # noqa: E402
@@ -37,7 +36,6 @@ import routing  # noqa: E402
 
 SAMPLES = os.path.join(rl.LIBS, "samples")
 SHEET = os.path.join(SAMPLES, "desmond-parts-sheet.png")
-GUS = os.path.join(SAMPLES, "gus-freestyle.json")
 CHANNEL = "00000000-0000-4000-8000-000000000001"
 BUILD = "11111111-2222-4333-8444-555555555555"
 
@@ -50,8 +48,6 @@ def desmond_cut():
     return _CUT["p"]
 
 
-def gus():
-    return freestyle.load(GUS)
 
 
 # ---------------------------------------------------------------- lip sync
@@ -338,70 +334,6 @@ class AutoRigTest(unittest.TestCase):
         autorig.apply_fixes(parts, face, {"face-front": {"mouth": [10, 20]}})
         self.assertEqual(face["front"]["mouth"], [10, 20])
 
-    def test_rig_has_every_rhubarb_mouth_and_the_old_classes(self):
-        d = gus()
-        parts, face = freestyle.rig_parts(d)
-        rig = autorig.build_rig(parts, face, "Gus")
-        vis = rig["face"]["visemes"]
-        for s in "ABCDEFGHX":
-            self.assertEqual(vis[s], s.lower())
-        for cls in ("rest", "mbp", "ee", "eh", "ah", "wide", "oh", "oo", "fv"):
-            self.assertIn(vis[cls], rig["slots"]["mouth"]["states"])
-        self.assertEqual(set(rig["views"]), {"front", "three-quarter"})
-        self.assertEqual(rig["views"]["three-quarter"]["faces"], "side")
-        self.assertIn("walk", rig["gaits"])
-        left = next(b for b in rig["views"]["front"]["bones"] if b["id"] == "forearm_l")
-        right = next(b for b in rig["views"]["front"]["bones"] if b["id"] == "forearm_r")
-        ua = parts["upper-arm"]["joints"]
-        # a child on the mirrored left arm: its joint mirrored about the parent's pivot
-        self.assertAlmostEqual(left["at"][0], 2 * ua["top"][0] - right["at"][0], delta=0.2)
-        self.assertTrue(left.get("mirror"))
-
-
-# ---------------------------------------------------------------- Freestyle designs
-
-class FreestyleTest(unittest.TestCase):
-    def test_gus_design_is_usable_and_its_own(self):
-        d = gus()
-        self.assertEqual(freestyle.problems(d), [])
-        pr = freestyle.proportions(d["parts"])
-        self.assertGreater(pr["shoulders"], freestyle.proportions(freestyle.load(os.path.join(SAMPLES, "desmond-freestyle.json"))["parts"])["shoulders"])
-
-    def test_svg_allow_list(self):
-        ok = '<path d="M0 0 L10 10 Z" fill="#112233" stroke="#000000" stroke-width="4"/>'
-        self.assertIsNone(freestyle.check_svg(ok, "p"))
-        for bad, why in (('<script>alert(1)</script>', "<script>"), ('<image href="https://x"/>', "<image>"),
-                         ('<path d="M0 0" style="fill:red"/>', "style"), ('<path d="M0 0" fill="url(#g)"/>', "colors"),
-                         ('<text>hi</text>', "<text>"), ('<path d="M0 0" onload="x()"/>', "onload"),
-                         ('<g transform="translate(1 1) skewX(3)"><path d="M0 0"/></g>', "transform"), ('<path d="M0 0"', "valid SVG")):
-            self.assertIn(why, freestyle.check_svg(bad, "p") or "", bad)
-
-    def test_missing_parts_and_joints_are_named(self):
-        d = gus()
-        del d["parts"]["mouth-g"]
-        d["parts"]["thigh"]["joints"].pop("bottom")
-        probs = freestyle.problems(d)
-        self.assertTrue(any("mouth-g" in p for p in probs))
-        self.assertTrue(any("thigh.joints.bottom" in p for p in probs))
-
-    def test_family_style(self):
-        fam = freestyle.family_of([freestyle.load(os.path.join(SAMPLES, "desmond-freestyle.json"))])
-        self.assertEqual(fam["line"], 5)
-        self.assertEqual(freestyle.family_problems(gus(), fam), [])           # same line, ink, nearby palette
-        loud = gus()
-        loud["style"].update(line=14, ink="#FF00FF", palette=["#00FF00", "#FF00FF", "#00FFFF", "#FFFF00"])
-        probs = freestyle.family_problems(loud, fam)
-        self.assertEqual(len(probs), 3)
-        self.assertIn("14 px", probs[0])
-
-    def test_sheet_lays_out_every_part(self):
-        svg, k = freestyle.sheet_svg(gus())
-        self.assertEqual(svg.count(f') scale({k:.4f})">'), 33)       # every part placed once, at the one sheet scale
-        self.assertGreater(k, 0.3)
-
-
-# ---------------------------------------------------------------- building every source (no Remotion)
-
 class BuildTest(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -451,21 +383,6 @@ class BuildTest(unittest.TestCase):
             b = json.load(fh)
         self.assertEqual(b["replaced"], ["hand-fist"])
         self.assertEqual(b["parts"]["thigh"]["joints"]["bottom"], [36.0, 180.0])
-
-    def test_freestyle_gus(self):
-        folder = cb.from_design(gus(), self.d, BUILD, log=lambda *_: None)
-        self._check_built(folder, png=False)
-        with open(os.path.join(folder, "build.json")) as fh:
-            b = json.load(fh)
-        self.assertTrue(b["look"].startswith("Stocky"))
-
-    def test_freestyle_family_refusal(self):
-        loud = gus()
-        loud["style"]["line"] = 20
-        fam = freestyle.family_of([freestyle.load(os.path.join(SAMPLES, "desmond-freestyle.json"))])
-        with self.assertRaises(cb.BuildError) as cm:
-            cb.from_design(loud, self.d, BUILD, fam, log=lambda *_: None)
-        self.assertIn("family style", cm.exception.error)
 
     def test_a_bad_sheet_fails_with_a_suggestion(self):
         p = os.path.join(self.d, "white.png")
@@ -520,12 +437,12 @@ class JobTest(unittest.TestCase):
         steps = [a["step"] for t, a in hub.calls if t == "character_build_progress"]
         self.assertEqual(steps, ["cutting", "drawing the preview", "uploading"])
 
-    def test_freestyle_job_without_a_design_fails_plainly(self):
+    def test_a_freestyle_job_is_refused_plainly(self):
         hub = FakeHub({"id": BUILD, "channel_id": CHANNEL, "source": "freestyle", "key": "gus", "name": "Gus", "input": {}})
         res = cb.job(BUILD, work=self.d, hub_fn=hub, log=lambda *_: None)
         self.assertEqual(res["status"], "failed")
         fail = next(a for t, a in hub.calls if t == "character_build_fail")
-        self.assertIn("Regenerate", fail["suggestion"])
+        self.assertIn("Upload rig", fail["suggestion"])
 
     def test_a_person_cancelled(self):
         hub = FakeHub({"id": BUILD, "channel_id": CHANNEL, "source": "upload", "key": "d", "name": "D",
@@ -540,23 +457,12 @@ class JobTest(unittest.TestCase):
         res = cb.job(BUILD, work=self.d, hub_fn=stop, log=lambda *_: None)
         self.assertEqual(res, {"status": "stopped"})
 
-    def test_draft_body_for_a_new_person(self):
-        hub = FakeHub({})
-        res = cb.draft(CHANNEL, "night guard", "The script needs a guard in S2 and S5.", design_path=GUS, work=self.d, hub_fn=hub,
-                       log=lambda *_: None)
-        b = res["body"]
-        self.assertEqual(b["channel_id"], CHANNEL)
-        self.assertEqual(b["character"]["key"], "gus")
-        self.assertTrue(b["character"]["library"].startswith("built-gus-"))
-        self.assertEqual(b["character"]["rig"]["source"], "freestyle")
-
-
 # ---------------------------------------------------------------- the cast: built, drafts, new people
 
 class CastTest(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
-        self.folder = cb.from_design(gus(), os.path.join(self.d, "src"), BUILD, log=lambda *_: None)
+        self.folder = cb.from_sheet(SHEET, os.path.join(self.d, "src"), "gus", "Gus", "upload", BUILD, log=lambda *_: None)
         self.lib = os.path.basename(self.folder)
 
     def tearDown(self):
@@ -569,14 +475,14 @@ class CastTest(unittest.TestCase):
         return path
 
     def answer(self, draft=False):
-        return {"channel_id": CHANNEL, "new_character_source": "freestyle", "characters": [{
+        return {"channel_id": CHANNEL, "characters": [{
             "key": "gus", "name": "Gus", "role": "night-shift security guard", "library": self.lib,
             "parts": {"character": "gus", "view": "three-quarter"}, "poses": {}, "seed": 9, "status": "draft" if draft else "active",
-            "rig": {"source": "freestyle", "files_base": f"https://pub.example/ytch/characters/{BUILD}/",
+            "rig": {"source": "upload", "files_base": f"https://pub.example/ytch/characters/{BUILD}/",
                     "manifest_url": f"https://pub.example/ytch/characters/{BUILD}/parts.json", "build_id": BUILD},
             "draft": draft}]}
 
-    def test_fetch_downloads_a_built_character_and_its_design(self):
+    def test_fetch_downloads_a_built_character(self):
         built = os.path.join(self.d, "cache")
         pub = os.path.join(self.d, "public")
         cast = ch.fetch(CHANNEL, hub_fn=lambda t, a: self.answer(), built_root=built, download_fn=self._download, public=pub)
@@ -586,16 +492,11 @@ class CastTest(unittest.TestCase):
         self.assertIn("wave", c["actions"])
         self.assertEqual(cast["built"][self.lib]["base"], f"built/{self.lib}")
         self.assertTrue(os.path.isfile(os.path.join(pub, "built", self.lib, "parts.json")))
-        self.assertTrue(os.path.isfile(os.path.join(built, self.lib, "source", "design.json")))
-        fam = ch.family(cast, built)
-        self.assertEqual(fam["members"], ["gus"])
-        self.assertEqual(cast["new_character_source"], "freestyle")
 
-    def test_a_draft_is_on_screen_but_not_in_the_family(self):
+    def test_a_draft_is_on_screen(self):
         built = os.path.join(self.d, "cache")
         cast = ch.fetch(CHANNEL, hub_fn=lambda t, a: self.answer(draft=True), built_root=built, download_fn=self._download)
         self.assertTrue(cast["characters"][0]["draft"])
-        self.assertIsNone(ch.family(cast, built))
 
     def test_unsafe_or_missing_files_are_refused(self):
         a = self.answer()
@@ -603,16 +504,16 @@ class CastTest(unittest.TestCase):
         with self.assertRaises(ch.CastError):
             ch.fetch(CHANNEL, hub_fn=lambda t, x: a, built_root=os.path.join(self.d, "c"), download_fn=self._download)
 
-    def test_a_new_person_needs_a_design_before_the_plan_is_final(self):
+    def test_a_new_person_is_drawn_by_claude_and_never_holds_the_plan(self):
         cast = ch.load_cast({"channel_id": CHANNEL, "characters": []})
         plan = {"scenes": [{"id": "S1", "characters": [{"name": "Night guard", "acting": "patrols", "appearance": "new",
                                                          "role": "night guard"}]},
                            {"id": "S2", "characters": [{"name": "Night guard", "acting": "listens", "appearance": "new",
                                                          "role": "night guard"}]}]}
         rep = ch.check_people(plan, cast)
-        self.assertFalse(rep["ok"])
+        self.assertTrue(rep["ok"])
         self.assertEqual(rep["problems"], [])
-        self.assertEqual(rep["designs_needed"], [{"role": "night guard", "name": "Night guard", "look": None, "scenes": ["S1", "S2"]}])
+        self.assertEqual(rep["drawn_by_claude"], [{"role": "night guard", "name": "Night guard", "look": None, "scenes": ["S1", "S2"]}])
 
 
 class RoutingAndLibraryTest(unittest.TestCase):

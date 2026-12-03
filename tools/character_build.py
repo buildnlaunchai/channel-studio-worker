@@ -7,7 +7,6 @@ three-quarter, poses, the nine Rhubarb mouths, expressions, a blink; never a vid
 approves it (it joins the channel's Guide Cast, locked for every later video) or regenerates it.
 
     python3 tools/character_build.py upload <sheet.png> --key desmond --name Desmond --out <dir> [--fixes fixes.json] [--parts <dir>] [--torso torsos.png]
-    python3 tools/character_build.py freestyle <design.json> --out <dir> [--family family.json] [--fixes fixes.json]
     python3 tools/character_build.py library <library> [--parts '{…}'] --out <dir>   # an installed library character: the preview only
     python3 tools/character_build.py preview <built dir> [--title …] [--subtitle …]      # the still sheet + thumbnails (Remotion stills)
     python3 tools/character_build.py strip <built dir | library id> --clip clip.json --out strip.png [--seconds 10]
@@ -15,14 +14,12 @@ approves it (it joins the channel's Guide Cast, locked for every later video) or
     python3 tools/character_build.py job <build_id> [--design design.json] [--changes changes.json]
                                        # a Hub build (tasks/character-build.md): claim, build, upload, save; --changes =
                                        # what Claude decided from the person's note (tools/build_notes.py), applied and reported
-    python3 tools/character_build.py draft --channel <id> --role "<role>" --reason "…" (--design d.json | --sheet s.png) [--family f.json] --out draft.json
-                                       # a new person a script needs -> built + uploaded -> bin/hub character_draft @draft.json
 
 Sources: **upload** — a parts sheet a person made in ChatGPT (tools/parts_sheet.py prompt) is cut into
 parts, the joints and the face are found (tools/autorig.py) and the rig is built; **openai** — the
 same, from the sheet the Hub made with the OpenAI API (the Hub holds the key; the worker never
-calls OpenAI); **freestyle** — Claude's own design (tools/freestyle.py; SVG pieces, its own joints);
-**library** — a character of an installed library (only the preview). `fixes` = a person's "Fix this
+calls OpenAI); **library** — a character of an installed library (only the preview). Freestyle (Claude building
+a rig from its own design) was removed on 3 Dec 2026: Claude never builds a rig; a person builds every rig. `fixes` = a person's "Fix this
 part": {"joints": {part: {joint: [x, y]}}, "face-front": {"eyes": …}} and new pictures of single
 parts (--parts: <dir>/<part>.png, cut with parts_sheet.cut_single).
 
@@ -50,7 +47,6 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import autorig  # noqa: E402
 import build_notes  # noqa: E402
-import freestyle  # noqa: E402
 import parts_sheet as ps  # noqa: E402
 import png_io  # noqa: E402
 import quadruped  # noqa: E402
@@ -58,9 +54,9 @@ import rig_library as rl  # noqa: E402
 import rig_version  # noqa: E402
 
 SCHEMA = "caparison.character_build/1"
-SOURCES = ("library", "upload", "freestyle", "openai", "action", "location")
+SOURCES = ("library", "upload", "openai", "action", "location")
 SOURCE_WORDS = {"upload": "Upload rig · cut from a parts sheet", "openai": "OpenAI · cut from a generated parts sheet",
-                "freestyle": "Freestyle · designed by Claude in code", "library": "Library character"}
+                "library": "Library character"}
 PREVIEW_DIR = os.path.join(rl.LIBS, "preview")
 LICENSE = """# {name}: license
 
@@ -512,28 +508,6 @@ def neck_check(folder, phases=8):
     return {"checked": len(jobs), "worst": round(worst, 3), "bad": bad}
 
 
-def from_design(design, out_root, build_id=None, family=None, fixes=None, log=print):
-    """A Freestyle design (Claude's own) -> the built library folder (SVG pieces, its own joints)."""
-    probs = freestyle.problems(design, family)
-    if probs:
-        raise BuildError("The design is not usable: " + "; ".join(probs[:6]), "Claude makes a new design (Regenerate).")
-    parts, face = freestyle.rig_parts(design)
-    try:
-        parts, face = autorig.apply_fixes(parts, face, (fixes or {}).get("joints"))
-        parts, face = autorig.apply_fixes(parts, face, {k: v for k, v in (fixes or {}).items() if k.startswith("face-")})
-    except autorig.RigBuildError as e:
-        raise BuildError(str(e), "Move the joint inside the part, then Rebuild.")
-    folder = assemble(out_root, design["key"], design["name"], "freestyle", parts, face,
-                      lambda pdir: freestyle.write_pieces(design, pdir), build_id,
-                      extra={"look": design["look"], "attempt": design.get("attempt", 1), "style": design["style"],
-                             "proportions": freestyle.proportions(design["parts"]), "fixes": fixes or {}})
-    os.makedirs(os.path.join(folder, "source"), exist_ok=True)
-    with open(os.path.join(folder, "source", "design.json"), "w", encoding="utf-8") as fh:
-        json.dump(design, fh, indent=1)
-    log(f"freestyle design {design['key']} (attempt {design.get('attempt', 1)}): {len(design['parts'])} parts")
-    return folder
-
-
 # ---------------------------------------------------------------- stills (Remotion)
 
 def render_stills(stills, scale=1, run=subprocess.run):
@@ -777,7 +751,7 @@ def fetch_character(ch, out_root, key, name, log=print):
     lib_id, cid = ch.get("library") or "", (ch.get("parts") or {}).get("character") or ""
     src = os.path.join(rl.LIBS, lib_id)
     if not (lib_id and cid and os.path.isfile(os.path.join(src, cid, "rig.json"))):
-        raise BuildError("Add an action works on rig characters: one built in the Hub (Upload rig, Freestyle, OpenAI) or a rig library's "
+        raise BuildError("Add an action works on rig characters: one built in the Hub (Upload rig, OpenAI) or a rig library's "
                          "character (Caparison Rigs).", "Pick a rig character.")
     with open(os.path.join(src, "library.json"), encoding="utf-8") as fh:
         srclib = json.load(fh)
@@ -965,6 +939,9 @@ def job(build_id, design_path=None, work=None, hub_fn=None, log=print, changes_p
         name = b.get("name") or (b.get("cast") or {}).get("name") or "Character"
         key = b.get("key") or slug(name)
         out_root = os.path.join(work, "built")
+        if src == "freestyle":           # 3 Dec 2026: removed; Claude never builds a rig
+            raise BuildError("Freestyle characters were removed: Claude no longer builds rigs.",
+                             "Build the character with Upload rig (a parts sheet from ChatGPT).")
         if src == "action":              # hub batch 1: a custom action added to an existing character
             return action_job(b, build_id, claim_id, tag, work, hub_fn, step, log, t0, design_path)
         if src == "location":            # hub batch 1: a background (four layer pictures) for Studio › Backgrounds
@@ -985,11 +962,6 @@ def job(build_id, design_path=None, work=None, hub_fn=None, log=print, changes_p
             body = quadruped.BODY if (b.get("input") or {}).get("body") == quadruped.BODY else "biped"
             folder = from_sheet(sheet, out_root, key, name, src, build_id, b.get("fixes"), pdir, log, torso_path=torso, changes=changes,
                                 body=body, face_input=b.get("input"))
-        elif src == "freestyle":
-            if not design_path:
-                raise BuildError("No design was made.", "Claude makes a new design (Regenerate).")
-            step("checking the design", 20)
-            folder = from_design(freestyle.load(design_path), out_root, build_id, b.get("family"), b.get("fixes"), log)
         elif src == "library":
             step("drawing the preview", 40)
             res = library_preview(b["input"]["library"], b["input"].get("parts"), os.path.join(work, "library"), name)
@@ -1050,55 +1022,6 @@ def job(build_id, design_path=None, work=None, hub_fn=None, log=print, changes_p
         return {"status": "failed", "error": e.error}
 
 
-def draft(channel_id, role, reason, design_path=None, sheet_path=None, name=None, key=None, family=None, episode_id=None,
-          work=None, hub_fn=None, log=print, torso_path=None, importance=None, aliases=None, look=None,
-          built_without_openai=None, openai_cost=None, spend_ids=None):
-    """A new person a script needs (contract 28): Claude's Freestyle design (or, when the channel's setting is openai,
-    a parts sheet the Hub made with openai_image) -> built, previewed, uploaded -> the body for `bin/hub character_draft`.
-    The video uses it at once; Studio › Characters shows it as "Draft - approve?".
-    v37: a MAIN character from OpenAI pictures also takes the torso picture (`torso_path`); the draft keeps its
-    importance (main | side), aliases and look (the library search reads them), why it was built without OpenAI
-    (`built_without_openai`: shown on the draft) and its OpenAI spend (`openai_cost`, `spend_ids`)."""
-    work = work or os.path.join(rl.ROOT, "work", "character-drafts")
-    tag = hashlib.sha256(f"{channel_id}|{role}|{time.time()}".encode()).hexdigest()[:12]
-    if design_path:
-        d = freestyle.load(design_path)
-        folder = from_design(d, os.path.join(work, tag), f"draft-{tag}", family, log=log)
-        name, key, src = d["name"], d["key"], "freestyle"
-    elif sheet_path:
-        name = name or role.title()
-        key = key or slug(role)
-        folder = from_sheet(sheet_path, os.path.join(work, tag), key, name, "openai", f"draft-{tag}", log=log, torso_path=torso_path)
-        src = "openai"
-    else:
-        raise BuildError("A draft needs a Freestyle design or a parts sheet.", "Design the character first.")
-    preview(folder, name, f"Draft for {role}")
-    up = upload_folder(folder, f"draft-{tag}", channel_id, hub_fn)
-    with open(os.path.join(folder, "build.json"), encoding="utf-8") as fh:
-        built = json.load(fh)
-    body = {"channel_id": channel_id, "reason": reason[:500],
-            "character": {"name": name, "role": role[:60], "key": slug(key, 40), "library": built["library"],
-                          "parts": {"character": built["character"], "view": "three-quarter"}, "poses": {},
-                          "rig": {"source": src, "files_base": up["files_base"], "manifest_url": up["manifest_url"],
-                                  "preview_url": up["sheet_url"], "build_id": None},
-                          "notes": (built.get("look") or "")[:1000] or None}}
-    ch = body["character"]
-    if importance in ("main", "side"):
-        ch["importance"] = importance
-    al = [a.strip()[:60] for a in (aliases or []) if isinstance(a, str) and a.strip() and a.strip().lower() != role.strip().lower()]
-    if al:
-        ch["aliases"] = list(dict.fromkeys(al))[:8]
-    if look or built.get("look"):
-        ch["look"] = (look or built.get("look"))[:1000]
-    if built_without_openai:
-        ch["built_without_openai"] = str(built_without_openai)[:300]
-    if openai_cost is not None or spend_ids:
-        ch["openai"] = {"cost_usd": round(float(openai_cost or 0), 2), "spend_ids": list(spend_ids or [])}
-    if episode_id:
-        body["episode_id"] = episode_id
-    return {"body": body, "folder": folder, "sheet": os.path.join(folder, "sheet.png")}
-
-
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1114,13 +1037,6 @@ def main(argv=None):
     u.add_argument("--body", choices=("biped", quadruped.BODY), default="biped", help="quadruped: an animal on four legs (tools/quadruped.py)")
     u.add_argument("--build-id", dest="build_id")
     u.add_argument("--no-preview", dest="preview", action="store_false")
-    f = sub.add_parser("freestyle")
-    f.add_argument("design")
-    f.add_argument("--out", required=True)
-    f.add_argument("--family")
-    f.add_argument("--fixes")
-    f.add_argument("--build-id", dest="build_id")
-    f.add_argument("--no-preview", dest="preview", action="store_false")
     lb = sub.add_parser("library")
     lb.add_argument("library")
     lb.add_argument("--parts")
@@ -1142,23 +1058,6 @@ def main(argv=None):
     st.add_argument("--seconds", type=float, default=10)
     st.add_argument("--step", type=float, default=0.2)
     st.add_argument("--title")
-    dr = sub.add_parser("draft")
-    dr.add_argument("--channel", required=True)
-    dr.add_argument("--role", required=True)
-    dr.add_argument("--reason", required=True)
-    dr.add_argument("--design")
-    dr.add_argument("--sheet")
-    dr.add_argument("--name")
-    dr.add_argument("--family")
-    dr.add_argument("--episode")
-    dr.add_argument("--torso", help="v37: the OpenAI torso picture (with its neck) of a MAIN character")
-    dr.add_argument("--importance", choices=("main", "side"))
-    dr.add_argument("--alias", action="append", default=[], help="another name or role it answers to (repeat)")
-    dr.add_argument("--look", help="how it looks, in words (the library search compares it)")
-    dr.add_argument("--without-openai", help="why OpenAI was not used (shown on the draft: \"Built without OpenAI: <reason>\")")
-    dr.add_argument("--openai-cost", type=float, help="the estimated OpenAI cost of its pictures (USD)")
-    dr.add_argument("--spend-id", action="append", default=[], help="the spend_id openai_image answered (repeat)")
-    dr.add_argument("--out", required=True)
     jb = sub.add_parser("job")
     jb.add_argument("build_id")
     jb.add_argument("--design")
@@ -1179,22 +1078,10 @@ def main(argv=None):
             res = {"folder": folder}
             if a.preview:
                 res.update(preview(folder))
-        elif a.cmd == "freestyle":
-            folder = from_design(freestyle.load(a.design), a.out, a.build_id, load_json(a.family), load_json(a.fixes))
-            res = {"folder": folder}
-            if a.preview:
-                res.update(preview(folder))
         elif a.cmd == "library":
             res = library_preview(a.library, json.loads(a.parts) if a.parts else None, a.out, a.title)
         elif a.cmd == "preview":
             res = preview(a.folder, a.title, a.subtitle)
-        elif a.cmd == "draft":
-            res = draft(a.channel, a.role, a.reason, a.design, a.sheet, a.name, None, load_json(a.family), a.episode,
-                        torso_path=a.torso, importance=a.importance, aliases=a.alias, look=a.look,
-                        built_without_openai=a.without_openai, openai_cost=a.openai_cost, spend_ids=a.spend_id)
-            with open(a.out, "w", encoding="utf-8") as fh:
-                json.dump(res["body"], fh, indent=1)
-            res = {"draft": a.out, "sheet": res["sheet"], "key": res["body"]["character"]["key"]}
         elif a.cmd == "reel":
             res = {"renders": reel(os.path.abspath(a.folder), a.out and os.path.abspath(a.out), a.title, load_json(a.moves))}
         elif a.cmd == "strip":

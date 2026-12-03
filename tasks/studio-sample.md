@@ -13,7 +13,8 @@ Channel DNA, and moves nothing in Ideas or the Flow.
 
 **Two speeds** (the person picks; `quality` in the brief):
 
-- **Fast** (`draft`, 720p, about 5–10 minutes): build with care, no review pass. **Fast means reuse**: with a
+- **Fast** (`draft`, 720p, about 5–10 minutes): build with care and look at your frames ONCE (`review --pass 1`,
+  then `tools/shot_check.py`; 3 Dec 2026). **Fast means reuse**: with a
   look pack (`same_look`, `changed`, `starter`) use its characters, sets and components as they are and write only
   the scenes (3–5 shots), no new components unless a part of the look changed or the story truly needs one
   thing the pack does not have. Never rebuild what the pack has.
@@ -106,11 +107,9 @@ below) with everything reusable in the kit and the sample's scenes in `src/this-
   or a life summary. Draw the event with the story blocks (`story.tsx`), give
   every shot an action and an expression, and frame people: feet in wide and
   full shots, sized to the set's floor (`placeOn`), not centred in every shot.
-- **Sets:** the sample's own `options.set_maker` (not `channel`) is an admin's
-  test of a set maker: run `place_plates.py find … --set-maker <it> --sample
-  $SAMPLE --fresh` for every place, so its sets are NEW (at most 3 places), made
-  by that maker, never a kept or older place. Otherwise as in CLAUDE.md (kept
-  places, else new with the channel's set maker).
+- **Sets** (3 Dec 2026): every set is designed for this sample (Set design, section 4); nothing is reused from
+  other samples or videos. The sample's own `options.set_maker` (not `channel`) is an admin's test of a paid set
+  maker: make its sets with that maker (at most 3 places); otherwise you draw every set in code.
 - Write **only the first ~30 s**: the hook and its first beat, as the video
   would really open, in American English. Hook timings from the hook owner
   (first line by `first_voice_s`, the hook ending by about `hook_end_s`), line
@@ -147,29 +146,16 @@ by the scene's own light sources, and `<DepthFinish />` goes on top
 write the project's `src/depth-look.ts` and refuse (exit 4) a project that
 does not build on the stage.
 
-**Snowy Studio first** (`CLAUDE.md` › Snowy Studio: the Guide is direction, not a cage): check
-`bin/hub has_work` → `claude_draws_characters`. If this channel is listed, draw every person yourself
-in code in the Guide's Look and skip the rest of this paragraph. Either way, a sample whose story is
-about people shows them: never a sample with nobody on screen because the cast is empty or only a
-voice-only narrator. With `voice` mode the narrator speaks and the people act on screen.
-
-**The people on screen** (contracts 25–28; `CLAUDE.md` › People on screen):
-every person is a cast member (`<LibraryRig>` / `<LibraryActor>` with
-`castActor`, only its own actions from `characters.json`), a Repertory
-character, a person Claude designs, or off screen (never the same character twice
-in one shot; a silhouette only as an art choice). A Look that says "voice only"
-is never drawn; a speaking cast member is seen when it
-speaks, with `lipSync={lipSyncFor(line, fps, start)}`. Someone the story
-needs who is not in the cast is never a reason to stop: MAIN or SIDE, the
-library searched first, then OpenAI or Freestyle, exactly as
-`tasks/production-worker.md` › New characters in a script (contract 30:
-`tools/main_characters.py library | status | decide | fallback`, a match
-reused with `bin/hub character_reuse`, "Built without OpenAI: <reason>" on a
-MAIN draft made with Freestyle); design in the channel's family style
-(`python3 tools/characters.py family $W/characters.json --out
-$W/family.json`), `tools/character_build.py draft`, `bin/hub
-character_draft`, then fetch the cast again and name their key. A Guide cast
-member with no Character is designed the same way.
+**Who draws the people** (`CLAUDE.md` › Snowy Studio, 3 Dec 2026, it wins): `bin/hub has_work` →
+`claude_draws_characters` lists the **Only Claude** channels: you draw every person in code (the Guide's
+instructions on how they look, else your own design from the story), no rigs. Every other channel is **Cast +
+Repertory + Claude**: the cast member who IS the person (`tools/characters.py fetch`, `<LibraryRig>` /
+`<LibraryActor>` with `castActor`, its own actions), else the Repertory's role match, else the NEAREST Repertory
+character (`python3 tools/repertory.py plan …`; `nearest: true`), else you draw them in code (`appearance: new`)
+matching the cast's drawing. Never the nearest cast member: a cast member plays only themselves. Never a rig, a
+draft or a proposal from a sample. A story about people shows people; off screen only for a voice-only narrator;
+never the same character twice in one shot; a silhouette only as an art choice. A speaking person is seen when it
+speaks, with `lipSync={lipSyncFor(line, fps, start)}`.
 
 **A cast member linked to another character is the person's choice** (3 Dec 2026): in Studio › Characters a person may
 link a Guide cast member to any character (a Repertory character, another built character, a copy) whose own name,
@@ -213,10 +199,15 @@ that part completely.
 
 `python3 tools/sample_run.py step $SAMPLE building --detail "<what you are drawing>"`
 
-**The art brief and the places come first** (`CLAUDE.md` › art direction, shot variety and Places): write
-`$W/build/brief.json` and pass `python3 tools/art_brief.py check`; then do what the start brief's `places.do` says for every
-place (find, reuse, or make it with OpenAI when `places.maker` is `openai`). Say in the summary which places were
-reused, painted or drawn in code.
+**Set design comes first** (`CLAUDE.md` › Snowy Studio, 3 Dec 2026): do exactly what the start brief's `places.do`
+says: `$W/build/brief.json` (`tools/art_brief.py check`), `$W/build/sets.json` (`tools/set_design.py check`), each
+set drawn in code in layers, its wide / medium / close stills (`tools/set_design.py stills`), fixed until both pass.
+Only then the scenes. Say in the summary what sets you made.
+
+**Then the shots are checked**: write `$W/build/shots.json` from the composition's own layout (per shot its size,
+kind, the people with their boxes in the frame and which way they face, who speaks, the props and who holds them,
+the still's file name), `review --pass 1` (Best: 2), and `python3 tools/shot_check.py $W/build/shots.json --stills
+<the review dir>` must pass before `render` (the render step runs it and refuses otherwise).
 
 Write the **recipe** first (`$W/build/recipe.json`, `schema:
 "ytch.recipe/1"`: the hook, shots with `start_s`/`end_s` on the VO timeline
@@ -233,7 +224,7 @@ Then build the **Remotion project**: a composition `Sample` (1920×1080, or
 - **Restyle toward the Guide's Look**: the Guide beats the kit. Add sets,
   props, light and components freely; use `'@motion'` where it fits.
 - **Make it rich**: gradients in skies, walls and light falloff; glow on real
-  light sources; depth-of-field blur on far and near layers; soft contact
+  light sources; depth-of-field blur only where you decide the shot wants it; soft contact
   shadows and cast shadows; a rim light on characters against a dark set;
   grain, haze, dust in light beams; a slow camera with parallax.
 - **Characters belong to the set**: the set's light on them (a color wash or

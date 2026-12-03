@@ -65,7 +65,7 @@ class Resolution(unittest.TestCase):
         self.assertEqual((p["name"], p["picked"]), ("Dana", True))
 
     def test_nobody_and_switch_off(self):
-        self.assertEqual(rp.resolve({"role": "astronaut"}, REP), {"as": "new", "text": "Astronaut needs a new character"})
+        self.assertEqual(rp.resolve({"role": "astronaut"}, REP), {"as": "new", "text": "Astronaut: Claude draws them in code"})
         self.assertEqual(rp.resolve({"role": "doctor"}, {**REP, "supporting_repertory": False})["as"], "new", "switch off: as before")
 
 
@@ -82,7 +82,7 @@ class Plans(unittest.TestCase):
         self.assertEqual((by["the nurse's boss"]["as"], by["the nurse's boss"]["played_by"]), ("repertory", "Dana"))
         self.assertEqual(by["a stranger"]["as"], "missing")
         self.assertEqual(by["crowd"]["as"], "silhouette")
-        self.assertEqual(res["needs_new"], [{"scene": "S1", "role": "astronaut", "text": "Astronaut needs a new character"}])
+        self.assertEqual(res["needs_new"], [{"scene": "S1", "role": "astronaut", "text": "Astronaut: Claude draws them in code"}])
 
     def test_check_people_takes_repertory(self):
         rep = ch.check_people(self.plan([{"name": "the doctor", "role": "doctor", "appearance": "repertory", "plays": U % 1}]), {**CAST, "figures": []})

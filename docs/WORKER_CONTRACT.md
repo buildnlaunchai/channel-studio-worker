@@ -21,6 +21,12 @@ v23: v23 SQL →
 `ytch-worker` → `main` → worker repo.) The Hub enforces everything here; a
 call that breaks it is refused with a plain-English error.
 
+**3 Dec 2026 (Snowy Studio) — retired:** Freestyle (a character Claude designs and builds as a rig), character
+drafts from a run (`character_draft`), proposals (`character_propose`), smart main characters (`character_reuse`,
+`tools/main_characters.py`), saved places reused across videos (Places, Keep) and `characters.py family`. A person builds
+every rig; a person nobody plays is drawn by Claude in code for that video; every video designs its own sets. The
+sections below that describe them are history. `CLAUDE.md` › Snowy Studio, 3 Dec 2026 has the rules in force.
+
 **Contract 28** (§3.19, the character system) has no claim number. Studio ›
 Characters › **New character** offers four sources — **library** (as
 before), **upload** (a parts sheet a person made in ChatGPT with the

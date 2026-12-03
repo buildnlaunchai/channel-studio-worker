@@ -220,6 +220,15 @@ class SampleRun(unittest.TestCase):
             return {"ok": True}
         return fn
 
+    def ready(self, r, passes=1):
+        """3 Dec 2026: every sample looks at its frames (Fast once) and writes its sets and shots before it renders."""
+        for n in range(1, passes + 1):
+            r.review("/proj", n)
+            _write(os.path.join(self.w, "review", f"pass{n}", f"pass{n}.md"),
+                   "## Frame 60\n\n- Weak: flat wall, no light direction\n- Change: lamp key light, rim on Mira\n")
+        _write(os.path.join(self.w, "build", "sets.json"), "{}")
+        _write(os.path.join(self.w, "build", "shots.json"), "{}")
+
     def runner(self, quality="draft", codes=None, refuse=None):
         os.makedirs(self.w, exist_ok=True)
         self.tools = FakeTools(self.w, codes)
@@ -230,14 +239,18 @@ class SampleRun(unittest.TestCase):
         brief = r.start()
         self.assertEqual(brief["quality"], "draft")
         self.assertTrue(brief["can_3d"]["ok"])
-        self.assertEqual(brief["review_passes"], 0)
+        self.assertEqual(brief["review_passes"], 1)
         _write(os.path.join(self.w, "script.md"), "L001 MIRA: Hello.")
         r.voice()
         self.assertTrue(self.tools.ran("eleven_tts.py", "run"))
         r.sound(music_mood="eerie, curious")
         self.assertFalse(self.tools.ran("sfx_cache.py"), "SFX off: no ElevenLabs call")
         self.assertTrue(self.tools.ran("music.py", "compose"))
+        with self.assertRaises(sample_run.Exit):       # no review, no sets, no shots yet
+            r.render("/proj")
+        self.ready(r)
         res = r.render("/proj")
+        self.assertTrue(self.tools.ran("shot_check.py") and self.tools.ran("set_design.py", "check"))
         self.assertEqual(res["where"], "agent")
         bundle = self.tools.ran("render_job.py", "bundle")[0]
         self.assertEqual(bundle[bundle.index("--quality") + 1], "draft")
@@ -266,6 +279,10 @@ class SampleRun(unittest.TestCase):
             p = os.path.join(self.w, "review", f"pass{n}", f"pass{n}.md")
             _write(p, "## Frame 60\n\n- Weak: flat wall, no light direction\n- Change: lamp key light, rim on Mira\n")
         _write(os.path.join(self.w, "master.wav"), "")
+        with self.assertRaises(sample_run.Exit):       # the sets and shots are still missing
+            r.render("/proj")
+        _write(os.path.join(self.w, "build", "sets.json"), "{}")
+        _write(os.path.join(self.w, "build", "shots.json"), "{}")
         self.assertEqual(r.render("/proj")["where"], "agent")
         bundle = self.tools.ran("render_job.py", "bundle")[0]
         self.assertEqual(bundle[bundle.index("--quality") + 1], "best")
@@ -299,6 +316,7 @@ class SampleRun(unittest.TestCase):
         r = self.runner(codes={("render_job.py", "wait"): 10})
         r.start()
         _write(os.path.join(self.w, "master.wav"), "")
+        self.ready(r)
         res = r.render("/proj")
         self.assertEqual(res, {"where": "cloud", "moved": True, "mp4": os.path.join(self.w, "sample.mp4")})
         here = self.tools.ran("render_job.py", "render-here")[0]

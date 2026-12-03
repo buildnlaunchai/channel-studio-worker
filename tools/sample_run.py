@@ -39,6 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 STOP, NEEDS, FAIL = 3, 4, 5
 BEST_PASSES = 2
+FAST_PASSES = 1          # 3 Dec 2026: a Fast sample looks at its frames once too
 QUALITY_WORDS = {"draft": "Fast (720p)", "final": "Final (1080p)", "best": "Best (1080p, 2 still-review passes)"}
 
 
@@ -151,47 +152,33 @@ class Runner:
                              "<DepthStage> with <DepthPlane>s still works), light library people with <LitFigure> and finish with "
                              "<DepthFinish> (pipeline/motion/README.md › Look: 2.5D Depth)."}
                    if st["look_depth"] else {}),
-                "places": self._places(st["channel"]),
-                "review_passes": BEST_PASSES if st["quality"] == "best" else 0,
+                "places": self._places(st["channel"], st.get("options")),
+                "review_passes": BEST_PASSES if st["quality"] == "best" else FAST_PASSES,
+                "checks": "Before render: `python3 tools/shot_check.py $W/build/shots.json --stills <review dir>` must pass "
+                          "(CLAUDE.md › Snowy Studio, 3 Dec 2026: shot sizes, the main person up close, people facing who "
+                          "they talk to, no empty or washed-out frames, props in hands).",
                 "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"),
                           "characters": self.path("characters.json"), "script": self.path("script.md"),
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
 
-    def _places(self, channel):
-        """How this sample makes the places it needs (OpenAI Places, Hub 037; on / saved / off, Hub 041), for the brief."""
-        try:
-            import place_plates
-            b = place_plates._hub("openai_budget", {"channel_id": channel, "sample_id": self.sample}) or {}
-        except Exception as e:  # noqa: BLE001 — an older Hub: Claude draws
-            return {"maker": "claude", "openai_use": "on", "why": f"no places switch ({str(e)[:60]})"}
-        mode = b.get("openai_use") or "on"
-        room = float(b.get("cap_usd") or 0) - float(b.get("spent_usd") or 0)
-        maker = "openai" if mode == "on" and b.get("places_maker") == "openai" and room >= 0.25 else "claude"
-        find = f"python3 tools/place_plates.py find <channel> --sample {self.sample} --name … --words …"
-        if mode == "off":
-            do = ("Write $W/build/brief.json first (tools/art_brief.py check). OpenAI is OFF for this sample: no OpenAI "
-                  "pictures at all, not even the channel's saved painted places, and never place_plates.py make or "
-                  "character OpenAI. Draw every place in code with 2.5D Depth (<DepthSpace> with <SpaceLayer>, "
-                  "<SpaceGround>, <SpaceBox>, <SpaceItem>, particles and light), rich from the brief's details; people "
-                  "with Freestyle or the cast's own characters.")
-        elif mode == "saved":
-            do = ("Write $W/build/brief.json first (tools/art_brief.py check). OpenAI is on SAVED PICTURES ONLY for this "
-                  f"sample: for EVERY place in it run {find}; reuse what it finds (needs_depth / needs_life: run the upgrade it "
-                  "names, once: no OpenAI; then <DepthSpace painted=\"depth\"> with placeOn for the people, its animation map "
-                  "drawn by <SpaceLocation>); a place it does not find is drawn in code (2.5D Depth). Nothing new from OpenAI "
-                  "(no place_plates.py make, no OpenAI characters). Story events (water, cracks, a landing) are drawn by you "
-                  "with the story.tsx blocks.")
-        else:
-            do = ("Write $W/build/brief.json first (tools/art_brief.py check). Then for EVERY place in it: "
-                  f"{find}; reuse what it finds (needs_depth / needs_life: run the upgrade it names, once); "
-                  + ("for a new place run place_plates.py make --sample <this sample> (OpenAI, the Guide's style: it gets real "
-                     "depth layers), then write its animation map once (CLAUDE.md › the animation map), and draw it with "
-                     "<DepthSpace painted=\"depth\" horizon={placeHorizon(place)}> + <SpaceLocation>, people with placeOn: "
-                     "never a set drawn in code when the channel paints its places. Story events (water, cracks, a landing) "
-                     "are drawn by you with the story.tsx blocks."
-                     if maker == "openai" else
-                     "a new place is drawn in code (the channel's switch is Claude): make it rich from the brief's details."))
-        return {"maker": maker, "openai_use": mode, "remaining_usd": round(room, 2), "do": do}
+    def _places(self, channel, options=None):
+        """3 Dec 2026: how this sample makes its sets. Nothing is kept or reused from other samples or videos; Claude
+        designs every set in code unless an admin's Compare (or the channel's set maker, with Paid models on) names a
+        paid maker (set_maker.py make; exit 4 = draw it in code)."""
+        o = options or {}
+        maker = o.get("set_maker") if o.get("set_maker") in ("recraft_vector", "flux2", "nano_banana", "openai") else "claude"
+        do = ("SET DESIGN before any scene (CLAUDE.md › Snowy Studio, 3 Dec 2026): write $W/build/brief.json "
+              "(tools/art_brief.py check) and $W/build/sets.json (every set of this sample, its scenes and framings, "
+              "15+ specific objects over 3+ layers for a main set, its key light), pass `python3 tools/set_design.py check "
+              "$W/build/sets.json`, draw each set in code in layers, shoot set-<key>-wide/-medium/-close stills, pass "
+              "`python3 tools/set_design.py stills <dir>`, then build the scenes. Nothing from earlier samples or videos is "
+              "reused. Blur, haze and rim light are your call per shot. Story events (fire, water, cracks) are drawn by you "
+              "with the story.tsx blocks.")
+        if maker != "claude":
+            do += (f" This sample's set maker is {maker} (an admin's compare): make each set's still back with "
+                   f"`python3 tools/set_maker.py make <channel> --maker {maker} --key <set> --prompt-file … --sample {self.sample} "
+                   "--out <kit>/public/places/<key>` (exit 4 = draw it in code), cut it with place_cut.py, then the same checks.")
+        return {"maker": maker, "do": do}
 
     # ---- voice
     def voice(self, model=None):
@@ -361,11 +348,25 @@ class Runner:
 
     def render(self, project, vertical=False):
         st = self.state()
-        if st["quality"] == "best":
-            done = [p for p in st.get("reviews", []) if _notes_written(self.path("review", f"pass{p}", f"pass{p}.md"))]
-            if len(done) < BEST_PASSES:
-                raise Exit(NEEDS, f"A Best sample looks at its frames {BEST_PASSES} times before it renders "
-                                  f"(passes with notes: {sorted(done) or 'none'}). Run review --pass N and write passN.md.")
+        need = BEST_PASSES if st["quality"] == "best" else FAST_PASSES
+        done = [p for p in st.get("reviews", []) if _notes_written(self.path("review", f"pass{p}", f"pass{p}.md"))]
+        if len(done) < need:
+            raise Exit(NEEDS, f"A {'Best' if need > 1 else 'Fast'} sample looks at its frames {need} time(s) before it renders "
+                              f"(passes with notes: {sorted(done) or 'none'}). Run review --pass N and write passN.md.")
+        for f, tool, what in ((self.path("build", "sets.json"), "set_design.py", "set design"),
+                              (self.path("build", "shots.json"), "shot_check.py", "shot check")):
+            if not os.path.isfile(f):
+                raise Exit(NEEDS, f"Write {f} and pass tools/{tool} before rendering ({what}, CLAUDE.md › Snowy Studio, 3 Dec 2026).")
+        last = max(done)
+        chk = self.run_fn(py("shot_check.py", self.path("build", "shots.json"), "--stills", self.path("review", f"pass{last}")),
+                          capture_output=True, text=True)
+        if getattr(chk, "returncode", 0) != 0:
+            raise Exit(NEEDS, "The shot check found mistakes; fix the shots, review again, then render:\n"
+                       + (getattr(chk, "stdout", "") or "")[-1500:])
+        sd = self.run_fn(py("set_design.py", "check", self.path("build", "sets.json")), capture_output=True, text=True)
+        if getattr(sd, "returncode", 0) != 0:
+            raise Exit(NEEDS, "The set design check found mistakes; fix sets.json and the sets, then render:\n"
+                       + (getattr(sd, "stdout", "") or "")[-1500:])
         self._depth(project, st)
         lo, hi = self.window()
         self.progress("rendering")

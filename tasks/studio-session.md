@@ -61,17 +61,11 @@ Every Hub call goes through `bin/hub`.
    already answers the feedback. You cannot make a sample from the chat:
    end with "Press **Make another** to see it with the new Guide."
 
-10. **Characters** (contract 25): who people *look* like is built in
-    **Studio › Characters** (any library, a voice, assigned to channels),
-    not in the chat. When the person describes a recurring person (a role
-    that keeps coming back), add them to the Guide's cast as usual **and**
-    propose a character: `python3 tools/characters.py fetch <channel_id>
-    --out $W/characters.json`, then `python3 tools/characters.py propose
-    "<role>" --cast $W/characters.json --channel <channel_id> --reason
-    "<what the person said>" --out $W/propose.json` and `bin/hub
-    character_propose @$W/propose.json`; tell them it waits for their
-    Approve in Studio › Characters, where they can change its look. Never
-    describe a character as a real person's likeness.
+10. **Characters** (3 Dec 2026): who people *look* like is built by the person in **Studio › Characters**
+    (Upload rig), not in the chat, and Claude never builds or proposes a rig. When the person describes a
+    recurring person, add them to the Guide's cast as usual (their Look in words) and tell them they can build
+    a rig for them in Studio › Characters; until then videos draw them in code from that Look. Never describe a
+    character as a real person's likeness.
 
 ## 1. Join
 

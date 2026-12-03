@@ -8,8 +8,6 @@
     python3 tools/characters.py check $W/characters.json                       # every character resolves in its library, no twins
     python3 tools/characters.py people $W/plan.json --cast $W/characters.json [--out $W/people.json]
                                        # every person in the plan is a cast member, a silhouette or off screen; repeated roles -> proposals
-    python3 tools/characters.py propose "<role>" --cast $W/characters.json [--library <id>] [--channel <id>] [--reason "…"] [--out f.json]
-                                       # a new cast member that looks like nobody in the cast -> the file for bin/hub character_propose
 
 Characters are built in the Hub (Studio › Characters) from any installed
 library (kits/libraries/, tools/rig_library.py) and assigned to channels;
@@ -23,9 +21,8 @@ code. On screen, a person is either:
     from its Look (`guide_cast: <guide key>` in the plan, or its name), a **figure**
     (tools/look_figures.py; `fetch --guide` writes them into characters.json → `figures`).
     A Character always wins over a figure; a Look that says "voice only" is never drawn.
-A role that is not in the cast and appears in 2 or more scenes is a
-**proposal**: the run proposes a new cast member (bin/hub character_propose),
-and a person approves it in Studio › Characters.
+Someone nobody in the cast or the Repertory plays is `appearance: new` (or `claude`): Claude draws them in code
+for this video (3 Dec 2026: never a rig, a draft or a proposal; a person builds every rig).
 
 Moving (contract 26): a person on screen may have `motion`, a list of moves in
 time order — {at_s, do: place | enter | exit | walk_to | run_to | face | action | expression, …}
@@ -62,7 +59,7 @@ import look_figures as lf  # noqa: E402
 import rig_library as rl  # noqa: E402
 
 KEY = re.compile(r"\A[a-z][a-z0-9-]{0,39}\Z")
-APPEARANCES = ("silhouette", "off_screen", "from_behind", "new", "repertory")
+APPEARANCES = ("silhouette", "off_screen", "from_behind", "new", "claude", "repertory")
 # a scene's crowd: Repertory people (when the channel uses the Repertory), people Claude designs, or silhouettes as an
 # art choice only (`art_choice`: why the shot wants shadows). The shared Extras are gone.
 CROWD_MODES = ("repertory", "claude", "silhouettes")
@@ -102,7 +99,6 @@ CHAR_KEYS = {"id", "key", "name", "role", "library", "parts", "poses", "expressi
 # what load_cast adds (a characters.json that fetch wrote is read again by people and propose):
 # accepted, never trusted — each is worked out again from the library
 DERIVED_KEYS = {"can_blink", "can_talk", "families", "kind", "talk_mode", "actions", "expressions", "views"}
-REPEAT_AT = 2            # an uncast role in this many scenes -> propose a cast member
 SILHOUETTE_COLOR = "#2B2B33"
 SIDES = ("left", "right")
 GAITS = ("walk", "run")
@@ -446,21 +442,6 @@ def fetch(channel_id, hub_fn=None, guide=None, built_root=None, download_fn=None
     return add_figures(cast, guide) if guide is not None else cast
 
 
-def family(cast, built_root=None):
-    """The channel's family style (contract 28): from its approved (not draft) built characters' Freestyle designs
-    (tools/freestyle.py family_of). None when it has none (a new character then follows the Guide's style only)."""
-    import freestyle
-    designs = []
-    for c in cast["characters"]:
-        if c.get("draft") or not c["library"].startswith(BUILT_PREFIX):
-            continue
-        p = os.path.join(built_root or BUILT_ROOT, c["library"], "source", "design.json")
-        if os.path.isfile(p):
-            with open(p, encoding="utf-8") as fh:
-                designs.append(json.load(fh))
-    return freestyle.family_of(designs)
-
-
 def back_view_libraries(libs_root=rl.LIBS):
     try:
         return [l["id"] for l in rl.load_index(os.path.join(libs_root, "index.json"))["libraries"] if "back" in l["views"]]
@@ -663,7 +644,7 @@ def check_people(plan, cast, libs_root=rl.LIBS):
                 fk = gk if gk in figs else fig_by_name.get(_norm(gk))
                 if not fk:
                     problems.append(f"{sid}: {name or gk!r} (guide_cast {gk!r}) has no character yet: give them "
-                                    f"`appearance: new` (Claude designs them from their Look in the Guide's style)")
+                                    f"`appearance: new` (Claude draws them in code from their Look, in the Guide's style)")
                     continue
                 people.append(_moving({"scene": sid, "name": name or figs[fk]["name"], "as": "figure", "key": fk},
                                       p, s, figs[fk]["actions"], problems))
@@ -701,12 +682,14 @@ def check_people(plan, cast, libs_root=rl.LIBS):
             if app not in APPEARANCES:
                 problems.append(f"{sid}: {name or 'a person'} is not in the cast: give `cast` (a cast key), "
                                 f"`appearance: repertory` (a Repertory character plays them, when the channel uses it), "
-                                f"`appearance: new` (Claude designs them now in the channel's style) or "
+                                f"`appearance: new` (Claude draws them in code in the channel's style) or "
                                 f"`appearance: off_screen`; `silhouette` only as an art choice (`art_choice`: why)")
                 continue
+            if app == "claude":
+                app = "new"
             if app == "new":
-                # contract 28: someone the script needs who is not in the cast: designed now (tools/character_build.py
-                # draft), used in this video, added to Characters as "Draft - approve?"; the plan then names its key
+                # 3 Dec 2026: someone nobody in the cast or the Repertory plays: Claude DRAWS them in code for this video
+                # (SVG in the composition, the Guide's style, one design in every shot). Never a rig, a draft or a build.
                 role = p.get("role") or name
                 if not (isinstance(role, str) and role.strip()):
                     problems.append(f"{sid}: a new character needs a role (who they are)")
@@ -716,7 +699,6 @@ def check_people(plan, cast, libs_root=rl.LIBS):
                 np_ = new_people[k]
                 if sid not in np_["scenes"]:
                     np_["scenes"].append(sid)
-                # batch 2 (contract 30): main | side, aliases and whether they speak — tools/main_characters.py decides
                 if p.get("importance") in ("main", "side") and np_.get("importance") != "main":
                     np_["importance"] = p["importance"]
                 for al in p.get("aliases") or []:
@@ -771,13 +753,12 @@ def check_people(plan, cast, libs_root=rl.LIBS):
         if len(names) > 1:
             problems.append(f"{sid}: {names[0]} is in this scene {len(names)} times: never the same character twice in "
                             f"one shot (a crowd is different Repertory people, or people Claude designs)")
-    proposals = [u for u in uncast.values() if len(u["scenes"]) >= REPEAT_AT]
     designs = list(new_people.values())
-    # a new character is drawn only once designed: until then the plan is not final (the stage designs it, then names its key)
+    # 3 Dec 2026: people Claude draws in code (`appearance: new`) need no build, so they never hold the plan back
     # hub batch 3: a hand that should hold something (a CHECK: fix it, or say in the scene why not)
     missing = sorted({p["name"] for p in people if p.get("as") == "missing"})
-    return {"ok": not problems and not designs, "problems": problems, "people": people, "proposals": proposals,
-            "designs_needed": designs, "holds_needed": holds_needed(plan), "missing_characters": missing}
+    return {"ok": not problems, "problems": problems, "people": people,
+            "drawn_by_claude": designs, "designs_needed": designs, "holds_needed": holds_needed(plan), "missing_characters": missing}
 
 
 def _moving(entry, person, scene, actions, problems, member=None):
@@ -791,72 +772,6 @@ def _moving(entry, person, scene, actions, problems, member=None):
     return entry
 
 
-def propose(role, cast, library=None, libs_root=rl.LIBS):
-    """A new cast member for `role`: the cast's library (or `library`), parts picked by a
-    seed from the role so the same role always gets the same proposal, never a twin of the cast."""
-    # a rig library holds hand-made characters, not a kit of parts to combine: never propose from one. Since 2 Dec 2026
-    # no parts library is installed: a role that repeats is designed by Claude (`appearance: new`), never proposed.
-    idx0 = rl.load_index(os.path.join(libs_root, "index.json"))
-    if not library and not any(x.get("kind", "parts") != "rig" for x in idx0["libraries"]):
-        raise CastError(f"no parts library to propose {role!r} from: give them `appearance: new` (Claude designs them) "
-                        f"or a Repertory character")
-    lib = library or next((c["library"] for c in cast["characters"] if c.get("kind", "parts") != "rig"), None)
-    if lib and rl.load_manifest(lib, libs_root).get("kind") == "rig":
-        raise CastError(f"{lib} is a rig library (hand-made characters): a new cast member is proposed from a parts or frames library")
-    if not lib:
-        idx = rl.load_index(os.path.join(libs_root, "index.json"))
-        lib = next(x["id"] for x in idx["libraries"] if x.get("kind", "parts") != "rig")
-    m = rl.load_manifest(lib, libs_root)
-    taken = set()
-    for c in cast["characters"]:
-        if c["library"] == lib:
-            taken.add(rl.look_of(rl.resolve_character(m, {"parts": c["parts"], "poses": c["poses"], "tint": c["tint"]}, exact=True)))
-    face = m.get("face")
-    h = int(hashlib.sha256(_norm(role).encode()).hexdigest(), 16)
-    types = [t for t in m["types"]]
-    root = next(t["id"] for t in types if t["root"])
-    default_family = m["parts"][root][m["defaults"][root]]["family"]
-    def pick(what, attempt, n):
-        return int(hashlib.sha256(f"{_norm(role)}|{what}|{attempt}".encode()).hexdigest(), 16) % n
-
-    for attempt in range(200):
-        parts = {}
-        for t in types:
-            ids = sorted(m["parts"][t["id"]])
-            if t["root"]:
-                ids = [p for p in ids if m["parts"][root][p]["family"] == default_family]
-            if face and t["id"] == face["type"]:
-                ids = [f for f in ids if rl.can_blink(m, f) and m["parts"][t["id"]][f]["mouth"]]
-            if t["optional"] and "none" in ids and pick(t["id"] + "?", attempt, 3):
-                parts[t["id"]] = "none"
-                continue
-            parts[t["id"]] = ids[pick(t["id"], attempt, len(ids))]
-        tint = None
-        if m.get("tint") and m["tint"].get("presets"):
-            pr = m["tint"]["presets"]
-            tint = pr[pick("tint", attempt, len(pr))]
-        poses = {}
-        for t in types:
-            if not t["poseable"]:
-                continue
-            table = m["parts"][t["id"]]
-            mine = table[parts[t["id"]]]
-            poses[t["id"]] = [p for p in sorted(table) if table[p]["outfit"] == mine["outfit"]
-                              and (m["mix_families"] or t["id"] != root or table[p]["family"] == mine["family"])]
-        r = rl.resolve_character(m, {"parts": parts, "poses": poses, "tint": tint}, exact=True)
-        if rl.look_of(r) not in taken:
-            key = re.sub(r"[^a-z0-9]+", "-", _norm(role)).strip("-")[:40] or "extra"
-            if not KEY.match(key):
-                key = "c-" + key
-            base, n = key, 2
-            while key in {c["key"] for c in cast["characters"]}:
-                key = f"{base[:36]}-{n}"
-                n += 1
-            return {"key": key, "name": str(role).strip()[:60].title(), "role": str(role).strip()[:60], "library": lib,
-                    "parts": r["parts"], "poses": r["poses"], "tint": r["tint"], "seed": h % 9973 + 1}
-    raise CastError(f"could not find a look for {role!r} that differs from the cast")
-
-
 def main(argv):
     ap = argparse.ArgumentParser(prog="characters.py", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -865,11 +780,8 @@ def main(argv):
     f.add_argument("--public", help="a kit's public/ folder: built characters are copied into public/built/<library>/")
     f.add_argument("--pin", action="append", default=[], help="hub batch 3: key=version (a review comment's \"use version 2 of Gus\"), repeatable")
     f.add_argument("--pins-from", dest="pins_from", help="review comments JSON ([{body}] or [text]): every \"use version N of <name>\" is pinned")
-    fm = sub.add_parser("family"); fm.add_argument("cast"); fm.add_argument("--out", required=True)
     c = sub.add_parser("check"); c.add_argument("file")
     p = sub.add_parser("people"); p.add_argument("plan"); p.add_argument("--cast", required=True); p.add_argument("--out")
-    q = sub.add_parser("propose"); q.add_argument("role"); q.add_argument("--cast", required=True)
-    q.add_argument("--library"); q.add_argument("--channel"); q.add_argument("--reason"); q.add_argument("--out")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "fetch":
@@ -907,12 +819,6 @@ def main(argv):
                     if f.get("unshown"):
                         print(f"  {f['key']}: the figure cannot show {', '.join(f['unshown'])}")
             return 0
-        if a.cmd == "family":
-            fam = family(read_cast(a.cast))
-            with open(a.out, "w", encoding="utf-8") as fh:
-                json.dump(fam, fh, indent=1)
-            print(json.dumps(fam) if fam else "no approved Freestyle characters yet: a new character follows the Guide's style")
-            return 0
         if a.cmd == "check":
             cast = read_cast(a.file)
             print(f"ok: {len(cast['characters'])} characters, no twins")
@@ -928,17 +834,6 @@ def main(argv):
                     fh.write(text + "\n")
             print(text)
             return 0 if rep["ok"] else 1
-        if a.cmd == "propose":
-            ch = propose(a.role, read_cast(a.cast), a.library)
-            body = {"character": ch, "reason": a.reason or f"\"{a.role}\" appears in more than one scene and is not in the cast."}
-            if a.channel:
-                body["channel_id"] = a.channel
-            text = json.dumps(body, indent=1)
-            if a.out:
-                with open(a.out, "w", encoding="utf-8") as fh:
-                    fh.write(text + "\n")
-            print(text)
-            return 0
     except (CastError, rl.RigError, lf.FigureError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

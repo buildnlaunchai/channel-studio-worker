@@ -127,9 +127,10 @@ Everything below still applies; the note decides these four things (it wins over
   character, a person Claude designs (`appearance: new`; never one whose Look
   says voice only) or off screen (`tasks/production-worker.md` › Characters:
   the channel's cast); never the same character twice in one shot, a
-  silhouette only as an art choice. Contract 28: a new person the story needs is designed
-  in the family style and used at once as a draft, a Guide cast member with
-  no Character is designed by Claude, and every
+  silhouette only as an art choice. 3 Dec 2026 (`CLAUDE.md` › Snowy Studio, 3 Dec 2026): Only Claude channels draw
+  everyone in code; otherwise cast, then the Repertory (role match, else the nearest), else Claude draws the person in
+  code — never a rig, draft or proposal, never the nearest cast member. Sets: Set design first (`tools/set_design.py`),
+  nothing reused from other videos; shots pass `tools/shot_check.py` before the render. Every
   speaking person's mouth follows `lipSyncFor(line, fps, start)` (Rhubarb,
   else word times) — `tasks/production-worker.md` › New characters in a
   script, Lip sync.

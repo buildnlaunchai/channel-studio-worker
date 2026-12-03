@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Shot check (3 Dec 2026): measured mistakes on a sample's or a video's shots, before every render (Fast samples
+too: one review pass). Not a taste check and no quota: only what makes a frame read wrong.
+
+    python3 tools/shot_check.py $W/build/shots.json [--stills <dir>]
+
+shots.json (the build writes it from the composition's own layout: the same numbers it draws with):
+    {"duration_s": 30, "people_story": true,
+     "shots": [{"id": "S1a", "at_s": 0, "end_s": 4.5, "size": "wide", "kind": "story" | "establishing" | "insert" | "title",
+                "still": "still-01.png",
+                "people": [{"name": "Victor", "main": true, "box": [x, y, w, h], "facing": "left" | "right" | "camera" | "away",
+                            "speaks": false}],
+                "props": [{"what": "hammer", "box": [x, y, w, h], "held_by": "Victor" | null}]}]}
+Boxes are shares of the frame (0-1, top left x, y, width, height).
+
+It refuses:
+  - every shot the same size in a piece of 20 s or more;
+  - the main person never taller than 45 % of the frame (they are never seen up close);
+  - in a story about people, fewer than half the shots with anyone in them;
+  - a shot with no people longer than 3 s that is not establishing, insert or title;
+  - two people in a shot where someone speaks, both facing the camera, or turned away from each other;
+  - a prop over a head or face that nobody holds (it floats);
+  - with --stills: a washed-out or black still before the last shot.
+"""
+import argparse
+import json
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import png_io  # noqa: E402
+
+VARIETY_FROM_S = 20.0
+MAIN_TALL = 0.45
+EMPTY_MAX_S = 3.0
+NO_PEOPLE_KINDS = ("establishing", "insert", "title")
+HEAD_SHARE = 0.25
+BRIGHT, DARK = 0.9, 0.04
+
+
+def _box(b):
+    try:
+        x, y, w, h = (float(v) for v in b)
+    except (TypeError, ValueError):
+        return None
+    return (x, y, w, h) if w > 0 and h > 0 else None
+
+
+def _overlap(a, b):
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    w = min(ax + aw, bx + bw) - max(ax, bx)
+    h = min(ay + ah, by + bh) - max(ay, by)
+    return max(0.0, w) * max(0.0, h)
+
+
+def _faces_each_other(left, right):
+    """Left person faces right (or the camera at three-quarter turned in), right person faces left."""
+    lf, rf = left.get("facing"), right.get("facing")
+    if lf == "camera" and rf == "camera":
+        return False
+    if lf in ("away",) or rf in ("away",):
+        return False
+    if lf == "left" and rf == "right":          # back to back
+        return False
+    return lf in ("right", "camera") and rf in ("left", "camera")
+
+
+def check(doc, stills_dir=None):
+    probs = []
+    shots = (doc or {}).get("shots") or []
+    if not shots:
+        return {"ok": False, "problems": ["shots.json has no shots"], "summary": {}}
+    dur = float(doc.get("duration_s") or max(float(s.get("end_s") or 0) for s in shots))
+    sizes = {s.get("size") for s in shots if s.get("size")}
+    if dur >= VARIETY_FROM_S and len(shots) > 1 and len(sizes) <= 1:
+        probs.append(f"every shot is {next(iter(sizes), 'the same size')} for {round(dur)} s: mix in closer and wider "
+                     f"framings (a medium or close shot on the main moment, a wide one to place it)")
+    tallest, with_people = 0.0, 0
+    for s in shots:
+        sid = s.get("id") or "?"
+        length = float(s.get("end_s") or 0) - float(s.get("at_s") or 0)
+        people = [p for p in s.get("people") or [] if isinstance(p, dict)]
+        if people:
+            with_people += 1
+        for p in people:
+            b = _box(p.get("box"))
+            if b and p.get("main"):
+                tallest = max(tallest, b[3])
+        if not people and length > EMPTY_MAX_S and s.get("kind") not in NO_PEOPLE_KINDS:
+            probs.append(f"{sid}: {round(length, 1)} s with nobody in the frame: put the people in, or make it a short "
+                         f"establishing / insert shot")
+        talking = any(p.get("speaks") for p in people)
+        boxed = sorted([p for p in people if _box(p.get("box"))], key=lambda p: _box(p["box"])[0])
+        if talking and len(boxed) >= 2:
+            for a, b in zip(boxed, boxed[1:]):
+                if not _faces_each_other(a, b):
+                    probs.append(f"{sid}: {a.get('name')} and {b.get('name')} talk but do not face each other "
+                                 f"({a.get('facing')}, {b.get('facing')}): turn them three-quarter toward each other")
+        for pr in s.get("props") or []:
+            pb = _box(pr.get("box"))
+            if not pb or pr.get("held_by"):
+                continue
+            for p in people:
+                b = _box(p.get("box"))
+                if not b:
+                    continue
+                head = (b[0], b[1], b[2], b[3] * HEAD_SHARE)
+                if _overlap(pb, head) > 0.3 * pb[2] * pb[3]:
+                    probs.append(f"{sid}: the {pr.get('what') or 'prop'} floats over {p.get('name')}'s head: put it in a "
+                                 f"hand (hold move) or on something")
+    mains = [p for s in shots for p in s.get("people") or [] if isinstance(p, dict) and p.get("main")]
+    if mains and tallest < MAIN_TALL:
+        probs.append(f"the main person is never taller than {round(tallest * 100)}% of the frame: give the key moments a "
+                     f"medium or close shot (at least {round(MAIN_TALL * 100)}%)")
+    if doc.get("people_story") and with_people < len(shots) / 2:
+        probs.append(f"a story about people with people in only {with_people} of {len(shots)} shots")
+    if stills_dir:
+        for s in shots[:-1]:
+            f = s.get("still")
+            if not f:
+                continue
+            path = os.path.join(stills_dir, f)
+            if not os.path.isfile(path):
+                probs.append(f"{s.get('id')}: its still {f} is missing")
+                continue
+            a = png_io.read_rgba(path)[..., :3].astype(np.float64) / 255.0
+            mean = float((a @ np.array([0.2126, 0.7152, 0.0722])).mean())
+            if mean > BRIGHT:
+                probs.append(f"{s.get('id')}: the frame is washed out (a white haze or a dip to white over the picture)")
+            elif mean < DARK:
+                probs.append(f"{s.get('id')}: the frame is black mid-video")
+    return {"ok": not probs, "problems": probs,
+            "summary": {"shots": len(shots), "sizes": sorted(x for x in sizes if x), "with_people": with_people,
+                        "main_tallest": round(tallest, 3)}}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("shots")
+    ap.add_argument("--stills")
+    a = ap.parse_args(argv)
+    with open(a.shots, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    rep = check(doc, a.stills)
+    print(json.dumps(rep, indent=1))
+    return 0 if rep["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

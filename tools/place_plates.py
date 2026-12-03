@@ -183,13 +183,10 @@ def made_for(episode=None, sample=None):
 
 
 def reusable(locations, episode=None, sample=None, fresh=False):
-    """Hub 046 (3 Dec 2026): every video makes its own sets. Reused: the places a person KEPT (pinned) and the ones made
-    earlier for THIS video or sample (the same place looks the same in every scene). fresh (an admin's Compare set
-    makers): only this sample's own. An older Hub without `pinned`: every place, as before."""
+    """3 Dec 2026: nothing is kept across videos. Reused: only the places made earlier for THIS video or sample (the
+    same place looks the same in every scene). A kept (pinned) place of another video is never reused."""
     mine = made_for(episode, sample)
-    if not any("pinned" in L for L in locations):
-        return [] if fresh else list(locations)
-    return [L for L in locations if (mine and L.get("made_for") == mine) or (not fresh and L.get("pinned"))]
+    return [L for L in locations if mine and L.get("made_for") == mine]
 
 
 def new_key(base, locations):
@@ -215,7 +212,7 @@ def find(channel_id, name, words="", key=None, hub_fn=None, episode=None, sample
     if mode == "off":   # Hub 041: no OpenAI pictures at all, not even a saved painted place
         return {"status": "make", "maker": "claude", "openai_use": "off", "key": new_key(key or slug(name), every),
                 "reason": "pictures are off for this video: draw the place in code (2.5D Depth), never a painted place"}
-    pool = every if mode == "saved" else reusable(every, episode, sample, fresh)
+    pool = reusable(every, episode, sample, fresh)   # 3 Dec 2026: "saved" no longer reuses another video's place
     L, score = match(name, words, pool, key)
     if L:
         loc = L.get("location") or {}

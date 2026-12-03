@@ -82,7 +82,7 @@ class RefReview(unittest.TestCase):
 
 
 class Places(unittest.TestCase):
-    LOCS = [{"key": "records_archive", "name": "Records archive", "words": "basement, steel shelves"},
+    LOCS = [{"key": "records_archive", "name": "Records archive", "words": "basement, steel shelves", "made_for": "episode:e1"},
             {"key": "city_street", "name": "City street at night", "words": "neon, rain"}]
 
     def test_match(self):
@@ -106,7 +106,9 @@ class Places(unittest.TestCase):
                 return {"locations": self.LOCS}
             if tool == "openai_budget":
                 return {"places_maker": "openai", "cap_usd": 5, "spent_usd": 1}
-        self.assertEqual(pp.find("c", "Records archive", hub_fn=hub)["status"], "reuse")
+        # 3 Dec 2026: reused only inside the video it was made for
+        self.assertEqual(pp.find("c", "Records archive", hub_fn=hub, episode="e1")["status"], "reuse")
+        self.assertEqual(pp.find("c", "Records archive", hub_fn=hub, episode="e2")["status"], "make")
         r = pp.find("c", "Hospital corridor", hub_fn=hub)
         self.assertEqual((r["status"], r["maker"], r["key"]), ("make", "openai", "hospital_corridor"))
 

@@ -86,16 +86,16 @@ class PlaceDepth(unittest.TestCase):
 
 class FindSaysWhatIsMissing(unittest.TestCase):
     def test_an_old_painted_place_needs_depth_and_life(self):
-        locs = [{"key": "forge", "name": "Forge", "words": "anvil fire", "location": {"synthetic": "split", "layers": []}},
-                {"key": "lab", "name": "Lab", "words": "", "location": {"synthetic": "split", "layers": [],
+        locs = [{"key": "forge", "name": "Forge", "words": "anvil fire", "made_for": "episode:e1", "location": {"synthetic": "split", "layers": []}},
+                {"key": "lab", "name": "Lab", "words": "", "made_for": "episode:e1", "location": {"synthetic": "split", "layers": [],
                  "depth": {"layers": [{"file": "d00.png"}]}, "life": {"spots": [{"kind": "glow"}]}}}]
 
         def hub(tool, args):
             return {"locations": locs} if tool == "channel_locations" else {"openai_use": "on", "places_maker": "openai"}
-        r = pp.find("c", "Forge", "anvil fire", hub_fn=hub)
+        r = pp.find("c", "Forge", "anvil fire", hub_fn=hub, episode="e1")
         self.assertTrue(r["needs_depth"] and r["needs_life"])
         self.assertIn("upgrade", r["do"])
-        r = pp.find("c", "Lab", hub_fn=hub)
+        r = pp.find("c", "Lab", hub_fn=hub, episode="e1")
         self.assertNotIn("needs_depth", r)
 
 
