@@ -197,7 +197,7 @@ def build_manifest(folder):
 # ---------------------------------------------------------------- sources
 
 def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, fixes=None, parts_dir=None, log=print,
-               torso_path=None, changes=None, body="biped", face_input=None):
+               torso_path=None, changes=None, body="biped", face_input=None, extras_path=None):
     """A parts sheet (uploaded, or made by the Hub with OpenAI) -> the built library folder. `torso_path` (optional):
     a picture of the two torsos WITH their necks as the artist drew them (front, three-quarter); they replace the
     sheet's row-1 torsos, scaled to them, and the head goes on top of that neck. `changes`: what Claude decided
@@ -220,6 +220,20 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
         pieces.update(torsos)
         report["torso_image"] = trep
         log(f"torsos from the torso picture (with their necks), scaled x{trep['scales'].get('torso-front')}")
+    if extras_path:
+        # 4 Dec 2026: parts sheet B (the pack's extras: the back view, more hands, a seated thigh), drawn in the same chat
+        # with the model sheet and sheet A attached; it must match sheet A (the same scale and colors) or it is not used
+        try:
+            extras, xrep = ps.cut_extras(ps.read_sheet(extras_path))
+        except (ps.SheetError, png_io.ImageError) as e:
+            raise BuildError(f"Parts sheet B: {e}", "Make sheet B again with its prompt, in the same chat as the model sheet and sheet A.")
+        probs = ps.pack_check(pieces, extras)
+        if probs:
+            raise BuildError("Parts sheet B does not match sheet A: " + "; ".join(probs[:4]) + (" …" if len(probs) > 4 else ""),
+                             "Make sheet B again in the same chat, with the model sheet and sheet A attached.")
+        pieces.update(extras)
+        report["extras_sheet"] = {"parts": sorted(extras), "rows": xrep.get("rows")}
+        log(f"sheet B: {len(extras)} parts (back view, {sum(1 for p in extras if p.startswith('hand-'))} hands, seated thigh)")
     replaced = []
     for part in sorted(os.listdir(parts_dir)) if parts_dir and os.path.isdir(parts_dir) else []:
         p = part.rsplit(".", 1)[0]
@@ -965,8 +979,12 @@ def job(build_id, design_path=None, work=None, hub_fn=None, log=print, changes_p
                 tu = b["input"]["torso_url"]
                 torso = _download(tu, os.path.join(work, "torso" + os.path.splitext(tu.split("?")[0])[1]))
             body = quadruped.BODY if (b.get("input") or {}).get("body") == quadruped.BODY else "biped"
+            extras = None
+            if b["input"].get("extras_url"):             # 4 Dec 2026: the pack's parts sheet B
+                xu = b["input"]["extras_url"]
+                extras = _download(xu, os.path.join(work, "extras" + os.path.splitext(xu.split("?")[0])[1]))
             folder = from_sheet(sheet, out_root, key, name, src, build_id, b.get("fixes"), pdir, log, torso_path=torso, changes=changes,
-                                body=body, face_input=b.get("input"))
+                                body=body, face_input=b.get("input"), extras_path=extras)
         elif src == "library":
             step("drawing the preview", 40)
             res = library_preview(b["input"]["library"], b["input"].get("parts"), os.path.join(work, "library"), name)
@@ -1039,6 +1057,7 @@ def main(argv=None):
     u.add_argument("--fixes")
     u.add_argument("--parts")
     u.add_argument("--torso", help="a picture of the two torsos with their necks (front, three-quarter), optional")
+    u.add_argument("--extras", help="the pack's parts sheet B (the back view, more hands, a seated thigh), optional")
     u.add_argument("--body", choices=("biped", quadruped.BODY), default="biped", help="quadruped: an animal on four legs (tools/quadruped.py)")
     u.add_argument("--build-id", dest="build_id")
     u.add_argument("--no-preview", dest="preview", action="store_false")
@@ -1079,7 +1098,7 @@ def main(argv=None):
     try:
         if a.cmd == "upload":
             folder = from_sheet(a.sheet, a.out, a.key, a.name, a.source, a.build_id, load_json(a.fixes), a.parts,
-                                torso_path=a.torso, body=a.body)
+                                torso_path=a.torso, body=a.body, extras_path=a.extras)
             res = {"folder": folder}
             if a.preview:
                 res.update(preview(folder))

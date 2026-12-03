@@ -90,10 +90,28 @@ LAYOUT_V1 = (
 # recognised by what it looks like (the hands' size and colors; the torso's colors and width), never by position.
 EXTRA_PARTS = ("hand-grip", "coat-lower", "prop")
 MAX_EXTRAS = 4
+# 4 Dec 2026: a character is made as ONE PACK in one chat (or one OpenAI run): a model sheet (the character turned
+# around), parts sheet A (PROMPT, above) and parts sheet B (EXTRAS_PROMPT: the back, the profile, more hands, a seated
+# thigh), each drawn with the ones before attached, so nothing is drawn weeks later from memory and comes out different.
+LAYOUT_EXTRAS = (
+    ("back", ("head-back", "torso-back", "hips-back")),
+    ("profile", ("head-profile", "face-profile")),
+    ("hands-side", ("hand-side-relaxed", "hand-side-open", "hand-side-grip", "hand-side-pinch")),
+    ("hands-more", ("hand-thumbs-up", "hand-ok", "hand-peace", "hand-stop")),
+    ("sitting", ("thigh-sit",)),
+)
+EXTRAS_PARTS = tuple(p for _row, ps in LAYOUT_EXTRAS for p in ps)
+EXTRAS_ROW_WORDS = {
+    "back": "row 1 (back view): head from the back, torso from the back, hips from the back",
+    "profile": "row 2 (profile): the head in side view without a face, the same with its face",
+    "hands-side": "row 3 (hands from the side): relaxed, open, empty grip, pinch",
+    "hands-more": "row 4 (more hands): thumbs up, OK, peace, palm out",
+    "sitting": "row 5 (sitting): a thigh seen from the front while sitting",
+}
 LAYOUT = LAYOUT_V3
 LAYOUTS = (("v3", LAYOUT_V3), ("v2", LAYOUT_V2), ("v1", LAYOUT_V1))   # a sheet is cut with the one it matches (newest first)
 PARTS = tuple(p for _row, ps in LAYOUT_V3 for p in ps)          # the parts the current prompt asks for
-ALL_PARTS = PARTS + ("neck",) + EXTRA_PARTS                     # every part any sheet can hold (v2's neck, hub batch 5's extras)
+ALL_PARTS = PARTS + ("neck",) + EXTRA_PARTS + EXTRAS_PARTS                     # every part any sheet can hold (v2's neck, hub batch 5's extras)
 CORE_PARTS = tuple(p for _row, ps in LAYOUT_V1 for p in ps)     # the parts every rig needs (the rest are made when missing)
 ROW_WORDS_V1 = {
     "body": "row 1 (body): head front, head three-quarter, torso front, torso three-quarter, hips",
@@ -120,6 +138,21 @@ ROW_WORDS = {
 }
 LAYOUT_WORDS = {"v3": ROW_WORDS, "v2": ROW_WORDS_V2, "v1": ROW_WORDS_V1}
 PART_WORDS = {
+    # sheet B (4 Dec 2026)
+    "head-back": "the head seen from the BACK (hair, ears, no face), down to the jaw line, no neck",
+    "torso-back": "the torso seen from the BACK, shoulders to waist, with the back of the neck and the collar, no head, no arms, no legs",
+    "hips-back": "the hips seen from the BACK, a short piece from the waistband to just below the seat",
+    "head-profile": "the head in SIDE VIEW (profile) facing RIGHT, down to the chin, no neck, with NO eyes, NO eyebrows and NO mouth (keep the nose and the ear)",
+    "face-profile": "the same profile head WITH its neutral face (one eye, one eyebrow, closed mouth)",
+    "hand-side-relaxed": "a relaxed hand seen from the SIDE, the wrist at the top",
+    "hand-side-open": "an open hand seen from the SIDE, the fingers together and straight, the wrist at the top",
+    "hand-side-grip": "a hand seen from the SIDE closed in a grip around a round handle that is NOT drawn (a round hole through the fist), the wrist at the top",
+    "hand-side-pinch": "a hand seen from the SIDE, the thumb and index finger pinched together as if holding a pen that is NOT drawn, the wrist at the top",
+    "hand-thumbs-up": "a fist with the thumb up, the wrist at the top",
+    "hand-ok": "an OK sign (the thumb and index finger in a ring, the other fingers up), the wrist at the top",
+    "hand-peace": "two fingers up in a V (peace), the wrist at the top",
+    "hand-stop": "an open palm facing out, the fingers up and together (stop, or a wave), the wrist at the top",
+    "thigh-sit": "one thigh seen from the FRONT while sitting: bent toward the camera, so it looks SHORT (about a third of its standing length), both ends round, in the same trousers",
     "head-front": "the head facing the camera, down to the chin and jaw, with NO neck, NO eyes, NO eyebrows and NO mouth (keep the nose and ears)",
     "head-side": "the same head in three-quarter view facing right, down to the chin (no neck), with no eyes, eyebrows or mouth",
     "torso-front": "the torso facing the camera, shoulders to waist WITH the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck) and the collar exactly as on the character, no head (the neck cut flat just under the chin), no arms, no legs",
@@ -156,11 +189,16 @@ PART_WORDS = {
     "prop": "the object the character always carries, alone",
 }
 
+# 4 Dec 2026: every prompt of the pack starts with this, so it works with or without a picture of the character
+REFERENCE = """REFERENCE: if a picture of this character is attached (a drawing, a photo or a model sheet), draw THAT character exactly: the same face, hair, body shape, clothes, colors and proportions, only cleaned up into this flat 2D animation style. If no picture is attached, design the character from the words above."""
+
 PROMPT = """Create a CHARACTER PARTS SHEET for a 2D cut-out animation rig.
 
 Character: {who}
 Look: {look}
 Art style: {style}
+
+""" + REFERENCE + """ If the character's model sheet is attached, every part matches it exactly.
 
 Canvas: portrait (1024 x 1536). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.
 
@@ -179,6 +217,38 @@ Row 6, EYEBROWS (6 parts), ONE eyebrow each: 1) neutral; 2) raised; 3) angry, sl
 Row 7, MOUTHS (9 parts) for lip sync, all the same size, in this order: A) closed lips pressed together (M, B, P); B) slightly open, teeth together (S, T, EE); C) open (EH); D) wide open (AA); E) rounded open (OH); F) puckered, a small O (OO, W); G) upper teeth on the lower lip (F, V); H) open with the tongue up behind the teeth (L); X) relaxed closed mouth at rest.
 Row 8, EXPRESSION MOUTHS (5 parts), the same scale as row 7: 1) a big open smile, teeth and tongue showing, the corners up; 2) a wide grin, teeth together; 3) a frown, closed, the corners down; 4) a shout, wide open, bigger than mouth D; 5) a small sad mouth, closed, the corners down.
 Row 9, EXTRAS (OPTIONAL: only what this character has, otherwise leave this row out): a hand closed in a grip around a round handle that is NOT drawn (an empty curled hand, a round hole through the fist: the video draws what it holds), the wrist at the top; the lower part of a long coat or skirt, front view, from the waist down, if the character wears one; and the object the character always carries (for example a lantern), alone, at the same scale.
+
+Nothing may be cut off by the edge of the canvas."""
+
+MODEL_PROMPT = """Create a CHARACTER MODEL SHEET (a turnaround) for a 2D cut-out animated YouTube channel.
+
+Character: {who}
+Look: {look}
+Art style: {style}
+
+""" + REFERENCE + """
+
+Canvas: landscape (1536 x 1024). Plain pure white background. No text, no labels, no numbers, no grid, no borders, no shadows.
+Row 1, FULL BODY (4 drawings, all the same height, standing straight, the arms relaxed a little away from the body, the feet slightly apart): 1) facing the camera; 2) three-quarter view facing RIGHT; 3) side view (profile) facing RIGHT; 4) seen from the BACK.
+Row 2, FACES (5 heads facing the camera, all the same size): neutral, happy (an open smile), surprised, angry, sad.
+The same dark outline weight and the same flat colors everywhere, and a clear gap of white between all the drawings.
+This sheet is the character's look from now on: the two parts sheets that follow are drawn from it."""
+
+EXTRAS_PROMPT = """Create a SECOND CHARACTER PARTS SHEET (the extras) for the same 2D cut-out animation rig.
+
+Character: {who}
+Match the attached pictures EXACTLY (the model sheet and the first parts sheet): the same character, the same style, colors and outline weight, and the SAME SCALE as the parts on the first parts sheet (a hand here is the size of a hand there). Nothing new about the character: only new views and new hands.
+
+Canvas: portrait (1024 x 1536). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.
+SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part. Spread each row evenly across the whole width of the canvas, and keep every row on its own line.
+JOINTS: every end that meets another part is drawn ROUND and in the limb's own clothing (never a grey or white disc, never bare skin unless the character wears no sleeve or trouser there); each hand's wrist is round at the top.
+Five rows, each read left to right:
+
+Row 1, BACK VIEW (3 parts): 1) """ + "{head_back}" + """; 2) {torso_back}; 3) {hips_back}.
+Row 2, PROFILE (2 parts): 1) {head_profile}; 2) {face_profile}.
+Row 3, HANDS FROM THE SIDE (4 parts): 1) {hand_side_relaxed}; 2) {hand_side_open}; 3) {hand_side_grip}; 4) {hand_side_pinch}.
+Row 4, MORE HANDS (4 parts), each drawn HANGING like the hands on the first sheet: the wrist at the TOP and the fingers (and the thumb) pointing DOWN, the rig turns them the right way up: 1) {hand_thumbs_up}; 2) {hand_ok}; 3) {hand_peace}; 4) {hand_stop}.
+Row 5, SITTING (1 part): {thigh_sit}.
 
 Nothing may be cut off by the edge of the canvas."""
 
@@ -214,6 +284,18 @@ def prompt(name=None, look=None, style=None):
     who = (name or "the character").strip()
     return PROMPT.format(who=who, look=(look or "as described by the channel's cast card").strip(),
                          style=(style or "flat 2D cartoon with clean dark outlines, matching the channel's style images").strip())
+
+
+def model_prompt(name=None, look=None, style=None):
+    """The pack's first picture: the character turned around (front, three-quarter, profile, back) and five faces."""
+    return MODEL_PROMPT.format(who=(name or "the character").strip(), look=(look or "as described by the channel's cast card").strip(),
+                               style=(style or "flat 2D cartoon with clean dark outlines, matching the channel's style images").strip())
+
+
+def extras_prompt(name=None):
+    """The pack's third picture: parts sheet B (LAYOUT_EXTRAS), drawn with the model sheet and sheet A attached."""
+    words = {p.replace("-", "_"): PART_WORDS[p] for p in EXTRAS_PARTS}
+    return EXTRAS_PROMPT.format(who=(name or "the character").strip(), **words)
 
 
 def part_prompt(part):
@@ -850,6 +932,87 @@ def cut_sheet(rgb, layout=None, words=None):
     return pieces, report
 
 
+def cut_extras(rgb):
+    """Parts sheet B (the pack's extras, LAYOUT_EXTRAS) -> ({part: float RGBA}, report)."""
+    return cut_sheet(rgb, LAYOUT_EXTRAS, EXTRAS_ROW_WORDS)
+
+
+def _colors(rgba, k=3):
+    """A piece's main colors (not its outline): the k commonest of 8 levels a channel, each the mean of its pixels."""
+    a = np.asarray(rgba, dtype=np.float64)
+    a = a / 255.0 if a.max() > 1.0 + 1e-6 else a
+    op = a[..., 3] > 0.5
+    rgb = a[..., :3][op]
+    if rgb.shape[0] < 20:
+        return []
+    rgb = rgb[rgb.max(1) > 0.22]                       # not the dark outline
+    if rgb.shape[0] < 20:
+        return []
+    q = np.floor(rgb * 7.999).astype(int)
+    key = q[:, 0] * 64 + q[:, 1] * 8 + q[:, 2]
+    counts = np.bincount(key)
+    out = []
+    for kk in np.argsort(counts)[::-1][:k]:
+        if counts[kk] < 0.08 * rgb.shape[0]:
+            break
+        out.append((rgb[key == kk].mean(0), counts[kk] / rgb.shape[0]))
+    return out
+
+
+def _near(c1, c2, tol=0.16):
+    """Two piece's main colors match: each of the first's main colors has one of the second's within tol (0-1 RGB)."""
+    if not c1 or not c2:
+        return True
+    return all(min(float(np.linalg.norm(a - b)) for b, _ in c2) <= tol for a, _ in c1[:2])
+
+
+def _size(rgba):
+    a = np.asarray(rgba)
+    op = (a[..., 3] > (127 if a.dtype == np.uint8 else 0.5))
+    rows, cols = np.where(op.any(1))[0], np.where(op.any(0))[0]
+    return (cols[-1] - cols[0] + 1, rows[-1] - rows[0] + 1) if rows.size and cols.size else (0, 0)
+
+
+# sheet B's part, the sheet A part it must match (size and colors), how its size is compared (w, h or area) and how far
+PACK_PAIRS = (
+    ("head-back", "head-front", "h", 0.15), ("torso-back", "torso-front", "w", 0.15), ("hips-back", "hips", "w", 0.18),
+    ("head-profile", "head-side", "h", 0.15), ("face-profile", "face-side", "h", 0.15),
+    ("hand-side-relaxed", "hand-relaxed", "area", 0.45), ("hand-side-open", "hand-open", "area", 0.45),
+    ("hand-side-grip", "hand-fist", "area", 0.45), ("hand-side-pinch", "hand-relaxed", "area", 0.45),
+    ("hand-thumbs-up", "hand-fist", "area", 0.45), ("hand-ok", "hand-open", "area", 0.45),
+    ("hand-peace", "hand-open", "area", 0.45), ("hand-stop", "hand-open", "area", 0.45),
+    ("thigh-sit", "thigh", "w", 0.22),
+)
+
+
+def pack_check(sheet_a, sheet_b):
+    """Does parts sheet B belong with sheet A (the same character, scale and colors)? -> list of plain problems
+    (empty = it matches). A mismatch means: make sheet B again in the same chat, with the model sheet and sheet A attached."""
+    probs = []
+    # a hand's box depends on its shape (two fingers up, a spread palm): each new hand is held against the middle of
+    # sheet A's four hands, loosely; a hand at half or twice that size is drawn at another scale
+    a_hands = [_size(sheet_a[h]) for h in ("hand-relaxed", "hand-point", "hand-open", "hand-fist") if h in sheet_a]
+    a_hand = float(np.median([w * h for w, h in a_hands])) if a_hands else 0.0
+    for b, a, how, tol in PACK_PAIRS:
+        if b not in sheet_b or a not in sheet_a:
+            continue
+        (bw, bh), (aw, ah) = _size(sheet_b[b]), _size(sheet_a[a])
+        if not (aw and ah and bw and bh):
+            continue
+        if how == "area":
+            r = (bw * bh) / (a_hand or float(aw * ah))
+            lo, hi = 0.5, 2.0
+        else:
+            r = (bh / float(ah)) if how == "h" else (bw / float(aw))
+            lo, hi = 1 - tol, 1 + tol
+        if not lo <= r <= hi:
+            what = "sheet A's hands" if how == "area" and a_hand else f"{a} on sheet A"
+            probs.append(f"{b} is {round(100 * r)} % the size of {what}: draw sheet B at the same scale")
+        if not _near(_colors(sheet_b[b]), _colors(sheet_a[a])):
+            probs.append(f"{b}'s colors do not match {a} on sheet A: the same clothes and skin colors")
+    return probs
+
+
 TORSO_LAYOUT = (("torsos", ("torso-front", "torso-side")),)
 
 
@@ -930,6 +1093,8 @@ def sheet_json():
             "size": [1024, 1536], "layout": "v3", "rows": [{"row": r, "words": ROW_WORDS[r], "parts": list(ps)} for r, ps in LAYOUT],
             "parts": {p: PART_WORDS[p] for p in ALL_PARTS}, "mouths": [m.upper() for m in MOUTHS],
             "prompt": PROMPT, "part_prompt": PART_PROMPT, "concept_prompt": CONCEPT_PROMPT, "torso_prompt": TORSO_PROMPT,
+            "model_prompt": MODEL_PROMPT, "extras_prompt": extras_prompt("{who}"),
+            "extras_rows": [{"row": r, "words": EXTRAS_ROW_WORDS[r], "parts": list(ps)} for r, ps in LAYOUT_EXTRAS],
             "defaults": {"look": "as described by the channel's cast card",
                          "style": "flat 2D cartoon with clean dark outlines, matching the channel's style images"},
             "quadruped": _quadruped_json()}
@@ -958,10 +1123,22 @@ def main(argv=None):
     o.add_argument("picture")
     o.add_argument("part", choices=PARTS)
     o.add_argument("--out", required=True)
+    x = sub.add_parser("cut-extras", help="parts sheet B (the pack's extras) -> pieces; --like A's pieces folder checks the match")
+    x.add_argument("sheet")
+    x.add_argument("--out", required=True)
+    x.add_argument("--like", help="the folder sheet A was cut into")
     j = sub.add_parser("json")
     j.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     try:
+        if a.cmd == "cut-extras":
+            pieces, report = cut_extras(read_sheet(a.sheet))
+            if a.like:
+                like = {f[:-4]: png_io.read_rgba(os.path.join(a.like, f)) for f in os.listdir(a.like) if f.endswith(".png")}
+                report["pack_problems"] = pack_check(like, pieces)
+            save_pieces(pieces, a.out, report)
+            print(json.dumps({"parts": sorted(pieces), "pack_problems": report.get("pack_problems", [])}))
+            return 1 if report.get("pack_problems") else 0
         if a.cmd == "json":
             with open(a.out, "w", encoding="utf-8") as fh:
                 json.dump(sheet_json(), fh, indent=1, ensure_ascii=False)

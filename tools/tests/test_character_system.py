@@ -190,7 +190,9 @@ class PartsSheetTest(unittest.TestCase):
     def test_layout_has_the_nine_rhubarb_mouths(self):
         # v3 (the current prompt): 8 rows, 43 parts; v2 adds a separate neck (44); v1 (older sheets): 7 rows, 33
         self.assertEqual(len(ps.PARTS), 43)
-        self.assertEqual(len(ps.ALL_PARTS), 47)                    # 44 + hub batch 5's optional extras (grip hand, coat, prop)
+        # 44 + hub batch 5's optional extras (grip hand, coat, prop) + 4 Dec 2026's parts sheet B (14)
+        self.assertEqual(len(ps.ALL_PARTS), 47 + len(ps.EXTRAS_PARTS))
+        self.assertEqual(len(ps.EXTRAS_PARTS), 14)
         self.assertEqual(len(ps.CORE_PARTS), 33)
         self.assertTrue(set(ps.CORE_PARTS) <= set(ps.PARTS))
         self.assertEqual([p for _r, row in ps.LAYOUT_V2 if _r == "mouths" for p in row], [f"mouth-{m}" for m in "abcdefghx"])

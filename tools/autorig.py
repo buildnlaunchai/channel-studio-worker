@@ -111,6 +111,13 @@ JOINTS = {
 # over the thighs, swaying a little), and props the character always carries (a lantern), held by name.
 GRIP_HAND = "hand-grip"
 COAT_LOWER = "coat-lower"
+# 4 Dec 2026: parts sheet B (the pack's extras, tools/parts_sheet.py LAYOUT_EXTRAS): more hands (each its own hand state,
+# its name less "hand-"), the back view (head, torso, hips from behind: a "back" view of the rig) and a seated thigh
+# seen from the front (a puppet shot swaps it in: states["piece:thigh_r"] = "thigh-sit")
+PACK_HANDS = ("hand-side-relaxed", "hand-side-open", "hand-side-grip", "hand-side-pinch", "hand-thumbs-up", "hand-ok",
+              "hand-peace", "hand-stop")
+BACK_PARTS = ("head-back", "torso-back", "hips-back")
+SIT_THIGH = "thigh-sit"
 PROP_PREFIX = "prop"
 
 
@@ -662,6 +669,11 @@ def measure(pieces, drawn_neck=False, neck_show=None):
         out[f"hand-{s}"]["joints"] = hand_joints(masks[f"hand-{s}"])
     if GRIP_HAND in pieces:
         out[GRIP_HAND]["joints"] = hand_joints(masks[GRIP_HAND])
+    for p in PACK_HANDS:
+        if p in pieces:
+            out[p]["joints"] = hand_joints(masks[p])
+    if SIT_THIGH in pieces:
+        out[SIT_THIGH]["joints"] = limb_joints(masks[SIT_THIGH])
     for p in [COAT_LOWER] + prop_parts(pieces):
         if p in pieces:
             # the coat's top middle hangs from the waist; a prop is held at its top middle (a lantern's handle)
@@ -677,6 +689,20 @@ def measure(pieces, drawn_neck=False, neck_show=None):
         out[p]["joints"] = torso_joints(masks[p], arm_w, cap)
         out[p]["joints"]["neck"] = seat_neck(masks[p], masks[hd], out[p]["joints"], out[hd]["joints"])
     out["hips"]["joints"] = hips_joints(masks["hips"], _body_width(masks["thigh"]))
+    if all(p in pieces for p in BACK_PARTS):
+        # from behind: the head's neck is the middle of its lowest row (no face, no chin to find), the torso and the
+        # hips are measured as the front ones (their r/l joints are swapped where the back view is built)
+        hb = masks["head-back"]
+        rows = np.where(hb.any(axis=1))[0]
+        cols = np.where(hb[rows[-1] - max(1, int(0.04 * (rows[-1] - rows[0])))])[0] if rows.size else np.array([hb.shape[1] / 2])
+        nk = [round(float(cols.mean()), 1), round(float(rows[-1] if rows.size else hb.shape[0]) - 2, 1)]
+        out["head-back"]["joints"] = {"neck": nk, "chin": nk}
+        out["torso-back"]["joints"] = torso_joints(masks["torso-back"], arm_w, cap)
+        tb = out["torso-back"]["joints"]
+        rows_t = np.where(masks["torso-back"].any(axis=1))[0]
+        cols_t = np.where(masks["torso-back"][rows_t[0] + 2])[0] if rows_t.size else np.array([masks["torso-back"].shape[1] / 2])
+        tb.setdefault("neck", [round(float(cols_t.mean()), 1), round(float(rows_t[0] if rows_t.size else 0) + 4, 1)])
+        out["hips-back"]["joints"] = hips_joints(masks["hips-back"], _body_width(masks["thigh"]))
     # the neck, three ways: drawn on the torso (v3, as Mira's cut-out: the head goes on top, its jaw on the
     # neck's flat top; never a neck added, stretched or sunk); a separate piece (v2: a short stretch shows
     # behind the collar); or part of the head (v1: seat_neck above)
@@ -864,7 +890,7 @@ def normalise(pieces):
     if s_across != 1.0:
         scales["hand_across"] = round(s_across, 4)
     out = dict(pieces)
-    for parts, k in ((ARM_PARTS, s_arm), (LEG_PARTS, s_leg)):
+    for parts, k in ((ARM_PARTS, s_arm), (LEG_PARTS + ((SIT_THIGH,) if SIT_THIGH in pieces else ()), s_leg)):
         if abs(k - 1.0) > 1e-3:
             for p in parts:
                 out[p] = resize_rgba(pieces[p], k)
@@ -1796,6 +1822,53 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
         views[v] = {"label": "Front" if v == "front" else "Three-quarter", "faces": "camera" if v == "front" else "side",
                     "root": [0, 600], "bones": bones, "draw": draw}
 
+    if all(p in parts for p in BACK_PARTS) and all("neck" in J[p] for p in ("head-back", "torso-back")):
+        # 4 Dec 2026: seen from behind (sheet B). The character's right side is on screen right: the r limbs hang from the
+        # torso's and hips' right-hand joints and are the mirrored pieces; no face; the arms over the back
+        hb, tbj = J["hips-back"], J["torso-back"]
+        pel = {"id": "pelvis", "piece": "hips-back", "pivot": _r([hb["waist"][0], (hb["hip_r"][1] + hb["hip_l"][1]) / 2])}
+        bones = [pel]
+        for side, hip in (("r", hb["hip_l"]), ("l", hb["hip_r"])):
+            flip = side == "r"
+            lean = _axis(J["thigh"]["top"], J["thigh"]["bottom"])
+            bones.append({"id": f"thigh_{side}", "parent": "pelvis", "at": _r(hip), "piece": "thigh", "pivot": _r(J["thigh"]["top"]),
+                          **({"rot": round(-lean if flip else lean, 2)} if abs(lean) > 0.5 else {}), **({"mirror": True} if flip else {})})
+            kb = J["thigh"]["bottom"]
+            if flip:
+                kb = [2 * J["thigh"]["top"][0] - kb[0], kb[1]]
+            bones.append({"id": f"shin_{side}", "parent": f"thigh_{side}", "at": _r(kb), "piece": "shin-front", "pivot": _r(J["shin-front"]["top"]),
+                          **({"mirror": True} if flip else {})})
+        bones.append({"id": "torso", "parent": "pelvis", "at": _r(hb["waist"]), "piece": "torso-back", "pivot": _r(tbj["waist"])})
+        bones.append({"id": "head", "parent": "torso", "at": _r(tbj["neck"]), "piece": "head-back", "pivot": _r(J["head-back"]["neck"])})
+        swap = {"shoulder_r": tbj["shoulder_l"], "shoulder_l": tbj["shoulder_r"], "neck": tbj["neck"], "waist": tbj["waist"]}
+        J["torso-back-swapped"] = swap
+        for side in ("r", "l"):
+            arm = arms("torso-back-swapped", side, "front")
+            for b in arm:                       # the right arm is the mirrored one from behind
+                b.pop("mirror", None)
+                if side == "r":
+                    b["mirror"] = True
+                if b["id"].startswith("upper_arm"):
+                    b["parent"] = "torso"
+                    b["rot"] = -b.get("rot", 0)
+                elif b["id"].startswith("forearm"):
+                    b["rot"] = -b.get("rot", 0)
+            ua, fa = J["upper-arm"], J["forearm"]
+            if side == "r":
+                arm[1]["at"] = _r([2 * ua["top"][0] - ua["bottom"][0], ua["bottom"][1]])
+                arm[2]["at"] = _r([2 * fa["top"][0] - fa["bottom"][0], fa["bottom"][1]])
+            else:
+                arm[1]["at"] = _r(ua["bottom"])
+                arm[2]["at"] = _r(fa["bottom"])
+            bones += arm
+        coat = []
+        if COAT_LOWER in parts:
+            bones.append({"id": "coat", "parent": "pelvis", "at": _r(hb["waist"]), "piece": COAT_LOWER, "pivot": _r(J[COAT_LOWER]["waist"])})
+            coat = ["coat"]
+        views["back"] = {"label": "Back", "faces": "camera", "away": True, "root": [0, 600], "bones": bones,
+                         "draw": ["shin_r", "shin_l", "thigh_r", "thigh_l", "pelvis"] + coat + ["head", "torso"] +
+                                 ["hand_r", "forearm_r", "upper_arm_r", "hand_l", "forearm_l", "upper_arm_l"]}
+
     tw = size["torso-front"][0]
     th = size["torso-front"][1]
     tj = J["torso-front"]
@@ -1835,7 +1908,8 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
             "eye": {"pattern": "eye-{state}", "states": [s for s in EYE_STATES if f"eye-{s}" in parts], "default": "open"},
             "brow": {"pattern": "brow-{state}", "states": [s for s in BROW_STATES if f"brow-{s}" in parts], "default": "neutral"},
             "mouth": {"pattern": "mouth-{state}", "states": [s for s in MOUTH_STATES if f"mouth-{s}" in parts], "default": "x"},
-            "hand": {"pattern": "hand-{state}", "states": list(HAND_STATES) + (["grip"] if GRIP_HAND in parts else []), "default": "relaxed"},
+            "hand": {"pattern": "hand-{state}", "states": list(HAND_STATES) + (["grip"] if GRIP_HAND in parts else [])
+                     + [p[len("hand-"):] for p in PACK_HANDS if p in parts], "default": "relaxed"},
         },
         "views": views,
         "poses": poses,

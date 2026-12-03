@@ -532,7 +532,9 @@ export type RigBoneDef = {
     prop?: boolean;
 };
 /** A view: `faces` camera (drawn facing us) or side (drawn facing the library's facing); `shift` puts every view on one ground line. */
-export type RigViewDef = { label: string; faces: 'camera' | 'side'; root: Pt; bones: RigBoneDef[]; draw: string[]; shift: number };
+export type RigViewDef = { label: string; faces: 'camera' | 'side'; root: Pt; bones: RigBoneDef[]; draw: string[]; shift: number;
+    /** 4 Dec 2026: seen from behind (sheet B's back view): the character's right is on screen right (sideOf swaps r and l). */
+    away?: boolean };
 export type RigPoseView = {
     angles?: Record<string, number>; slots?: Record<string, string>; mirror?: Record<string, boolean>; front_of?: string[];
     /** bone -> [degrees, period in frames]: a small repeated movement while the pose is held. */
@@ -619,11 +621,22 @@ export const gaitAngles = (g: RigGaitDef, phase: number): Record<string, number>
 
 /** The piece a bone draws: its own, or its slot's piece for the state (by bone id, else by slot). */
 export const rigPieceOf = (rig: CutoutRig, b: RigBoneDef, states: Record<string, string>): string => {
+    // 4 Dec 2026: a shot may swap a bone's piece for another of the rig's (states["piece:thigh_r"] = "thigh-sit": a
+    // seated thigh seen from the front, from the pack's sheet B)
+    const swap = states[`piece:${b.id}`];
+    if (swap && rig.pieces[swap]) return swap;
     if (b.piece) return b.piece;
     const slot = rig.slots[b.slot || ''];
     const state = states[b.id] || states[b.slot || ''] || slot.default;
     return slot.pattern.replace('{state}', state).replace('{side}', b.side || '');
 };
+
+/** 4 Dec 2026: a front pose's bone or slot name for the view: seen from behind the r and l sides swap (a front pose
+ *  that lifts the arm on screen right lifts the one on screen right from behind too, which is the other arm). */
+export const sideOf = (name: string, away: boolean): string =>
+    !away ? name : name.endsWith('_r') ? `${name.slice(0, -2)}_l` : name.endsWith('_l') ? `${name.slice(0, -2)}_r` : name;
+const sidesOf = <T,>(o: Record<string, T> | undefined, away: boolean): Record<string, T> =>
+    Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [sideOf(k, away), v]));
 
 export type PlacedBone = { frame: Affine; image: Affine; piece: string; clip?: RigClip; fade?: number;
     /** Hub batch 6: where a polygon clip's `fade` ends (piece px, y): the tapered hips fade into the thighs. */
@@ -2195,7 +2208,13 @@ export const rigFrameState = (m: RigManifest, opts: {
         if (br.torso) grow.torso = [1, 1 + sway * br.torso * (lively ? LIVELY.breathe : 1) * Math.sin((2 * Math.PI * frame) / (br.period || 120) + ph)];
         // how far a gesture has taken each bone (its idle rest bend and sway give way to it)
         const posed: Record<string, number> = {};
-        const applyPose = (pv: RigPoseView, w: number, af: number, strong: boolean) => {
+        const away = !!(rig.views[view] && rig.views[view].away);
+        const forView = (pv: RigPoseView): RigPoseView => (!away ? pv : {
+            ...pv, angles: sidesOf(pv.angles, true), wiggle: sidesOf(pv.wiggle, true), spin: sidesOf(pv.spin, true),
+            slots: sidesOf(pv.slots, true), mirror: sidesOf(pv.mirror, true), front_of: (pv.front_of || []).map((b) => sideOf(b, true)),
+        });
+        const applyPose = (pv0: RigPoseView, w: number, af: number, strong: boolean) => {
+            const pv = forView(pv0);
             for (const [b, v] of Object.entries(pv.angles || {})) { add(b, v * w); posed[b] = Math.max(posed[b] || 0, Math.min(1, w)); }
             for (const [b, [amp, period]] of Object.entries(pv.wiggle || {})) add(b, amp * Math.sin((2 * Math.PI * af) / period) * Math.min(1, w));
             if (pv.drop) dy += pv.drop * w;
@@ -2241,7 +2260,7 @@ export const rigFrameState = (m: RigManifest, opts: {
             const camera = !!vb && vb.faces === 'camera';
             const free = (b: string) => 1 - (posed[b] || 0);
             // relaxed: the elbows a little bent, the arms off the body (a straight-armed stance reads as a robot)
-            if (!pup) for (const [b, v] of Object.entries(camera ? LIVELY.restFront : LIVELY.restSide)) if (has.has(b)) add(b, v * free(b));
+            if (!pup) for (const [b0, v] of Object.entries(camera ? LIVELY.restFront : LIVELY.restSide)) { const b = sideOf(b0, !!vb && !!vb.away); if (has.has(b)) add(b, v * free(b)); }
             // a layered sway (two slow waves per bone, each its own phase): never a metronome; the forearms and hands
             // follow their upper arm a beat later
             const wave = (key: string, lag: number) => {
