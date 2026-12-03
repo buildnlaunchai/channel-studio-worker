@@ -118,7 +118,7 @@ class RenderSpec(unittest.TestCase):
 
     def test_the_cloud_renders_webgl_with_swangle(self):
         src = read("ytch-render-agent/lib/render.mjs")
-        self.assertIn("spec.webgl ? 'swangle' : 'swiftshader'", src)
+        self.assertIn("spec.webgl || spec.depth ? 'swangle' : 'swiftshader'", src)
 
 
 class StillsReview(unittest.TestCase):

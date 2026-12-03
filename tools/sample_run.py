@@ -108,6 +108,30 @@ class Runner:
             args += ["--detail", detail]
         self.sh(py("progress.py", *args), what=f"progress {step}")
 
+    def share(self, part, path, ext=None):
+        """3 Dec 2026: show the person what is ready while the sample is still being made (Hub › Make a sample, the
+        filmstrip): uploads `smp-<sample>-<part>.<ext>` (kind=sample). A .wav goes up as a small .mp3. Never fails the
+        sample: a missing tool or a refused upload only means that card stays empty."""
+        try:
+            st = self.state()
+            if not path or not os.path.exists(path) or not st.get("channel"):
+                return None
+            ext = ext or os.path.splitext(path)[1].lstrip(".") or "bin"
+            if ext == "wav":
+                mp3 = os.path.splitext(path)[0] + ".share.mp3"
+                r = self.run_fn(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-ac", "1", "-b:a", "96k", mp3],
+                                capture_output=True, text=True)
+                if getattr(r, "returncode", 1) != 0 or not os.path.exists(mp3):
+                    return None
+                path, ext = mp3, "mp3"
+            up = self.hub_fn("upload_url", {"file_name": f"smp-{self.sample}-{part}.{ext}", "kind": "sample", "channel_id": st["channel"]})
+            r = self.run_fn(["curl", "-sf", "-X", "PUT", "-H", f"Content-Type: {up['contentType']}", "--upload-file", path, up["signedUrl"]],
+                            capture_output=True, text=True)
+            return up.get("publicUrl") if getattr(r, "returncode", 1) == 0 else None
+        except Exception as e:  # noqa: BLE001 - sharing is a courtesy, never a failure
+            self.log(f"share {part}: {e}")
+            return None
+
     def tool_flags(self, st):
         return ["--sample", self.sample, "--claim", st["claim"]]
 
@@ -229,6 +253,8 @@ class Runner:
         lip = (_load(self.path("stats", "tts.json")) or {}).get("lipsync") or {}
         self.progress("voicing", part=1, detail=f"Voice ready · {lines} lines" + (
             "" if not lip or not lip.get("words") else f" · {lip['words']} with the simple mouth"))
+        self.share("script", self.path("script.md"), "txt")
+        self.share("voice", self.path("vo", "vo.wav"))
         return {"vo": self.path("vo", "vo.wav"), "timeline": self.path("vo", "timeline.json"), "clips": self.path("vo", "clips.json")}
 
     # ---- sound
@@ -288,6 +314,11 @@ class Runner:
             raise Exit(1, f"mixdown mix failed (exit {r.returncode}): {(r.stdout or '')[-400:]}{(r.stderr or '')[-300:]}")
         self.sh(py("mixdown.py", "master", self.path("mix.wav"), self.path("master.wav")), what="master")
         self.sh(py("sample_timings.py", "mark", self.path("stats"), "mix", "--seconds", round(time.time() - t0, 1)), what="mark")
+        names = [c.get("name") or c.get("what") or c.get("prompt") for c in ((_load(cues) or {}).get("cues") or []) if isinstance(c, dict)] if cues else []
+        with open(self.path("sound-share.json"), "w", encoding="utf-8") as fh:
+            json.dump({"sfx": [n for n in names if n][:20], "music": music_mood or (bool(music) and "music bed") or None}, fh)
+        self.share("sound", self.path("sound-share.json"), "json")
+        self.share("mix", self.path("master.wav"))
         return {"master": self.path("master.wav"), "music": music, "sfx_cues": cues}
 
     # ---- Best: look at the frames
@@ -329,6 +360,7 @@ class Runner:
         # Snowy Studio: the same stills next to the Guide's pictures and the reference frames (never blocks)
         self.run_fn(py("ref_review.py", "run", "--stills", out, "--guide", self.path("claim.json"), "--out", os.path.join(out, "ref")),
                     capture_output=True, text=True)
+        self.share(f"stills{pass_no}", os.path.join(out, "sheet.png"))
         st.setdefault("reviews", [])
         if pass_no not in st["reviews"]:
             st["reviews"].append(pass_no)

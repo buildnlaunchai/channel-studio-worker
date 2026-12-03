@@ -32,6 +32,8 @@ every line has audio and the speech check finds it in the final mix, or the
 sample **fails** with a plain reason and a suggestion. The Hub refuses a save
 without that proof.
 
+
+**The person sees it fill in (3 Dec 2026).** `sample_run.py` shares what is ready as it goes (`voice` → the script and the voice, `sound` → the sound list and the mix, every `review` pass → its stills sheet), as `smp-<sample>-<part>` files the Hub's filmstrip shows. It is automatic and never fails the sample; never upload these yourself.
 ## How the steps work
 
 Every step is one command: `python3 tools/sample_run.py <step> $SAMPLE …`. It
