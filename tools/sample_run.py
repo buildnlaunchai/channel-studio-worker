@@ -42,6 +42,12 @@ BEST_PASSES = 2
 QUALITY_WORDS = {"draft": "Fast (720p)", "final": "Final (1080p)", "best": "Best (1080p, 2 still-review passes)"}
 
 
+def _upload_failure(ans):
+    """A computer's failure that happened after its render, at the upload (a storage or network error)."""
+    msg = " ".join(str(ans.get(k) or "") for k in ("message", "error")).lower()
+    return any(w in msg for w in ("upload refused", "upload failed", "econnreset", "socket hang up", "etimedout"))
+
+
 class Exit(Exception):
     def __init__(self, code, message, **extra):
         super().__init__(message)
@@ -394,8 +400,13 @@ class Runner:
                 self.save_state(st)
                 return {"where": "agent", "mp4": self.path("sample.mp4")}
             if w.returncode == 11:
-                raise self._computer_failed(_load(self.path("wait.json")) or {})
-            if w.returncode != 10:
+                ans = _load(self.path("wait.json")) or {}
+                if not _upload_failure(ans):
+                    raise self._computer_failed(ans)
+                # 3 Dec 2026: the computer RENDERED the sample but could not upload it (storage answered 500):
+                # render the same bundle here instead of failing a sample that is otherwise done.
+                self.log("the computer rendered but could not upload; rendering the same bundle in the cloud")
+            if w.returncode not in (10, 11):
                 raise Exit(1, f"render_job wait failed (exit {w.returncode}): {(w.stdout or '')[-400:]}")
             moved = True
         for attempt in (1, 2):

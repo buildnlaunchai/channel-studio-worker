@@ -121,9 +121,20 @@ export function createAgent({
       timings.encode_s = r.timings?.encode_s;
       if (r.fallback) timings.fallback = r.fallback;
       set('uploading', 0, 'Uploading the video', true);
-      const up = await hub.call('agent_upload_url', { job_id: job.id, file_name: `sample-${job.sample_id || job.id}.mp4` });
-      if (stopAnswer) throw new Stop(stopAnswer);
-      await timed('upload_s', () => d.upload(up, out, { signal: ac.signal }));
+      // 3 Dec 2026: storage can answer a PUT with a passing 500; ask for a fresh address and try again (3 tries).
+      let up = null;
+      await timed('upload_s', async () => {
+        for (let attempt = 1; ; attempt++) {
+          up = await hub.call('agent_upload_url', { job_id: job.id, file_name: `sample-${job.sample_id || job.id}.mp4` });
+          if (stopAnswer) throw new Stop(stopAnswer);
+          try { return await d.upload(up, out, { signal: ac.signal }); }
+          catch (e) {
+            if (attempt >= 3 || ac.signal.aborted || stopAnswer) throw e;
+            log(`job ${job.id}: upload try ${attempt} failed (${e.message}); trying again`);
+            await d.sleep(attempt * 4000, ac.signal);
+          }
+        }
+      });
       if (stopAnswer) throw new Stop(stopAnswer);
       clearIntervalFn(timer);
       await hub.call('agent_done', { job_id: job.id, output_key: up.key, seconds: r.seconds, timings });
