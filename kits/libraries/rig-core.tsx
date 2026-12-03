@@ -165,6 +165,35 @@ export type RigFigureProps = {
     hold?: HoldState | null;
     /** The props a hold may name: key -> its picture and size (castActor fills it from the plan's props). */
     heldProps?: Record<string, HeldProp>;
+    /** 4 Dec 2026, rig libraries: who this character is looking at while not talking (-1 = screen left .. 1 = screen
+     *  right): the eyes and the head turn a little that way (listening to someone). */
+    lookAt?: number | null;
+    /** 4 Dec 2026, rig libraries: Claude moves the character itself (Puppet), on top of everything else. */
+    puppet?: Puppet | null;
+};
+
+/**
+ * 4 Dec 2026: a rig character moved by the video's own code, not only by the actions its build named. A shot can put
+ * the hands on a gun's grip or a steering wheel, the feet on pedals, the hips on a seat, lay the body down in a bed:
+ * any pose, from any rig, in the figure's own units (the units its parts are drawn in; a prop drawn in an SVG with
+ * the figure's viewBox, over or under it, shares them, so an anchor on a prop is a target here).
+ */
+export type Puppet = {
+    /** degrees on top of the rest pose, per bone (torso, head, upper_arm_r, forearm_l, thigh_r, shin_l, ...) */
+    angles?: Record<string, number>;
+    /** slot states that win over the face and the gestures: {hand_r: 'grip', eye: 'closed', mouth: 'x'} */
+    states?: Record<string, string>;
+    /** a hand or a foot put on a point (figure units), the two bones above it solved (IK); bend picks the elbow or
+     *  knee side (default: the one nearest the current pose); tip = the point of the end piece that lands (piece px) */
+    reach?: Array<{ end: 'hand_r' | 'hand_l' | 'foot_r' | 'foot_l'; at: Pt; bend?: 1 | -1; tip?: Pt }>;
+    /** bones drawn last, in this order */
+    front?: string[];
+    /** the whole body turned about the hips (degrees; lying down = 90 or -90) and moved (figure units) */
+    body?: { turn?: number; dx?: number; dy?: number };
+    /** a pose that holds: no idle sway and no talk gestures (breathing stays) */
+    still?: boolean;
+    /** how much of the pose (0-1; default 1): a puppet move eases in and out with it */
+    weight?: number;
 };
 
 export class RigError extends Error {}
@@ -505,7 +534,9 @@ export type RigBoneDef = {
     prop?: boolean;
 };
 /** A view: `faces` camera (drawn facing us) or side (drawn facing the library's facing); `shift` puts every view on one ground line. */
-export type RigViewDef = { label: string; faces: 'camera' | 'side'; root: Pt; bones: RigBoneDef[]; draw: string[]; shift: number };
+export type RigViewDef = { label: string; faces: 'camera' | 'side'; root: Pt; bones: RigBoneDef[]; draw: string[]; shift: number;
+    /** 4 Dec 2026: seen from behind (sheet B's back view): the character's right is on screen right (sideOf swaps r and l). */
+    away?: boolean };
 export type RigPoseView = {
     angles?: Record<string, number>; slots?: Record<string, string>; mirror?: Record<string, boolean>; front_of?: string[];
     /** bone -> [degrees, period in frames]: a small repeated movement while the pose is held. */
@@ -534,7 +565,9 @@ export type CutoutRig = {
     views: Record<string, RigViewDef>;
     poses?: Record<string, { label: string; views: Record<string, RigPoseView> }>;
     gaits?: Record<string, RigGaitDef>;
-    idle?: { breathe?: { torso?: number; period?: number }; sway?: Record<string, number> };
+    idle?: { breathe?: { torso?: number; period?: number }; sway?: Record<string, number>;
+        /** 4 Dec 2026: false = the old idle (straight arms, one slow sway); default on (see LIVELY). */
+        lively?: boolean };
     /** Batch 2: how the character walks and runs (weight and energy, 0-1 each; see GaitStyle). */
     motion?: GaitStyle;
     /** Hub batch 5: props the character always carries (a lantern), drawn from its own piece when a hold names them and
@@ -590,11 +623,22 @@ export const gaitAngles = (g: RigGaitDef, phase: number): Record<string, number>
 
 /** The piece a bone draws: its own, or its slot's piece for the state (by bone id, else by slot). */
 export const rigPieceOf = (rig: CutoutRig, b: RigBoneDef, states: Record<string, string>): string => {
+    // 4 Dec 2026: a shot may swap a bone's piece for another of the rig's (states["piece:thigh_r"] = "thigh-sit": a
+    // seated thigh seen from the front, from the pack's sheet B)
+    const swap = states[`piece:${b.id}`];
+    if (swap && rig.pieces[swap]) return swap;
     if (b.piece) return b.piece;
     const slot = rig.slots[b.slot || ''];
     const state = states[b.id] || states[b.slot || ''] || slot.default;
     return slot.pattern.replace('{state}', state).replace('{side}', b.side || '');
 };
+
+/** 4 Dec 2026: a front pose's bone or slot name for the view: seen from behind the r and l sides swap (a front pose
+ *  that lifts the arm on screen right lifts the one on screen right from behind too, which is the other arm). */
+export const sideOf = (name: string, away: boolean): string =>
+    !away ? name : name.endsWith('_r') ? `${name.slice(0, -2)}_l` : name.endsWith('_l') ? `${name.slice(0, -2)}_r` : name;
+const sidesOf = <T,>(o: Record<string, T> | undefined, away: boolean): Record<string, T> =>
+    Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [sideOf(k, away), v]));
 
 export type PlacedBone = { frame: Affine; image: Affine; piece: string; clip?: RigClip; fade?: number;
     /** Hub batch 6: where a polygon clip's `fade` ends (piece px, y): the tapered hips fade into the thighs. */
@@ -791,10 +835,12 @@ export const reachTarget = (placed: Record<string, PlacedBone>, r: RigReach, t =
  */
 export const solveReach = (rig: CutoutRig, viewId: string, angles: Record<string, number>, r: RigReach, opts: {
     states?: Record<string, string>; mirror?: Record<string, boolean>; grow?: Record<string, Pt>; t?: number;
+    /** 4 Dec 2026 (puppet): a point to reach in the figure's own units (the props' coordinates), and the figure's offset */
+    target?: Pt; offset?: Pt;
 } = {}): Record<string, number> => {
     const [b1, b2] = r.bones;
-    const placed = rigPose(rig, viewId, { angles, states: opts.states, mirror: opts.mirror, grow: opts.grow });
-    const [tx, ty] = reachTarget(placed, r, opts.t || 0);
+    const placed = rigPose(rig, viewId, { angles, states: opts.states, mirror: opts.mirror, grow: opts.grow, offset: opts.offset });
+    const [tx, ty] = opts.target || reachTarget(placed, r, opts.t || 0);
     const u = placed[b1].frame, f = placed[b2].frame;
     const [sx, sy] = [u[4], u[5]];
     const [ex, ey] = [f[4], f[5]];
@@ -1174,6 +1220,84 @@ export const GESTURE_OUT = 6;
 /** Frames a walk or run takes to come into its stride and out of it. */
 export const GAIT_EASE = 6;
 
+/**
+ * 4 Dec 2026: a rig character standing or talking no longer reads as a robot. The idle had straight arms hanging
+ * dead down, one slow sine (about 1 degree), the same for every bone, and nothing moved while a line was said unless
+ * the plan named a gesture. Now (rig.idle.lively, default on): the elbows are a little bent and the arms off the body,
+ * the sway is two slow waves per bone (forearms a beat behind the upper arms), the weight shifts from leg to leg every
+ * few seconds, the hands gesture with the words (talkGestures) and the eyes go to whoever is talking (lookAt).
+ */
+export const LIVELY = {
+    /** relaxed rest angles added on top of the rig's own (degrees; 'r' = the character's right). */
+    restSide: { upper_arm_r: -4, forearm_r: -16, upper_arm_l: -3, forearm_l: -12 } as Record<string, number>,
+    restFront: { upper_arm_r: 5, forearm_r: -9, upper_arm_l: -5, forearm_l: 9 } as Record<string, number>,
+    /** the idle sway's strength over the rig's own amplitudes */
+    body: 1.8, head: 2.0, arm: 1.6, follow: 1.4, breathe: 1.3,
+    /** the weight shift's angles at its fullest (degrees) */
+    shift: { pelvis: 1.8, torso: -2.6, head: 1.6 },
+    /** frames a talk gesture takes to come in and to go out; a stressed syllable's beat (degrees, frames) */
+    gestureIn: 8, gestureOut: 10, beat: 6, beatFrames: 8,
+    /** a talk gesture's beat lasts this long (s), starts this many frames before the words */
+    gestureMin: 1.4, gestureMax: 3.2, lead: 4,
+    /** listening: how far the eyes move (eye widths) and the head turns (degrees) toward the one talking */
+    lookEyes: 0.14, lookHead: 3,
+};
+
+/** The gestures a talking character picks from (a rig's own poses with these names; the first ones are the calmest). */
+export const TALK_GESTURES = ['small_open', 'explain', 'open_palm', 'count', 'hand_on_chest', 'shrug', 'lean_in'];
+
+/** The weight shift at a frame (-1 .. 1): it holds on one leg 3-6 s, then moves over in about a second (seeded). */
+export const weightShift = (frame: number, fps: number, seed: number): number => {
+    const keys: Array<[number, number]> = [];
+    let t = -Math.round(rand(`rig-shift-0-${seed}`) * 3 * fps), v = rand(`rig-shift-s-${seed}`) < 0.5 ? -1 : 1, k = 1;
+    while (t <= frame) {
+        keys.push([t, v]);
+        t += Math.round((3 + 3 * rand(`rig-shift-${k}-${seed}`)) * fps);
+        v = -v * (0.6 + 0.4 * rand(`rig-shift-a-${k}-${seed}`));
+        k++;
+    }
+    const [at, to] = keys[keys.length - 1];
+    const from = keys.length > 1 ? keys[keys.length - 2][1] : 0;
+    return from + (to - from) * smooth01((frame - at) / (1.1 * fps));
+};
+
+export type TalkGesture = { pose: string; from: number; to: number; amount: number };
+const talkGestureCache = new WeakMap<object, Map<string, TalkGesture[]>>();
+
+/** A talking character's gestures: every phrase cut into beats of 1.4-3.2 s, each a gesture of the rig's own (or a
+ *  rest, now and then), never the same one twice in a row; led a few frames ahead of the words, overlapping the next. */
+export const talkGestures = (rig: CutoutRig, view: string, plan: TalkPlan, fps: number, seed: number): TalkGesture[] => {
+    const hit = talkGestureCache.get(plan)?.get(`${fps}-${seed}-${view}`);
+    if (hit) return hit;
+    const pool = TALK_GESTURES.filter((g) => rig.poses && rig.poses[g] && (rig.poses[g].views[view] || Object.keys(rig.poses[g].views).length));
+    const out: TalkGesture[] = [];
+    let last = '';
+    let n = 0;
+    if (pool.length) for (const [a, b] of plan.phrases) {
+        if (b >= 1e8) continue;
+        let t = a;
+        while (t < b - 0.6 * fps) {
+            const len = Math.round((LIVELY.gestureMin + (LIVELY.gestureMax - LIVELY.gestureMin) * rand(`talk-g-len-${seed}-${n}`)) * fps);
+            const end = Math.min(b, t + len);
+            const r = rand(`talk-g-${seed}-${n}`);
+            if (r >= 0.2 || n === 0) {
+                const choices = pool.filter((g) => g !== last);
+                // the calm gestures more often than the big ones
+                const i = Math.min(choices.length - 1, Math.floor(choices.length * Math.pow(rand(`talk-g-pick-${seed}-${n}`), 1.6)));
+                const pose = choices[i] || pool[0];
+                out.push({ pose, from: t - LIVELY.lead, to: end + Math.round(0.25 * fps), amount: 0.6 + 0.35 * rand(`talk-g-amt-${seed}-${n}`) });
+                last = pose;
+            } else last = '';
+            t = end;
+            n++;
+        }
+    }
+    let m = talkGestureCache.get(plan);
+    if (!m) talkGestureCache.set(plan, (m = new Map()));
+    m.set(`${fps}-${seed}-${view}`, out);
+    return out;
+};
+
 // ---------------------------------------------------------------- the natural walk and run (batch 2)
 //
 // A rig character's walk and run are made here, when it is drawn, from its own bones: every rig (Mira, a built,
@@ -1260,12 +1384,15 @@ export const gaitParams = (kind: Gait, style: GaitStyle = {}, quad = false): Gai
     // hub batch 5: a person's two steps are identical (no random timing or swing: an uneven step reads as a limp), the
     // hips and the chest stay level (each sways at most SWAY_MAX degrees either way, once per step)
     return kind === 'run'
+        // 4 Dec 2026: a run reads as a run: the body well forward (it was 9 degrees: upright on screen), the arms pumping
+        // further with the elbows at a right angle and the fists closed (RUN_FISTS), a longer moment in the air
         ? { ...common, quad, frames: 20 * (1 + 0.15 * w) * (1 - 0.1 * e), stride: 1 + 0.12 * e - 0.15 * w, knee: 1 + 0.1 * e, duty: LEG_KEYS.run.duty,
-            flight: 0.035 + 0.025 * e - 0.02 * heavy, lean: 9 + 2 * e + 2 * heavy, leanOsc: 0.9, pelvis: 0.9, steady: 0.9, nod: 1.2,
-            arm: 36 * (1 + 0.25 * e - 0.2 * heavy), armBias: -4, elbow: [78, 16], hand: 4, lag: 0.05, antic: 0.2, settle: 0.55, vary: 0 }
+            flight: 0.06 + 0.03 * e - 0.025 * heavy, lean: 15 + 3 * e + 2 * heavy, leanOsc: 1, pelvis: 0.9, steady: 0.9, nod: 1.4,
+            arm: 46 * (1 + 0.25 * e - 0.2 * heavy), armBias: 6, elbow: [88, 14], hand: 4, lag: 0.05, antic: 0.2, settle: 0.55, vary: 0 }
+        // 4 Dec 2026: a walk a little more alive: leaning into it, the arms swinging further with soft elbows, a clearer nod
         : { ...common, quad, frames: 32 * (1 + 0.2 * w) * (1 - 0.12 * e), stride: 1 + 0.05 * e - 0.12 * w, knee: 1 + 0.25 * e + 0.15 * heavy,
-            duty: LEG_KEYS.walk.duty, flight: 0, lean: 2.5 + 1 * e + 4 * heavy, leanOsc: 0.7 + 0.2 * e, pelvis: 0.8, steady: 0.85, nod: 0.8 + 0.5 * e,
-            arm: 15 * (1 + 0.45 * e - 0.35 * heavy), armBias: 0, elbow: [8, 16 + 6 * e], hand: 6, lag: 0.07, antic: 0.2 + 0.06 * heavy,
+            duty: LEG_KEYS.walk.duty, flight: 0, lean: 4 + 1.5 * e + 4 * heavy, leanOsc: 0.8 + 0.2 * e, pelvis: 0.8, steady: 0.85, nod: 1.1 + 0.5 * e,
+            arm: 21 * (1 + 0.45 * e - 0.35 * heavy), armBias: 2, elbow: [14, 18 + 6 * e], hand: 8, lag: 0.08, antic: 0.2 + 0.06 * heavy,
             settle: 0.45 + 0.12 * heavy, vary: 0 };
 };
 
@@ -2018,6 +2145,10 @@ export const rigFrameState = (m: RigManifest, opts: {
     /** Hub batch 3: a hold on top of the body (the arms only) and the held props' sizes (0-1 of the figure's height). */
     hold?: HoldState | null; propSize?: (prop: string) => Pt | null; propKind?: (prop: string) => PropKind | null;
     propGrip?: (prop: string) => Pt | null;
+    /** 4 Dec 2026: -1..1, see RigFigureProps.lookAt. */
+    lookAt?: number | null;
+    /** 4 Dec 2026: see Puppet. */
+    puppet?: Puppet | null;
 }) => {
     const { rig } = rigOf(m, opts.parts);
     const { frame, sway = 1, seed = 1, fps = 30 } = opts;
@@ -2029,8 +2160,10 @@ export const rigFrameState = (m: RigManifest, opts: {
     let front: string[] = [];
     let reach: RigReach | null = null;
     let dy = 0;
+    let dx = 0;
     let show: string[] = [];
     let nudge: Record<string, Pt> | undefined;
+    const pup = opts.puppet || null;
     const add = (b: string, v: number) => { angles[b] = (angles[b] || 0) + v; };
     const act = opts.action && m.actions ? m.actions[opts.action] : undefined;
     const gait = act && act.gait && rig.gaits ? rig.gaits[act.gait] : undefined;
@@ -2042,6 +2175,7 @@ export const rigFrameState = (m: RigManifest, opts: {
         dy = opts.gaitPose.dy;
         nudge = opts.gaitPose.nudge;
         Object.assign(grow, opts.gaitPose.grow || {});
+        if (act && act.gait === 'run' && rig.slots.hand && rig.slots.hand.states.includes('fist')) { states.hand_r = 'fist'; states.hand_l = 'fist'; }
     } else if (gait) {
         const i = opts.actionStep !== undefined ? opts.actionStep : Math.floor(((opts.actionFrame ?? frame) * 30) / fps);
         // the legs ease into the stride and out of it (a few frames), so starting and stopping never pop
@@ -2056,6 +2190,8 @@ export const rigFrameState = (m: RigManifest, opts: {
         if (nat) {
             view = nat.view;
             for (const [b, v] of Object.entries(nat.angles)) add(b, v * w);
+            // 4 Dec 2026: a runner's hands are fists (an open hand at the end of a bent arm reads as reaching for something)
+            if (act && act.gait === 'run' && w > 0.5 && rig.slots.hand && rig.slots.hand.states.includes('fist')) { states.hand_r = 'fist'; states.hand_l = 'fist'; }
             dy = nat.dy * w;
             if (nat.nudge) nudge = Object.fromEntries(Object.entries(nat.nudge).map(([k, v]) => [k, [v[0] * w, v[1] * w] as Pt]));
             for (const [k, v] of Object.entries(nat.grow || {})) grow[k] = [1 + (v[0] - 1) * w, 1 + (v[1] - 1) * w];
@@ -2070,29 +2206,141 @@ export const rigFrameState = (m: RigManifest, opts: {
         // idle: breathing from the torso, a slow sway; arms and coat follow a little later
         const idle = rig.idle || {};
         const br = idle.breathe || {};
-        if (br.torso) grow.torso = [1, 1 + sway * br.torso * Math.sin((2 * Math.PI * frame) / (br.period || 120) + ph)];
-        for (const [b, amp] of Object.entries(idle.sway || {})) {
-            const lag = b === 'skirt' ? 0.5 : b.startsWith('upper_arm') ? 0.25 : 0;
-            add(b, sway * amp * Math.sin(frame / 34 + ph - lag));
-        }
+        const lively = idle.lively !== false && sway > 0 && !(pup && pup.still);
+        if (br.torso) grow.torso = [1, 1 + sway * br.torso * (lively ? LIVELY.breathe : 1) * Math.sin((2 * Math.PI * frame) / (br.period || 120) + ph)];
+        // how far a gesture has taken each bone (its idle rest bend and sway give way to it)
+        const posed: Record<string, number> = {};
+        const away = !!(rig.views[view] && rig.views[view].away);
+        const forView = (pv: RigPoseView): RigPoseView => (!away ? pv : {
+            ...pv, angles: sidesOf(pv.angles, true), wiggle: sidesOf(pv.wiggle, true), spin: sidesOf(pv.spin, true),
+            slots: sidesOf(pv.slots, true), mirror: sidesOf(pv.mirror, true), front_of: (pv.front_of || []).map((b) => sideOf(b, true)),
+        });
+        const applyPose = (pv0: RigPoseView, w: number, af: number, strong: boolean) => {
+            const pv = forView(pv0);
+            for (const [b, v] of Object.entries(pv.angles || {})) { add(b, v * w); posed[b] = Math.max(posed[b] || 0, Math.min(1, w)); }
+            for (const [b, [amp, period]] of Object.entries(pv.wiggle || {})) add(b, amp * Math.sin((2 * Math.PI * af) / period) * Math.min(1, w));
+            if (pv.drop) dy += pv.drop * w;
+            for (const [b, rate] of Object.entries(pv.spin || {})) add(b, rate * af);
+            if (pv.bob) dy += pv.bob[0] * Math.sin((2 * Math.PI * af) / Math.max(2, pv.bob[1])) * Math.min(1, w);
+            if (pv.show && w > 0.02) show = pv.show;
+            if (strong) {
+                Object.assign(states, pv.slots || {});
+                Object.assign(mirror, pv.mirror || {});
+                front = [...front.filter((b) => !(pv.front_of || []).includes(b)), ...(pv.front_of || [])];
+                reach = pv.reach || reach;
+            }
+        };
         if (act && act.pose && rig.poses && rig.poses[act.pose]) {
             const pv = rig.poses[act.pose].views[view] || Object.values(rig.poses[act.pose].views)[0];
             const af = opts.actionFrame ?? 0;
             const win = settleIn((af + 1) / GESTURE_IN);
             const wout = opts.actionEnd !== undefined ? smooth01((opts.actionEnd - af) / GESTURE_OUT) : 1;
             const w = Math.min(win, wout);
-            for (const [b, v] of Object.entries(pv.angles || {})) add(b, v * w);
-            for (const [b, [amp, period]] of Object.entries(pv.wiggle || {})) add(b, amp * Math.sin((2 * Math.PI * af) / period) * Math.min(1, w));
-            if (pv.drop) dy += pv.drop * w;
-            for (const [b, rate] of Object.entries(pv.spin || {})) add(b, rate * af);
-            if (pv.bob) dy += pv.bob[0] * Math.sin((2 * Math.PI * af) / Math.max(2, pv.bob[1])) * Math.min(1, w);
-            if (pv.show && w > 0.02) show = pv.show;
-            if (Math.min(win, wout) > 0.5) {
-                Object.assign(states, pv.slots || {});
-                Object.assign(mirror, pv.mirror || {});
-                front = pv.front_of || [];
-                reach = pv.reach || null;
+            applyPose(pv, w, af, Math.min(win, wout) > 0.5);
+        } else if (lively && !opts.hold && !pup) {
+            // 4 Dec 2026: while talking, the hands talk too (talkGestures: a gesture per beat of 1.4-3.2 s, led a little
+            // ahead of the words, crossfaded, with a small beat on stressed syllables); a plan's own action wins
+            const tp = talkPlan(fps, opts.lipSync, opts.speech, !!opts.talking);
+            for (const g of talkGestures(rig, view, tp, fps, seed)) {
+                if (frame < g.from || frame > g.to) continue;
+                const pv = rig.poses![g.pose].views[view] || Object.values(rig.poses![g.pose].views)[0];
+                const win = settleIn((frame - g.from + 1) / LIVELY.gestureIn);
+                const wout = smooth01((g.to - frame) / LIVELY.gestureOut);
+                const w = Math.min(win, wout) * g.amount;
+                applyPose(pv, w, frame - g.from, Math.min(win, wout) > 0.5);
+                // a beat on a stressed syllable: the gesturing forearm dips and comes back (a raised cosine)
+                const s = tp.stress.find((f) => frame >= f && frame < f + LIVELY.beatFrames);
+                if (s !== undefined) {
+                    const fa = Object.keys(pv.angles || {}).find((b) => b.startsWith('forearm'));
+                    if (fa) add(fa, Math.sign((pv.angles || {})[fa] || -1) * LIVELY.beat * w * (1 - Math.cos((2 * Math.PI * (frame - s)) / LIVELY.beatFrames)) / 2);
+                }
             }
+        }
+        if (lively) {
+            const vb = rig.views[view];
+            const has = new Set((vb ? vb.bones : []).map((b) => b.id));
+            const camera = !!vb && vb.faces === 'camera';
+            const free = (b: string) => 1 - (posed[b] || 0);
+            // relaxed: the elbows a little bent, the arms off the body (a straight-armed stance reads as a robot)
+            if (!pup) for (const [b0, v] of Object.entries(camera ? LIVELY.restFront : LIVELY.restSide)) { const b = sideOf(b0, !!vb && !!vb.away); if (has.has(b)) add(b, v * free(b)); }
+            // a layered sway (two slow waves per bone, each its own phase): never a metronome; the forearms and hands
+            // follow their upper arm a beat later
+            const wave = (key: string, lag: number) => {
+                const p1 = rand(`rig-wave1-${seed}-${key}`) * Math.PI * 2, p2 = rand(`rig-wave2-${seed}-${key}`) * Math.PI * 2;
+                return 0.62 * Math.sin(frame / 34 + p1 - lag) + 0.38 * Math.sin(frame / 57 + p2 - lag);
+            };
+            for (const [b, amp] of Object.entries(idle.sway || {})) {
+                const lag = b === 'skirt' || b === 'coat' ? 0.5 : b.startsWith('upper_arm') ? 0.25 : 0;
+                const k = b === 'head' ? LIVELY.head : b.startsWith('upper_arm') ? LIVELY.arm : LIVELY.body;
+                add(b, sway * amp * k * wave(b.startsWith('upper_arm') ? 'arms' : b, lag) * free(b));
+                if (b.startsWith('upper_arm')) {
+                    const side = b.slice('upper_arm'.length);
+                    if (has.has(`forearm${side}`)) add(`forearm${side}`, sway * amp * LIVELY.follow * wave('arms', lag + 0.6) * free(`forearm${side}`));
+                }
+            }
+            // a weight shift every few seconds: the hips tilt onto one leg (the legs stay straight down), the chest
+            // and the head answer the other way
+            const s = sway * weightShift(frame, fps, seed);
+            const ws = LIVELY.shift;
+            if (has.has('pelvis') && !pup) {
+                add('pelvis', ws.pelvis * s);
+                for (const t of ['thigh_r', 'thigh_l']) if (has.has(t)) add(t, -ws.pelvis * s);
+                if (has.has('torso')) add('torso', ws.torso * s * free('torso'));
+                if (has.has('head')) add('head', ws.head * s);
+            }
+        } else if (!(pup && pup.still)) {
+            for (const [b, amp] of Object.entries(idle.sway || {})) {
+                const lag = b === 'skirt' ? 0.5 : b.startsWith('upper_arm') ? 0.25 : 0;
+                add(b, sway * amp * Math.sin(frame / 34 + ph - lag));
+            }
+        }
+    }
+    // 4 Dec 2026: the video's own pose (Puppet): angles, the whole body turned and moved, then the hands and feet on
+    // their points (two-bone IK from the shoulder or the hip, after everything above has moved)
+    if (pup && rig.views[view] && (pup.weight ?? 1) > 0) {
+        const vb = rig.views[view];
+        const rootId = (vb.bones.find((b) => !b.parent) || vb.bones[0]).id;
+        const pw = Math.min(1, Math.max(0, pup.weight ?? 1));
+        if (pup.body && pup.body.turn) add(rootId, pup.body.turn * pw);
+        for (const [b, v] of Object.entries(pup.angles || {})) add(b, v * pw);
+        if (pup.body) { dx += (pup.body.dx || 0) * pw; dy += (pup.body.dy || 0) * pw; }
+        if (pup.front && pup.front.length && pw > 0.5) front = [...front.filter((b) => !pup.front!.includes(b)), ...pup.front];
+        if (pup.states && pw > 0.5) Object.assign(states, pup.states);
+        for (const r of pup.reach || []) {
+            const side = r.end.slice(-1);
+            const hand = r.end.startsWith('hand');
+            const bones: [string, string] = hand ? [`upper_arm_${side}`, `forearm_${side}`] : [`thigh_${side}`, `shin_${side}`];
+            const endBone = hand ? `hand_${side}` : `shin_${side}`;
+            const eb = vb.bones.find((b) => b.id === endBone);
+            if (!eb || !vb.bones.some((b) => b.id === bones[0]) || !vb.bones.some((b) => b.id === bones[1])) continue;
+            const pd = rig.pieces[rigPieceOf(rig, eb, states)];
+            if (!pd) continue;
+            // a hand lands on its palm (the piece's middle); a foot on the ball of the foot (low in the shin piece, toward the toe)
+            const pv = eb.pivot || pd.pivot || [pd.size[0] / 2, 0];
+            const tip: Pt = r.tip || (hand ? [pd.size[0] / 2, pd.size[1] * 0.55] : [pv[0] + (pd.size[0] - pv[0]) * 0.35, pd.size[1] * 0.9]);
+            const solve = (bend?: 1 | -1) => solveReach(rig, view, angles, { bones, end: endBone, tip, to: rootId, at: [0, 0], bend } as RigReach,
+                { states, mirror, grow, target: r.at, offset: [dx, vb.shift + dy] });
+            let solved = r.bend ? solve(r.bend) : null;
+            if (!solved) {
+                // which way the knee or the elbow goes (4 Dec 2026: the nearest-solution pick bent a cyclist's knees backward):
+                // side-on, a knee points the way the character faces and an elbow the other way (down and back);
+                // facing us, an elbow points out from the body and a knee stays the nearest solution
+                const pick = (cand: Record<string, number>) => {
+                    const P = rigPose(rig, view, { angles: cand, states, mirror, grow, offset: [dx, vb.shift + dy] });
+                    const S = [P[bones[0]].frame[4], P[bones[0]].frame[5]], J = [P[bones[1]].frame[4], P[bones[1]].frame[5]];
+                    const cross = (r.at[0] - S[0]) * (J[1] - S[1]) - (r.at[1] - S[1]) * (J[0] - S[0]);
+                    const face = m.facing === 'left' ? -1 : 1;
+                    if (vb.faces === 'side') return hand ? cross * face > 0 : cross * face < 0;
+                    if (hand) { const mid = P[rootId] ? P[rootId].frame[4] : 0; return Math.sign(J[0] - mid) === Math.sign(S[0] - mid); }
+                    return true;
+                };
+                const a1 = solve(1), a2 = solve(-1);
+                const near = solve();
+                solved = pick(near) ? near : pick(a1) ? a1 : pick(a2) ? a2 : near;
+            }
+            // eased in and out: from the pose it had toward the solved one
+            angles[bones[0]] = (angles[bones[0]] ?? 0) + (solved[bones[0]] - (angles[bones[0]] ?? 0)) * pw;
+            angles[bones[1]] = (angles[bones[1]] ?? 0) + (solved[bones[1]] - (angles[bones[1]] ?? 0)) * pw;
         }
     }
     // a reach (two-bone IK): the pen tip stays on the clipboard, a hand rests on the hip, whatever the rest does
@@ -2148,13 +2396,31 @@ export const rigFrameState = (m: RigManifest, opts: {
     if (rig.slots[mouthSlot]) states[mouthSlot] = rigMouthAt(rig, frame, own, opts.lipSync, opts.speech, !!opts.talking, seed);
     // hub batch 6: the head moves with the phrase (talkHead: slow nods and tilt, still in silence), never per frame
     if (!gait) {
-        const th = talkHead(frame, fps, seed, talkPlan(fps, opts.lipSync, opts.speech, !!opts.talking));
+        const tp = talkPlan(fps, opts.lipSync, opts.speech, !!opts.talking);
+        const th = talkHead(frame, fps, seed, tp);
         if (th.angle) add('head', th.angle);
+        // 4 Dec 2026: listening — the eyes, then the head, go to whoever is talking (eased: lookAt is per frame)
+        const talkingNow = tp.phrases.some(([a, b]) => frame >= a && frame <= b);
+        if (opts.lookAt && !talkingNow && vb) {
+            const L = Math.max(-1, Math.min(1, opts.lookAt));
+            const eb = vb.bones.find((b) => b.id === 'eye_r');
+            const ep = eb ? rig.pieces[rigPieceOf(rig, eb, {})] : undefined;
+            if (ep) {
+                const ew = ep.size[0] * pair(ep.scale ?? (rig.slots.eye && rig.slots.eye.scale))[0];
+                const facing = vb.faces === 'side' ? (m.facing === 'left' ? -1 : 1) : 1;
+                for (const e of ['eye_r', 'eye_l']) if (vb.bones.some((b) => b.id === e)) {
+                    const cur = (nudge && nudge[e]) || [0, 0];
+                    nudge = { ...(nudge || {}), [e]: [cur[0] + L * LIVELY.lookEyes * ew * facing, cur[1]] };
+                }
+            }
+            add('head', L * LIVELY.lookHead * (vb.faces === 'side' ? -1 : 1));
+        }
     }
+    if (pup && pup.states) Object.assign(states, pup.states);       // a puppet's eyes and hands win over the face
     // `held` only when a hold is given: a figure that holds nothing is exactly what it was before
-    return { view, angles, states, mirror, grow, front, dy, show, gait: !!gait, ...(opts.hold ? { held } : {}), ...(nudge ? { nudge } : {}) } as {
+    return { view, angles, states, mirror, grow, front, dy, dx, show, gait: !!gait, ...(opts.hold ? { held } : {}), ...(nudge ? { nudge } : {}) } as {
         view: string; angles: Record<string, number>; states: Record<string, string>; mirror: Record<string, boolean>; grow: Record<string, Pt>;
-        front: string[]; dy: number; show: string[]; gait: boolean; held?: HeldPlacement[]; nudge?: Record<string, Pt>;
+        front: string[]; dy: number; dx: number; show: string[]; gait: boolean; held?: HeldPlacement[]; nudge?: Record<string, Pt>;
     };
 };
 
@@ -2814,7 +3080,7 @@ const RigCutoutFigure = (props: RigFigureProps): React.ReactElement => {
     const st = rigFrameState(m, {
         parts, frame, view: props.view, action: props.action, actionFrame: props.actionFrame, actionStep: props.actionStep,
         actionEnd: props.actionEnd, expression: props.expression, blink: props.blink, speech: props.speech, lipSync: props.lipSync,
-        talking: props.talking, sway: props.sway, seed, fps: props.fps, gaitPose: props.gaitPose, gaitStyle: props.gaitStyle,
+        talking: props.talking, sway: props.sway, seed, fps: props.fps, gaitPose: props.gaitPose, gaitStyle: props.gaitStyle, lookAt: props.lookAt, puppet: props.puppet,
         hold: props.hold, propSize: (p) => (props.heldProps && props.heldProps[p] ? props.heldProps[p].size : ownPropSize(m, rig, p)),
         propKind: (p) => (props.heldProps && props.heldProps[p] ? props.heldProps[p].kind || null : null),
         propGrip: (p) => (props.heldProps && props.heldProps[p] ? props.heldProps[p].grip || null : (rig.props && rig.props[p] && rig.props[p].grip) || null),
@@ -2827,7 +3093,7 @@ const RigCutoutFigure = (props: RigFigureProps): React.ReactElement => {
     // a camera-facing view is never mirrored (its badge stays on its side)
     const mirrored = flip && view.faces === 'side';
     const K: Affine = mirrored ? [-k, 0, 0, k, w + vx * k, -vy * k] : [k, 0, 0, k, -vx * k, -vy * k];
-    const placed = rigPose(rig, st.view, { angles: st.angles, states: st.states, mirror: st.mirror, grow: st.grow, offset: [0, view.shift + st.dy], nudge: st.nudge });
+    const placed = rigPose(rig, st.view, { angles: st.angles, states: st.states, mirror: st.mirror, grow: st.grow, offset: [st.dx || 0, view.shift + st.dy], nudge: st.nudge });
     const fid = `${uid}-f`;
     let filter: React.ReactNode = null;
     // the filter region is the whole stage around the figure box, not the default box + 10 %: a gesture
@@ -3100,8 +3366,11 @@ export type Move =
      *  long the change takes). */
     | { at: number; do: 'hold'; hold: HoldKind; prop?: string; hand?: Hand; frames?: number; surface?: number; from?: 'pocket' | 'other_hand'; other?: string;
         /** put_down: where on the stage it is set down (0-1; default in front of the figure). */
-        x?: number };
-export const MOVE_KINDS = ['place', 'enter', 'exit', 'walk_to', 'run_to', 'face', 'action', 'expression', 'hold'] as const;
+        x?: number }
+    /** 4 Dec 2026 (rig libraries): a puppet pose from PUPPET_RECIPES (aim_gun, shoot_gun, drive, ride_bike, sit, sleep)
+     *  for `frames`, its props drawn with it; `x` = where a ride ends (driving or cycling across); `puppet` adds to it. */
+    | { at: number; do: 'puppet'; recipe: string; frames?: number; x?: number; puppet?: Puppet };
+export const MOVE_KINDS = ['place', 'enter', 'exit', 'walk_to', 'run_to', 'face', 'action', 'expression', 'hold', 'puppet'] as const;
 
 /** A turn: the figure flips through its middle over this many frames (never a one-frame pop). */
 export const TURN_FRAMES = 6;
@@ -3139,7 +3408,8 @@ export type MotionSeg =
     | (SegBase & { kind: 'place'; x: number; face: Side; visible: boolean })
     | (SegBase & { kind: 'expression'; expression: string })
     | (SegBase & { kind: 'hold'; hold: HoldKind; prop?: string; hand: Hand; len: number; surface?: number; from?: 'pocket' | 'other_hand'; other?: string;
-        /** put_down: where (stage px). */ putX?: number });
+        /** put_down: where (stage px). */ putX?: number })
+    | (SegBase & { kind: 'puppet'; x: number; face: Side; recipe: string; puppet?: Puppet; x1?: number; view?: string });
 export type MotionPlan = {
     segs: MotionSeg[]; startX: number; startFace: Side; visibleAtStart: boolean;
     /** Rig libraries: the view at the start. */
@@ -3369,6 +3639,19 @@ export const planMoves = (moves: Move[], ctx: MotionContext): MotionPlan => {
                 t += len;
                 break;
             }
+            case 'puppet': {
+                const rec = PUPPET_RECIPES[mv.recipe];
+                if (!rig) throw new RigError(`move ${i + 1}: only a rig character takes a puppet pose (${m.name} is not a rig)`);
+                if (!rec) throw new RigError(`move ${i + 1}: no puppet recipe "${mv.recipe}" (one of ${Object.keys(PUPPET_RECIPES).join(', ')})`);
+                const len = Math.max(PUPPET_EASE * 2, Math.round(mv.frames ?? (PUPPET_DEFAULT_S * ctx.fps)));
+                const x1 = rec.travel && typeof mv.x === 'number' ? W * Math.min(1, Math.max(0, mv.x)) : x;
+                if (x1 !== x) face = x1 > x ? 'right' : 'left';
+                segs.push({ kind: 'puppet', start: t, end: t + len, move: i, x, face, recipe: mv.recipe, ...(mv.puppet ? { puppet: mv.puppet } : {}),
+                    ...(x1 !== x ? { x1 } : {}), ...(rec.side && sideView ? { view: sideView } : {}) });
+                x = x1;
+                t += len;
+                break;
+            }
             default:
                 throw new RigError(`move ${i + 1}: unknown move "${(mv as { do: string }).do}" (one of ${MOVE_KINDS.join(', ')})`);
         }
@@ -3392,6 +3675,8 @@ export type ActorState = {
     gaitPose?: GaitPose;
     /** Hub batch 3: what the hands hold (null: nothing). */
     hold: HoldState | null;
+    /** 4 Dec 2026: a puppet recipe this frame (its frame in the move, the move's length, how much of it: eased in and out). */
+    puppet?: { recipe: string; frame: number; len: number; weight: number; extra?: Puppet } | null;
 };
 
 /** Where the figure is and what it does at a frame. */
@@ -3405,8 +3690,19 @@ export const actorAt = (plan: MotionPlan, frame: number, height: number): ActorS
         const done = frame >= s.end;
         const f = frame - s.start;
         const len = Math.max(1, s.end - s.start);
-        st.turn = 1; st.gait = null; st.action = null; st.pose = null; st.lift = 0; st.lean = 0; st.squash = 1; st.gaitPose = undefined;
+        st.turn = 1; st.gait = null; st.action = null; st.pose = null; st.lift = 0; st.lean = 0; st.squash = 1; st.gaitPose = undefined; st.puppet = null;
         if (s.kind === 'place') { st.x = s.x; st.face = s.face; st.visible = s.visible; continue; }
+        if (s.kind === 'puppet') {
+            // 4 Dec 2026: a puppet recipe, eased in and out (PUPPET_EASE frames each way); a ride travels to x1
+            st.face = s.face;
+            if (done) { st.x = s.x1 ?? s.x; continue; }
+            const p = len > 1 ? f / (len - 1) : 1;
+            st.x = s.x1 !== undefined ? s.x + (s.x1 - s.x) * smooth01(Math.min(1, Math.max(0, (f - PUPPET_EASE) / Math.max(1, len - 2 * PUPPET_EASE)))) : s.x;
+            if (s.view) st.view = s.view;
+            const w = Math.min(smooth01(Math.min(1, (f + 1) / PUPPET_EASE)), smooth01(Math.min(1, (len - f) / PUPPET_EASE)));
+            st.puppet = { recipe: s.recipe, frame: f, len, weight: p >= 0 ? w : 0, ...(s.puppet ? { extra: s.puppet } : {}) };
+            continue;
+        }
         if (s.kind === 'expression') { st.expression = s.expression; continue; }
         if (s.kind === 'hold') {
             const prev = st.hold ? { kind: st.hold.kind, prop: st.hold.prop, hand: st.hold.hand, surface: st.hold.surface, other: st.hold.other } : null;
@@ -3480,6 +3776,238 @@ export const actorAt = (plan: MotionPlan, frame: number, height: number): ActorS
     return st;
 };
 
+// ---------------------------------------------------------------- puppet recipes (4 Dec 2026)
+//
+// What a story needs a rig character to DO with things: aim or shoot a pistol, drive a car, ride a bicycle, sit on a
+// chair, sleep in a bed. Each recipe is a Puppet pose (angles, hands and feet put on the prop's grips by two-bone IK,
+// the body moved or laid down) plus the prop itself, drawn in code in the figure's own units (an SVG with the figure's
+// viewBox, behind and in front of it). The props were drawn once around a template figure (Snowy Studio's Victor:
+// 816 units tall) and every rig gets them fitted to its own body: what the body sits on or lies in is scaled by its
+// height (about the hips and the ground), what the hands and feet touch is placed from its own shoulder and hips by
+// its own arm and leg (so a short-armed character still reaches the wheel). A plan names one in a puppet move.
+
+export type PuppetLandmarks = { ground: number; top: number; H: number; hip: Pt; shoulder: Pt; arm: number; leg: number; s: number };
+export type PuppetShot = { puppet: Puppet; back?: React.ReactNode; front?: React.ReactNode };
+export type PuppetRecipe = { label: string; side: boolean; travel: boolean; make: (L: PuppetLandmarks, f: number, fps: number) => PuppetShot };
+export const PUPPET_EASE = 8;
+export const PUPPET_DEFAULT_S = 3;
+const TPL = { hip: [0, 603.2] as Pt, shoulder: [-58, 426.8] as Pt, ground: 1000.4, H: 815.8, arm: 179.2, leg: 397.2 };
+const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const ptAdd = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
+const ptRot = (p: Pt, c: Pt, deg: number): Pt => {
+    const a = (deg * Math.PI) / 180, dx = p[0] - c[0], dy = p[1] - c[1];
+    return [c[0] + dx * Math.cos(a) - dy * Math.sin(a), c[1] + dx * Math.sin(a) + dy * Math.cos(a)];
+};
+
+/** A rig's body in its own units, for the recipes: the ground, its height, the hips, the near shoulder, arm and leg length. */
+export const puppetLandmarks = (m: RigManifest, parts: Record<string, string>, viewId?: string): PuppetLandmarks => {
+    const { rig } = rigOf(m, parts);
+    const view = viewId && rig.views[viewId] ? viewId : rigViewOf(rig, parts);
+    const vb = rig.views[view];
+    const P = rigPose(rig, view, { offset: [0, vb.shift || 0] });
+    const at = (b: string): Pt | null => (P[b] ? [P[b].frame[4], P[b].frame[5]] : null);
+    const fam = m.families[Object.keys(m.families)[0]];
+    const ground = fam.ground;
+    const top = fam.drawn ? fam.drawn[1] : fam.view[1];
+    const H = Math.max(1, ground - top);
+    const hip = at('pelvis') || [0, ground - 0.48 * H];
+    const sh = at('upper_arm_r') || [hip[0], hip[1] - 0.22 * H];
+    const el = at('forearm_r'), wr = at('hand_r');
+    const th = at('thigh_r') || hip, kn = at('shin_r');
+    const arm = el && wr ? dist(sh, el) + dist(el, wr) : 0.22 * H;
+    const leg = kn ? dist(th, kn) + Math.max(0, ground - kn[1]) : ground - hip[1];
+    return { ground, top, H, hip, shoulder: sh, arm, leg, s: H / TPL.H };
+};
+
+/** The template's points on this body: T = what it sits on (scaled by height about the hips and the ground),
+ *  A = what the hands touch (from the shoulder, by the arm), G = what the feet touch (from the hips, by the leg). */
+const fitter = (L: PuppetLandmarks) => ({
+    T: (p: Pt): Pt => [L.hip[0] + L.s * (p[0] - TPL.hip[0]), L.ground - L.s * (TPL.ground - p[1])],
+    A: (p: Pt, lift = 0): Pt => [L.shoulder[0] + (p[0] - TPL.shoulder[0]) * (L.arm / TPL.arm), L.shoulder[1] + lift + (p[1] - TPL.shoulder[1]) * (L.arm / TPL.arm)],
+    G: (p: Pt, lift = 0): Pt => [L.hip[0] + (p[0] - TPL.hip[0]) * (L.leg / TPL.leg), L.hip[1] + lift + (p[1] - TPL.hip[1]) * (L.leg / TPL.leg)],
+    k: L.s,
+});
+const pathOf = (pts: Pt[]) => 'M' + pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' L') + ' Z';
+
+/** A pistol held in both hands at the grip; `kick` (0-1) its recoil, `flash` (0-1, or -1) the muzzle flash. */
+const pistol = (L: PuppetLandmarks, f: number, shots: number[], fps: number): PuppetShot => {
+    const F = fitter(L);
+    let since = 1e9;
+    for (const t of shots) if (f >= t) since = f - t;
+    const kick = since < 2 ? since / 2 : since < 12 ? 1 - smooth01((since - 2) / 10) : 0;
+    const raise = smooth01(f / 18);
+    const G = ptAdd(F.A([150 - 30 * (1 - raise), 452 + 120 * (1 - raise)]), [-12 * kick * F.k, -6 * kick * F.k]);
+    const gp = (p: Pt): Pt => ptRot(ptAdd([p[0] * F.k, p[1] * F.k], G), G, -14 * kick);
+    const muzzle = gp([112, -34]);
+    const stroke = 4 * F.k;
+    const back = (
+        <g>
+            <path d={pathOf([[-14, -48], [112, -48], [112, -22], [-14, -22]].map((p) => gp(p as Pt)))} fill="#2B2D33" stroke="#111" strokeWidth={stroke} />
+            <path d={pathOf([[-6, -22], [18, -22], [10, 30], [-16, 28]].map((p) => gp(p as Pt)))} fill="#3A3027" stroke="#111" strokeWidth={stroke} />
+            <path d={pathOf([[0, -46], [100, -46], [100, -42], [0, -42]].map((p) => gp(p as Pt)))} fill="#5A5E68" />
+        </g>
+    );
+    const front = since < 2 ? (
+        <polygon points={[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const r = (i % 2 ? 14 : 46 - since * 10) * F.k; const a = (i / 8) * 2 * Math.PI;
+            return `${muzzle[0] + 22 * F.k + r * Math.cos(a)},${muzzle[1] + r * Math.sin(a) * 0.7}`; }).join(' ')} fill="#FFD34D" stroke="#FF8A1F" strokeWidth={stroke} />
+    ) : undefined;
+    void fps;
+    return {
+        puppet: { angles: { torso: 4 * raise - 2 * kick, head: 2 * raise - 3 * kick }, states: { hand_r: 'fist', hand_l: 'fist' },
+            reach: [{ end: 'hand_r', at: G }, { end: 'hand_l', at: ptAdd(G, [10 * F.k, 14 * F.k]) }], still: true },
+        back, front,
+    };
+};
+
+export const PUPPET_RECIPES: Record<string, PuppetRecipe> = {
+    aim_gun: { label: 'Aims a pistol with both hands', side: true, travel: false, make: (L, f, fps) => pistol(L, f, [], fps) },
+    shoot_gun: { label: 'Fires a pistol (a shot every second: recoil and a flash)', side: true, travel: false,
+        make: (L, f, fps) => pistol(L, f, Array.from({ length: 30 }, (_, i) => Math.round(fps * (1.1 + i))), fps) },
+    drive: { label: 'Drives a car (seen from its side), both hands on the wheel; with x it drives across', side: true, travel: true, make: (L, f) => {
+        const F = fitter(L);
+        const steer = 10 * Math.sin(f / 22) + 6 * Math.sin(f / 9);
+        const bump = 3 * Math.sin(f / 4.3) * Math.sin(f / 13) * F.k;
+        const dy = 45 * F.k + bump;
+        const W = F.A([172, 470], dy - 45 * (L.arm / TPL.arm));
+        const onRim = (deg: number): Pt => { const a = ((deg + steer) * Math.PI) / 180; return ptAdd(ptRot([10 * F.k * Math.cos(a), 62 * F.k * Math.sin(a)], [0, 0], -22), W); };
+        const T = (x: number, y: number) => F.T([x, y + bump / F.k]);
+        const P = (pts: Array<[number, number]>) => pts.map(([x, y]) => T(x, y).map((v) => v.toFixed(1)).join(' '));
+        const body = `M ${P([[-430, 660]])} Q ${P([[-440, 560], [-380, 520]]).join(' ')} L ${P([[-260, 510]])} Q ${P([[-190, 250], [-40, 236]]).join(' ')} L ${P([[250, 236]])}
+            Q ${P([[330, 240], [380, 500]]).join(' ')} L ${P([[520, 520]])} Q ${P([[570, 540], [566, 660]]).join(' ')} L ${P([[566, 900]])} L ${P([[-430, 900]])} Z
+            M ${P([[-190, 510]])} Q ${P([[-150, 300], [-30, 280]]).join(' ')} L ${P([[240, 280]])} Q ${P([[300, 290], [330, 505]]).join(' ')} Z`;
+        const wheel = (cx: number) => { const c = T(cx, 915); return (
+            <g transform={`rotate(${f * 14} ${c[0]} ${c[1]})`}>
+                <circle cx={c[0]} cy={c[1]} r={82 * F.k} fill="#1c1c20" /><circle cx={c[0]} cy={c[1]} r={40 * F.k} fill="#9aa0aa" />
+                {[0, 1, 2, 3, 4].map((i) => <line key={i} x1={c[0]} y1={c[1]} x2={c[0] + 38 * F.k * Math.cos((i * 2 * Math.PI) / 5)} y2={c[1] + 38 * F.k * Math.sin((i * 2 * Math.PI) / 5)} stroke="#555" strokeWidth={8 * F.k} />)}
+            </g>); };
+        const seat = T(-150, 675), seatTop = T(-120, 405);
+        return {
+            puppet: { angles: { thigh_r: -84, thigh_l: -84, shin_r: 78, shin_l: 78, torso: -7, head: 5 + steer * 0.15 },
+                states: { hand_r: 'fist', hand_l: 'fist' }, reach: [{ end: 'hand_r', at: onRim(-70) }, { end: 'hand_l', at: onRim(-120) }],
+                body: { dy }, still: true },
+            back: (
+                <g>
+                    <path d={`M ${seat[0]} ${seat[1] + 10 * F.k} L ${seatTop[0]} ${seatTop[1]} L ${seatTop[0] + 36 * F.k} ${seatTop[1] - 8 * F.k} L ${seatTop[0] + 50 * F.k} ${seat[1] + 18 * F.k} Z`}
+                        fill="#5b3a2a" stroke="#2a1a12" strokeWidth={5 * F.k} />
+                    <rect x={seat[0]} y={seat[1]} width={230 * F.k} height={50 * F.k} rx={14 * F.k} fill="#5b3a2a" stroke="#2a1a12" strokeWidth={5 * F.k} />
+                    <line x1={W[0] + 10 * F.k} y1={W[1] + 10 * F.k} x2={W[0] + 90 * F.k} y2={W[1] + 60 * F.k} stroke="#222" strokeWidth={14 * F.k} />
+                    <ellipse cx={W[0]} cy={W[1]} rx={12 * F.k} ry={64 * F.k} transform={`rotate(-22 ${W[0]} ${W[1]})`} fill="none" stroke="#1d1d22" strokeWidth={14 * F.k} />
+                </g>
+            ),
+            front: (
+                <g>
+                    <path d={body} fill="#c0392b" fillRule="evenodd" stroke="#4a1410" strokeWidth={6 * F.k} />
+                    {wheel(-270)}{wheel(390)}
+                </g>
+            ),
+        };
+    } },
+    ride_bike: { label: 'Rides a bicycle, hands on the bar, feet on turning pedals; with x it rides across', side: true, travel: true, make: (L, f, fps) => {
+        const F = fitter(L);
+        const th = (f / fps) * 2 * Math.PI * 1.1;
+        const C = F.G([52, 872]), R = 46 * (L.leg / TPL.leg);
+        const pedal = (k: number): Pt => [C[0] + R * Math.cos(th + k * Math.PI), C[1] + R * Math.sin(th + k * Math.PI)];
+        const Hb = F.A([176, 512]);
+        const wheelR = Math.max(40 * F.k, C[1] < L.ground ? L.ground - C[1] : 128 * F.k);
+        const rear: Pt = [C[0] - 302 * F.k, L.ground - wheelR], frontW: Pt = [C[0] + 278 * F.k, L.ground - wheelR];
+        const seat: Pt = [L.hip[0] - 10 * F.k, L.hip[1] + 30 * F.k];
+        const wheel = (c: Pt) => (
+            <g>
+                <circle cx={c[0]} cy={c[1]} r={wheelR} fill="none" stroke="#1d1d22" strokeWidth={14 * F.k} />
+                <g transform={`rotate(${(f * 18) % 360} ${c[0]} ${c[1]})`}>
+                    {Array.from({ length: 12 }, (_, i) => <line key={i} x1={c[0]} y1={c[1]} x2={c[0] + wheelR * 0.95 * Math.cos((i * Math.PI) / 6)} y2={c[1] + wheelR * 0.95 * Math.sin((i * Math.PI) / 6)} stroke="#9aa0aa" strokeWidth={3 * F.k} />)}
+                </g>
+            </g>
+        );
+        const frameCol = '#1f7a5c', sw = 16 * F.k;
+        return {
+            puppet: { angles: { torso: 22, head: -14 }, states: { hand_r: 'fist', hand_l: 'fist' },
+                reach: [{ end: 'hand_r', at: Hb }, { end: 'hand_l', at: ptAdd(Hb, [8 * F.k, 4 * F.k]) }, { end: 'foot_r', at: pedal(0) }, { end: 'foot_l', at: pedal(1) }],
+                body: { dy: 4 * Math.sin(2 * th) * F.k * 0.3 }, still: true },
+            back: (
+                <g>
+                    {wheel(rear)}{wheel(frontW)}
+                    <path d={`M ${rear[0]} ${rear[1]} L ${C[0]} ${C[1]} L ${Hb[0] + 60 * F.k} ${Hb[1] + 120 * F.k} L ${seat[0]} ${seat[1] + 40 * F.k} Z M ${seat[0]} ${seat[1] + 40 * F.k} L ${rear[0]} ${rear[1]}`}
+                        fill="none" stroke={frameCol} strokeWidth={sw} strokeLinejoin="round" />
+                    <path d={`M ${Hb[0] + 60 * F.k} ${Hb[1] + 120 * F.k} L ${frontW[0]} ${frontW[1]} M ${Hb[0] + 60 * F.k} ${Hb[1] + 120 * F.k} L ${Hb[0] + 50 * F.k} ${Hb[1] + 40 * F.k} L ${Hb[0]} ${Hb[1] + 20 * F.k}`}
+                        fill="none" stroke={frameCol} strokeWidth={sw} strokeLinecap="round" />
+                    <path d={`M ${seat[0] - 56 * F.k} ${seat[1]} Q ${seat[0]} ${seat[1] - 16 * F.k} ${seat[0] + 54 * F.k} ${seat[1] + 2 * F.k} L ${seat[0] + 50 * F.k} ${seat[1] + 18 * F.k} Q ${seat[0]} ${seat[1] + 10 * F.k} ${seat[0] - 52 * F.k} ${seat[1] + 18 * F.k} Z`} fill="#2a2a2a" />
+                    <line x1={C[0]} y1={C[1]} x2={pedal(1)[0]} y2={pedal(1)[1]} stroke="#666" strokeWidth={10 * F.k} />
+                    <rect x={pedal(1)[0] - 20 * F.k} y={pedal(1)[1] - 5 * F.k} width={40 * F.k} height={10 * F.k} rx={3 * F.k} fill="#444" />
+                </g>
+            ),
+            front: (
+                <g>
+                    <circle cx={C[0]} cy={C[1]} r={22 * F.k} fill="#777" stroke="#333" strokeWidth={4 * F.k} />
+                    <line x1={C[0]} y1={C[1]} x2={pedal(0)[0]} y2={pedal(0)[1]} stroke="#888" strokeWidth={12 * F.k} strokeLinecap="round" />
+                    <rect x={pedal(0)[0] - 22 * F.k} y={pedal(0)[1] - 6 * F.k} width={44 * F.k} height={12 * F.k} rx={3 * F.k} fill="#555" />
+                </g>
+            ),
+        };
+    } },
+    sit: { label: 'Sits on a chair (side view)', side: true, travel: false, make: (L) => {
+        const F = fitter(L);
+        const dy = 45 * F.k;
+        const seatY = L.hip[1] + dy + 0.06 * L.H, x0 = L.hip[0] - 0.16 * L.H, x1 = L.hip[0] + 0.2 * L.H;
+        const leg = (x: number) => <rect x={x} y={seatY} width={0.022 * L.H} height={L.ground - seatY} fill="#7a5233" stroke="#3b2616" strokeWidth={3 * F.k} />;
+        return {
+            puppet: { angles: { thigh_r: -84, thigh_l: -84, shin_r: 82, shin_l: 82, torso: -3 }, body: { dy } },
+            back: (
+                <g>
+                    <rect x={x0 - 0.02 * L.H} y={seatY - 0.42 * L.H} width={0.03 * L.H} height={0.42 * L.H + (L.ground - seatY)} rx={4 * F.k} fill="#8b5e3c" stroke="#3b2616" strokeWidth={4 * F.k} />
+                    {leg(x1 - 0.022 * L.H)}
+                    <rect x={x0} y={seatY} width={x1 - x0} height={0.035 * L.H} rx={6 * F.k} fill="#a06d45" stroke="#3b2616" strokeWidth={4 * F.k} />
+                </g>
+            ),
+            front: <g>{leg(x0 + 0.02 * L.H)}</g>,
+        };
+    } },
+    sleep: { label: 'Asleep in bed, lying on the back, eyes shut, slow breathing', side: true, travel: false, make: (L, f, fps) => {
+        const F = fitter(L);
+        const br = Math.sin(((f / fps) * 2 * Math.PI) / 4.2);
+        const T = (x: number, y: number) => F.T([x, y]);
+        const [hx, hy] = T(-640, 430), [mx, my] = T(-620, 700), [px, py] = T(-560, 628);
+        const zs = [0, 1, 2].map((i) => { const t = ((f / fps + i * 1.1) % 3.3) / 3.3; return { p: T(-330 + 60 * t + 18 * i, 520 - 170 * t), s: 0.6 + 0.8 * t, o: t < 0.1 ? t * 10 : 1 - t }; });
+        const blanket = `M ${T(-250, 700).join(' ')} Q ${T(-246, 556 - 6 * br).join(' ')} ${T(-150, 548 - 8 * br).join(' ')} Q ${T(60, 540 - 4 * br).join(' ')} ${T(260, 562).join(' ')}
+            Q ${T(360, 548).join(' ')} ${T(420, 520).join(' ')} Q ${T(470, 505).join(' ')} ${T(490, 560).join(' ')} L ${T(510, 800).join(' ')} L ${T(-250, 800).join(' ')} Z`;
+        return {
+            puppet: { body: { turn: -90, dy: 62 * F.k }, angles: { head: -8, torso: 0.6 * br }, states: { eye: 'closed', mouth: 'x' }, still: true },
+            back: (
+                <g>
+                    <rect x={hx} y={hy} width={40 * F.k} height={420 * F.k} rx={10 * F.k} fill="#6b4a33" />
+                    <rect x={mx} y={my} width={1120 * F.k} height={90 * F.k} rx={16 * F.k} fill="#f3efe6" stroke="#b9ad97" strokeWidth={5 * F.k} />
+                    <rect x={mx} y={my + 90 * F.k} width={1120 * F.k} height={40 * F.k} fill="#6b4a33" />
+                    <path d={`M ${px} ${py + 74 * F.k} Q ${px - 20 * F.k} ${py + 12 * F.k} ${px + 60 * F.k} ${py} L ${px + 230 * F.k} ${py} Q ${px + 290 * F.k} ${py + 12 * F.k} ${px + 270 * F.k} ${py + 74 * F.k} Z`}
+                        fill="#ffffff" stroke="#c9c2b4" strokeWidth={5 * F.k} />
+                </g>
+            ),
+            front: (
+                <g>
+                    <path d={blanket} fill="#3f6fb5" stroke="#23406b" strokeWidth={6 * F.k} />
+                    {zs.map((z, i) => <text key={i} x={z.p[0]} y={z.p[1]} fontSize={46 * z.s * F.k} fontWeight={800} fill="#ffffff" opacity={Math.max(0, z.o)} fontFamily="system-ui">z</text>)}
+                </g>
+            ),
+        };
+    } },
+};
+
+/** A puppet move this frame -> the figure's puppet (with its ease) and its props, or null. */
+export const puppetShot = (m: RigManifest, parts: Record<string, string>, st: Pick<ActorState, 'puppet' | 'view'>, fps: number): PuppetShot | null => {
+    if (!st.puppet || !isRig(m)) return null;
+    const rec = PUPPET_RECIPES[st.puppet.recipe];
+    if (!rec) return null;
+    const shot = rec.make(puppetLandmarks(m, parts, st.view), st.puppet.frame, fps);
+    const extra = st.puppet.extra;
+    const puppet: Puppet = {
+        ...shot.puppet, ...(extra || {}),
+        angles: { ...(shot.puppet.angles || {}), ...((extra && extra.angles) || {}) },
+        states: { ...(shot.puppet.states || {}), ...((extra && extra.states) || {}) },
+        reach: [...(shot.puppet.reach || []), ...((extra && extra.reach) || [])],
+        weight: st.puppet.weight,
+    };
+    return { ...shot, puppet };
+};
+
 export type RigActorProps = Omit<RigFigureProps, 'height' | 'style' | 'action' | 'actionFrame' | 'actionStep'> & {
     /** The moves in frames (movesFromPlan turns a plan's seconds into these). */
     moves?: Move[];
@@ -3524,10 +4052,27 @@ export const RigActor = (props: RigActorProps): React.ReactElement | null => {
     const rigged = isRig(m);
     const stepped = frames || rigged;
     const transform = `translateY(${-st.lift}px) rotate(${st.lean}deg) scale(${st.turn}, ${st.squash})`;
+    // 4 Dec 2026: a puppet move: the recipe's pose and its props (in the figure's own units, mirrored with it)
+    const shot = rigged ? puppetShot(m, fig.parts, st, fps) : null;
+    let layer: ((n: React.ReactNode, key: string) => React.ReactNode) | null = null;
+    if (shot) {
+        const fam = m.families[Object.keys(m.families)[0]];
+        const [vx, vy, vw, vh] = fam.view;
+        const { rig } = rigOf(m, fig.parts);
+        const sideways = rig.views[rigViewOf(rig, fig.parts, st.view)]?.faces === 'side';
+        const mirrored = st.face !== native && sideways;
+        const op = Math.min(1, (st.puppet?.weight ?? 1) * 2);
+        layer = (n, key) => (
+            <svg key={key} style={{ position: 'absolute', left: 0, top: 0, width: w, height, overflow: 'visible', opacity: op }} viewBox={`${vx} ${vy} ${vw} ${vh}`} data-puppet={st.puppet?.recipe}>
+                <g transform={mirrored ? `translate(${2 * vx + vw} 0) scale(-1 1)` : undefined}>{n}</g>
+            </svg>
+        );
+    }
     const body = (
         <div style={{ position: 'absolute', left: st.x - w / 2, top: floorY - go, width: w, height, transform, transformOrigin: `${w / 2}px ${go}px`, ...style }}
             data-gait={st.gait || undefined} data-action={st.action || undefined}>
-            <RigFigure {...fig} fps={fps} height={height} flip={st.face !== native}
+            {shot && shot.back && layer && layer(shot.back, 'puppet-back')}
+            <RigFigure {...fig} fps={fps} height={height} flip={st.face !== native} puppet={shot ? shot.puppet : fig.puppet}
                 timeline={stepped ? timeline : poseTimelineOf(plan, fig.parts, timeline)}
                 action={stepped ? (st.gait ? roles[st.gait] : st.action || undefined) : undefined}
                 actionStep={stepped && st.gait ? st.step : undefined}
@@ -3538,6 +4083,7 @@ export const RigActor = (props: RigActorProps): React.ReactElement | null => {
                 expression={st.expression ?? fig.expression}
                 hold={rigged ? holdForFigure(m, fig.parts, st, plan, height, native) : undefined}
                 sway={st.gait ? 0 : fig.sway} />
+            {shot && shot.front && layer && layer(shot.front, 'puppet-front')}
         </div>
     );
     return left.length ? <>{left}{body}</> : body;
@@ -3602,6 +4148,8 @@ export type PlanMove = {
     expression?: string;
     /** Hub batch 3: a hold move. */
     hold?: HoldKind; prop?: string; hand?: Hand; surface?: number; other?: string;
+    /** 4 Dec 2026: a puppet move (a recipe from PUPPET_RECIPES, and anything to add to its pose). */
+    recipe?: string; puppet?: Puppet;
 };
 export const movesFromPlan = (motion: PlanMove[], fps: number, offsetSeconds = 0): Move[] => motion.map((p) => {
     const at = Math.max(0, Math.round((p.at_s - offsetSeconds) * fps));
@@ -3618,6 +4166,8 @@ export const movesFromPlan = (motion: PlanMove[], fps: number, offsetSeconds = 0
             ...(typeof p.x === 'number' ? { x: p.x } : {}),
             from: p.from === 'other_hand' ? 'other_hand' : p.from === 'pocket' ? 'pocket' : undefined,
             frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined };
+        case 'puppet': return { at, do: 'puppet', recipe: p.recipe || '', frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined,
+            ...(typeof p.x === 'number' ? { x: p.x } : {}), ...(p.puppet ? { puppet: p.puppet } : {}) };
         default: throw new RigError(`unknown move "${(p as { do: string }).do}"`);
     }
 });

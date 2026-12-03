@@ -121,6 +121,8 @@ def _library_json(lid, cid, name, source, body="biped"):
             "point": {"label": "Point", "pose": "point"}, "open_palm": {"label": "Open palm", "pose": "open_palm"},
             "fist": {"label": "Fist", "pose": "fist"}, "wave": {"label": "Wave", "pose": "wave", "loop": True},
             "hand_on_hip": {"label": "Hand on hip", "pose": "hand_on_hip"},
+            # 4 Dec 2026: the talk gestures (autorig.TALK_POSES; rig-core also picks them by itself while a line is said)
+            **{k: {"label": v["label"], "pose": k} for k, v in autorig.TALK_POSES.items()},
         },
         "roles": {"idle": "idle", "walk": "walk", "run": "run"},
         "tint": {"label": "Color wash", "mode": "wash", "strength": 0.25, "presets": ["#7FB2E5", "#F2C46D", "#E58F7F", "#8FD19E"]},
@@ -195,7 +197,7 @@ def build_manifest(folder):
 # ---------------------------------------------------------------- sources
 
 def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, fixes=None, parts_dir=None, log=print,
-               torso_path=None, changes=None, body="biped", face_input=None):
+               torso_path=None, changes=None, body="biped", face_input=None, extras_path=None):
     """A parts sheet (uploaded, or made by the Hub with OpenAI) -> the built library folder. `torso_path` (optional):
     a picture of the two torsos WITH their necks as the artist drew them (front, three-quarter); they replace the
     sheet's row-1 torsos, scaled to them, and the head goes on top of that neck. `changes`: what Claude decided
@@ -218,6 +220,20 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
         pieces.update(torsos)
         report["torso_image"] = trep
         log(f"torsos from the torso picture (with their necks), scaled x{trep['scales'].get('torso-front')}")
+    if extras_path:
+        # 4 Dec 2026: parts sheet B (the pack's extras: the back view, more hands, a seated thigh), drawn in the same chat
+        # with the model sheet and sheet A attached; it must match sheet A (the same scale and colors) or it is not used
+        try:
+            extras, xrep = ps.cut_extras(ps.read_sheet(extras_path))
+        except (ps.SheetError, png_io.ImageError) as e:
+            raise BuildError(f"Parts sheet B: {e}", "Make sheet B again with its prompt, in the same chat as the model sheet and sheet A.")
+        probs = ps.pack_check(pieces, extras)
+        if probs:
+            raise BuildError("Parts sheet B does not match sheet A: " + "; ".join(probs[:4]) + (" …" if len(probs) > 4 else ""),
+                             "Make sheet B again in the same chat, with the model sheet and sheet A attached.")
+        pieces.update(extras)
+        report["extras_sheet"] = {"parts": sorted(extras), "rows": xrep.get("rows")}
+        log(f"sheet B: {len(extras)} parts (back view, {sum(1 for p in extras if p.startswith('hand-'))} hands, seated thigh)")
     replaced = []
     for part in sorted(os.listdir(parts_dir)) if parts_dir and os.path.isdir(parts_dir) else []:
         p = part.rsplit(".", 1)[0]
@@ -228,6 +244,11 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
             except (ps.SheetError, png_io.ImageError) as e:
                 raise BuildError(f"The new picture of {p}: {e}", "Upload a picture of that one part on a white background.")
     log(f"cut {len(pieces)} parts" + (f" (new pictures: {', '.join(replaced)})" if replaced else ""))
+    # 4 Dec 2026: every hand piece is the right hand; a palm drawn as a left hand (ChatGPT's open hand) is mirrored
+    pieces, mirrored = autorig.right_hands(pieces)
+    if mirrored:
+        log("palm hands drawn as a left hand, mirrored to the right hand: " + ", ".join(mirrored))
+    report["hands_mirrored"] = mirrored
     try:
         # ChatGPT draws each row at its own scale: the limbs and hands are brought to the body's (a sheet
         # drawn in proportion is left as it is); the joints are then measured on the scaled parts
@@ -291,6 +312,9 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
                                        + (f" (head lowered {r['lowered']} px)" if r["lowered"] else "") for v, r in neck.items()))
     if note is not None:
         done, not_done = _note_neck_words(ch, neck, before, done, not_done)
+    pieces, plain = autorig.plain_joints(pieces)          # 4 Dec: no grey ball joints (the sheet's mannequin discs)
+    if plain:
+        log("grey ball joints painted in the limb's colour: " + ", ".join(plain))
     pieces = autorig.round_joints(pieces, parts)          # round, overlapping ends at the shoulders, elbows, hips and knees
     if face["front"].get("scale") and not face["side"].get("scale"):
         # Snowy Studio: a three-quarter face with no size of its own takes the front one's (heads drawn at one scale)
@@ -320,6 +344,57 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
         _update_build(folder, neck_poses=posed, warnings=[f"{p['view']}, {p['pose']}: the neck's top shows above the chin"
                                                           for p in posed.get("bad", [])])
     return folder
+
+
+def _face_of_rig(rig):
+    """A built rig's face as find_face gives it (the eyes, brows and mouth where they sit on each head, the features'
+    scale), read back from its front and three-quarter views: a rebuild keeps the face exactly where it was."""
+    ff = float(rig["pieces"].get("eye-open", {}).get("scale") or 1.0)
+    face = {}
+    for v, fv in (("front", "front"), ("three-quarter", "side")):
+        b = {x["id"]: x for x in rig["views"][v]["bones"]}
+        if not all(k in b for k in ("eye_r", "eye_l", "brow_r", "brow_l", "mouth")):
+            raise BuildError("This character has no face to keep (a mask or a helmet): rebuild it from its sheet.",
+                             "Build it again from its parts sheet.")
+        k = float((b["eye_r"].get("scale") or [1, 1])[1]) if fv == "side" else 1.0
+        face[fv] = {"found": True, "eyes": [b["eye_r"]["at"], b["eye_l"]["at"]], "brows": [b["brow_r"]["at"], b["brow_l"]["at"]],
+                    "mouth": b["mouth"]["at"], "scale": round(ff * k, 4)}
+    return face
+
+
+def rebuild(src, out_root, build_id=None, log=print):
+    """4 Dec 2026: a character built before today's rules -> built again from its own pieces (no sheet needed): the
+    neck drawn on the torso found even inside a hood or a high collar, the legs a little apart facing us, the hands
+    at the body's size and every palm the right hand. `src`: the built library folder (or its parts.json). The face
+    stays where it was. -> the new library folder (the old one is never touched)."""
+    folder = os.path.dirname(src) if src.endswith(".json") else src
+    man = json.load(open(os.path.join(folder, "parts.json"), encoding="utf-8"))
+    (cid, ch), = man["parts"]["character"].items()
+    rig = ch["rig"]
+    pdir = os.path.join(folder, cid, "pieces")
+    pieces = {f[:-4]: png_io.read_rgba(os.path.join(pdir, f)) for f in sorted(os.listdir(pdir)) if f.endswith(".png")}
+    pieces = {p: np.asarray(v, dtype=np.float64) / (255.0 if np.asarray(v).dtype == np.uint8 else 1.0) for p, v in pieces.items()}
+    pieces, mirrored = autorig.right_hands(pieces)
+    if mirrored:
+        log("palm hands drawn as a left hand, mirrored to the right hand: " + ", ".join(mirrored))
+    try:
+        pieces, proportions = autorig.normalise(pieces)
+        sc = proportions["scales"]
+        log(f"proportions: arms x{sc['arm']}, hands x{sc['hand']}, legs x{sc['leg']} (to the body's scale)")
+        parts = autorig.measure(pieces)
+        parts, neck = autorig.secure_drawn_neck(parts, pieces)
+    except autorig.RigBuildError as e:
+        raise BuildError(f"The rig could not be built: {e}", "Build it again from its parts sheet.")
+    log("neck: " + ("drawn on the torso, the head on top" if neck else "part of the head (no neck drawn on the torso)"))
+    face = _face_of_rig(rig)
+    name = ch.get("name") or cid
+
+    def write(pd):
+        for p, rgba in pieces.items():
+            png_io.write_png(os.path.join(pd, f"{p}.png"), autorig.bleed(rgba))
+
+    extra = {"rebuilt_from": man.get("library"), "proportions": proportions, "neck": neck, "hands_mirrored": mirrored}
+    return assemble(out_root, cid, name, "upload", parts, face, write, build_id or f"{man.get('library')}-rebuilt", extra=extra)
 
 
 def from_quadruped_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, fixes=None, parts_dir=None, log=print,
@@ -960,8 +1035,12 @@ def job(build_id, design_path=None, work=None, hub_fn=None, log=print, changes_p
                 tu = b["input"]["torso_url"]
                 torso = _download(tu, os.path.join(work, "torso" + os.path.splitext(tu.split("?")[0])[1]))
             body = quadruped.BODY if (b.get("input") or {}).get("body") == quadruped.BODY else "biped"
+            extras = None
+            if b["input"].get("extras_url"):             # 4 Dec 2026: the pack's parts sheet B
+                xu = b["input"]["extras_url"]
+                extras = _download(xu, os.path.join(work, "extras" + os.path.splitext(xu.split("?")[0])[1]))
             folder = from_sheet(sheet, out_root, key, name, src, build_id, b.get("fixes"), pdir, log, torso_path=torso, changes=changes,
-                                body=body, face_input=b.get("input"))
+                                body=body, face_input=b.get("input"), extras_path=extras)
         elif src == "library":
             step("drawing the preview", 40)
             res = library_preview(b["input"]["library"], b["input"].get("parts"), os.path.join(work, "library"), name)
@@ -1034,6 +1113,7 @@ def main(argv=None):
     u.add_argument("--fixes")
     u.add_argument("--parts")
     u.add_argument("--torso", help="a picture of the two torsos with their necks (front, three-quarter), optional")
+    u.add_argument("--extras", help="the pack's parts sheet B (the back view, more hands, a seated thigh), optional")
     u.add_argument("--body", choices=("biped", quadruped.BODY), default="biped", help="quadruped: an animal on four legs (tools/quadruped.py)")
     u.add_argument("--build-id", dest="build_id")
     u.add_argument("--no-preview", dest="preview", action="store_false")
@@ -1058,6 +1138,10 @@ def main(argv=None):
     st.add_argument("--seconds", type=float, default=10)
     st.add_argument("--step", type=float, default=0.2)
     st.add_argument("--title")
+    rb = sub.add_parser("rebuild", help="a character built before today's rules, built again from its own pieces")
+    rb.add_argument("folder")
+    rb.add_argument("--out", required=True)
+    rb.add_argument("--no-preview", dest="preview", action="store_false")
     jb = sub.add_parser("job")
     jb.add_argument("build_id")
     jb.add_argument("--design")
@@ -1074,7 +1158,12 @@ def main(argv=None):
     try:
         if a.cmd == "upload":
             folder = from_sheet(a.sheet, a.out, a.key, a.name, a.source, a.build_id, load_json(a.fixes), a.parts,
-                                torso_path=a.torso, body=a.body)
+                                torso_path=a.torso, body=a.body, extras_path=a.extras)
+            res = {"folder": folder}
+            if a.preview:
+                res.update(preview(folder))
+        elif a.cmd == "rebuild":
+            folder = rebuild(a.folder, a.out)
             res = {"folder": folder}
             if a.preview:
                 res.update(preview(folder))
