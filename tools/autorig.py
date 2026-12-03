@@ -244,6 +244,73 @@ def hand_joints(m):
     return {"wrist": [_cx(m, y0, y0 + max(2, 0.1 * h)), y0 + 0.07 * h]}
 
 
+# 4 Dec 2026 (Snowy Studio: "an open palm comes out the wrong way round"): the rig takes every hand piece as the
+# character's RIGHT hand hanging at its side seen from the front (the left hand is the same piece mirrored). A palm
+# seen from the front then has its thumb on the LEFT of the picture. ChatGPT draws the open hand with its thumb on the
+# right (a left hand: Rico, Victor), so a raised palm showed its thumb on the wrong side and the arm looked twisted.
+# The palm hands are checked and mirrored when they are left hands; the OK and peace hands (palms too, where the thumb
+# is hard to find) go the way the open hand went. The relaxed, pointing and fist hands show the back or the side of
+# the hand, where either way reads right, so they are left as drawn.
+PALM_HANDS = ("hand-open", "hand-stop")
+PALM_FOLLOW = ("hand-ok", "hand-peace")
+
+
+def thumb_side(rgba):
+    """Which side of the picture a hanging open hand's thumb is on: "left", "right" or None (not sure). The
+    fingertips are the peaks of the hand's reach around the wrist; the thumb is the outermost one on its side (it
+    spreads furthest from the fingers) and the shorter of the two outer ones (the little finger is longer). Both
+    must agree, or one say it and the other not tell."""
+    m = _mask(rgba)
+    if m.sum() < 50:
+        return None
+    wx, wy = hand_joints(m)["wrist"]
+    h, w = m.shape
+    angs = np.arange(-120, 121, 2)
+    reach = np.zeros(len(angs))
+    rmax = int(math.hypot(h, w))
+    steps = np.arange(rmax)
+    for i, a in enumerate(angs):
+        t = math.radians(a)
+        xs = np.round(wx + math.sin(t) * steps).astype(int)
+        ys = np.round(wy + math.cos(t) * steps).astype(int)
+        ok = (xs >= 0) & (ys >= 0) & (xs < w) & (ys < h)
+        hit = np.where(m[ys[ok], xs[ok]])[0]
+        reach[i] = steps[ok][hit[-1]] if hit.size else 0
+    rs = ndi.uniform_filter1d(reach, 3)
+    top = rs.max()
+    peaks = []
+    for i in range(1, len(rs) - 1):
+        if rs[i] >= rs[i - 1] and rs[i] >= rs[i + 1] and rs[i] > 0.45 * top:
+            if peaks and i - peaks[-1][-1] <= 1:
+                peaks[-1].append(i)
+            else:
+                peaks.append([i])
+    if len(peaks) < 2:
+        return None
+    (al, rl_), (ar, rr) = [(float(np.mean(angs[p])), float(rs[p].max())) for p in (peaks[0], peaks[-1])]
+    by_angle = "right" if abs(ar) - abs(al) > 3 else "left" if abs(al) - abs(ar) > 3 else None
+    by_length = "right" if rr < 0.96 * rl_ else "left" if rl_ < 0.96 * rr else None
+    if by_angle and by_length and by_angle != by_length:
+        return None
+    return by_angle or by_length
+
+
+def right_hands(pieces):
+    """The palm hands as the character's right hand (see PALM_HANDS): -> ({part: RGBA}, [parts mirrored])."""
+    out = dict(pieces)
+    flipped = []
+    for p in PALM_HANDS:
+        if p in out and thumb_side(out[p]) == "right":
+            out[p] = np.ascontiguousarray(np.asarray(out[p])[:, ::-1])
+            flipped.append(p)
+    if "hand-open" in flipped:
+        for p in PALM_FOLLOW:
+            if p in out:
+                out[p] = np.ascontiguousarray(np.asarray(out[p])[:, ::-1])
+                flipped.append(p)
+    return out, flipped
+
+
 def skin_chin(rgba, m, skin):
     """Snowy Studio: the chin found on the face's skin, so hair hanging below the chin (long hair, a hood) never moves it.
     -> {"chin": [x, y], "neck": [x, y], "neckless": bool} on the face's own middle, or None (no clear face skin: a mask)."""
@@ -407,15 +474,68 @@ def torso_neck(torso_rgba, skin, relaxed=False):
     widths = band.sum(axis=1)
     width = float(np.median(widths))
     if width <= 2 or width > (0.6 if relaxed else 0.5) * _body_width(m):
-        return None
+        return neck_in_collar(a, m, skin, relaxed)
     cx = _cx(m, y0, y0 + NECK_TOP_BAND * h)
     if abs(cx - (x0 + x1) / 2.0) > 0.2 * (x1 - x0):
-        return None
+        return neck_in_collar(a, m, skin, relaxed)
     inner = ndi.binary_erosion(m, iterations=2)[y0:int(y0 + max(3, NECK_TOP_BAND * h)) + 1]
     px = a[y0:int(y0 + max(3, NECK_TOP_BAND * h)) + 1][..., :3][inner]
     if px.size == 0 or float(np.linalg.norm(np.median(px, axis=0) - np.asarray(skin))) > (0.35 if relaxed else 0.2):
-        return None
+        return neck_in_collar(a, m, skin, relaxed)
     return {"top": [float(cx), float(y0 + 1)], "width": width}
+
+
+NECK_HIGH_COLLAR = 0.12   # a neck inside a hood or a high collar: its flat top within this share of the torso's height of the top
+NECK_SKIN_TOL = 0.2       # how near the skin color a neck pixel is (0.3 relaxed)
+
+
+def neck_in_collar(a, m, skin, relaxed=False):
+    """4 Dec 2026 (Victor): a neck drawn on the torso whose hood or high collar rises as high as the neck (in
+    three-quarter the hood stands behind it), so the torso's top band is not just the neck. The neck is then the
+    skin-colored patch at the top: the skin pixels in the torso's top quarter, the patch among them whose top is
+    nearest the torso's top (within NECK_HIGH_COLLAR of its height), narrow (under half the torso) and tall
+    enough to be a neck (not a button or a hand). -> as torso_neck, or None."""
+    y0, y1, x0, x1 = _rows(m)
+    h = y1 - y0
+    tol = 0.3 if relaxed else NECK_SKIN_TOL
+    near = np.linalg.norm(a[..., :3] - np.asarray(skin)[None, None, :], axis=2) < tol
+    sk = near & ndi.binary_erosion(m, iterations=1)
+    sk[int(y0 + 0.25 * h):] = False
+    lab, n = ndi.label(sk)
+    best = None
+    for i in range(1, n + 1):
+        ys, xs = np.nonzero(lab == i)
+        top = int(ys.min())
+        if top - y0 > NECK_HIGH_COLLAR * h or ys.max() - top < 0.05 * h or xs.size < 30:
+            continue
+        if best is None or top < best[0]:
+            best = (top, ys, xs)
+    if best is None:
+        return None
+    top, ys, xs = best
+    band = ys <= top + max(3, NECK_TOP_BAND * h)
+    # each row's skin span (a shaded side of the neck can fall outside the skin color: the span, not the count),
+    # plus the outline the skin stops at (a pixel on each side)
+    rows = [xs[ys == y] for y in range(top, int(top + max(3, NECK_TOP_BAND * h)) + 1)]
+    width = float(np.median([r.max() - r.min() + 3 for r in rows if r.size] or [0]))
+    if width <= 2 or width > (0.6 if relaxed else 0.5) * _body_width(m):
+        return None
+    cx = float(xs[band].mean())
+    if abs(cx - (x0 + x1) / 2.0) > 0.25 * (x1 - x0):
+        return None
+    # a neck stands up out of the collar: beside its top, on one side at least, there is nothing (a hood may stand on
+    # the other). A bit of neck skin inside a collar (a neck cut off at the collar) has the collar on both sides.
+    # (the band's own edges, not each row's: a three-quarter neck's flat top is cut on a slant)
+    free = []
+    for edge, d in ((xs[band].min() - 6, -1), (xs[band].max() + 6, 1)):
+        hits = []
+        for y in range(top, top + len(rows)):
+            out = [int(edge + d * k) for k in (0, 3)]
+            hits.append(all(not (0 <= x < m.shape[1]) or not m[y, x] for x in out))
+        free.append(float(np.mean(hits)) if hits else 0.0)
+    if max(free) < 0.6:
+        return None
+    return {"top": [cx, float(top + 1)], "width": width}
 
 
 def seat_on_drawn_neck(torso_m, head_m, neck, seat, show=None):
@@ -702,6 +822,11 @@ def measure(pieces, drawn_neck=False, neck_show=None):
         rows_t = np.where(masks["torso-back"].any(axis=1))[0]
         cols_t = np.where(masks["torso-back"][rows_t[0] + 2])[0] if rows_t.size else np.array([masks["torso-back"].shape[1] / 2])
         tb.setdefault("neck", [round(float(cols_t.mean()), 1), round(float(rows_t[0] if rows_t.size else 0) + 4, 1)])
+        back_neck = torso_neck(pieces["torso-back"], skin_of(pieces["head-front"]), relaxed=True)
+        if back_neck:
+            # the back of the neck drawn on the torso: the head's nape a little below its flat top (the top never shows)
+            hb_h = rows[-1] - rows[0] if rows.size else hb.shape[0]
+            tb["neck"] = [round(back_neck["top"][0], 1), round(back_neck["top"][1] + max(4.0, NECK_OVERLAP_MIN * hb_h), 1)]
         out["hips-back"]["joints"] = hips_joints(masks["hips-back"], _body_width(masks["thigh"]))
     # the neck, three ways: drawn on the torso (v3, as Mira's cut-out: the head goes on top, its jaw on the
     # neck's flat top; never a neck added, stretched or sunk); a separate piece (v2: a short stretch shows
@@ -743,15 +868,22 @@ ARM_TARGET = 1.0
 # Hands: their size comes from the FACE, never from how big ChatGPT drew them (it draws hands about head size)
 # nor from the arm's scale or the head's crown (curly hair or a bald dome make crown → chin vary by a third).
 # The face's height (hairline → chin) is twice the eyes → chin distance (the eyes sit halfway down a face).
-HAND_FACE_BAND = (0.58, 0.8)  # a hand (wrist → fingertips) over the face's height; Rico 0.66, Desmond 0.60 (left as they are)
-HAND_FACE_TARGET = 0.7        # a hand outside the band is brought to this (live Ilya Fenwick was 1.16, Gus Pellerin 1.13)
-HAND_POSE_MAX = 1.05          # and no hand pose (an open palm's spread fingers too) is longer or wider than this share of the face
+# 4 Dec 2026 (Snowy Studio: "the hands always come out too big, they must fit the body"): a smaller band, and a cap from
+# the body as well (wrist → fingertips over the shoulder → hip line, as a real hand is about a third of it); the
+# smaller of the two wins. Rico was 0.66 of his face (left as drawn before), now brought down; Desmond 0.60 stays.
+HAND_FACE_BAND = (0.48, 0.62)  # a hand (wrist → fingertips) over the face's height
+HAND_FACE_TARGET = 0.56        # a hand outside the band is brought to this (live Ilya Fenwick was 1.16, Gus Pellerin 1.13)
+HAND_BODY_MAX = 0.37           # and never longer than this share of the shoulder → hip line (Rico, Victor 0.42)
+HAND_BODY_TARGET = 0.35        # (brought to this when it is)
+HAND_POSE_MAX = 0.9            # and no hand pose (an open palm's spread fingers too) is longer or wider than this share of the face
 FACE_OF_HEAD = (0.45, 0.85)   # the face's height is kept inside this share of crown → chin (a face search gone wrong)
 FACE_OF_HEAD_DEFAULT = 0.65   # no face found: this share of crown → chin
 CUFF_MAX = 1.3            # a hand's wrist at most this much wider than its sleeve's cuff (Rico 0.8, Desmond 1.28 as drawn):
 CUFF_SQUEEZE_MIN = 0.8    # a wider one (a glove's flared cuff) is narrowed across, at most to this share; its length stays
 LEG_BAND = (1.25, 2.1)    # hip → sole (thigh + lower leg) over the torso's height (neck → waist)
 LEG_TARGET = 1.6
+LEG_SPLAY = 3.0           # 4 Dec 2026: front and back views, each thigh splayed out this many degrees (its shin back to upright),
+                          # so the legs stand a little apart instead of glued together
 ARM_PARTS = ("upper-arm", "forearm")
 LEG_PARTS = ("thigh", "shin-front", "shin-side")
 
@@ -883,6 +1015,8 @@ def normalise(pieces):
     s_hand = s_arm
     if not HAND_FACE_BAND[0] <= pr["hand"] * s_hand / face <= HAND_FACE_BAND[1]:
         s_hand = HAND_FACE_TARGET * face / pr["hand"]
+    if pr["hand"] * s_hand / pr["shoulder_hip"] > HAND_BODY_MAX:           # the body is the other measure (the smaller wins)
+        s_hand = min(s_hand, HAND_BODY_TARGET * pr["shoulder_hip"] / pr["hand"])
     wrist_cuff = (pr["wrist"] * s_hand) / max(pr["cuff"] * s_arm, 1e-6)
     s_across = max(CUFF_SQUEEZE_MIN, CUFF_MAX / wrist_cuff) if wrist_cuff > CUFF_MAX else 1.0
     s_leg = _into(pr["leg"] / pr["torso"], LEG_BAND, LEG_TARGET)
@@ -912,6 +1046,7 @@ def normalise(pieces):
               "ratios": {"arm/shoulder-hip": round(after["arm"] / after["shoulder_hip"], 3),
                          "hand/head": round(after["hand"] / after["head"], 3),
                          "hand/face": round(after["hand"] / max(after["face"], 1e-6), 3),
+                         "hand/shoulder-hip": round(after["hand"] / after["shoulder_hip"], 3),
                          "wrist/cuff": round(after["wrist"] / max(after["cuff"], 1e-6), 3),
                          "leg/torso": round(after["leg"] / after["torso"], 3)}}
     return out, report
@@ -1719,14 +1854,18 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
                 at = [c + (hip[0] - c) * 0.55, hip[1]]
             flip = side == "l" and view == "front"
             lean = _axis(J["thigh"]["top"], J["thigh"]["bottom"])            # a thigh drawn leaning hangs straight at rest
+            # facing us the legs stand a little apart (they read as glued together straight): each thigh splayed out by
+            # LEG_SPLAY (screen left is + for the leg on screen left), its shin turned back so the foot stays flat
+            out = (LEG_SPLAY if side == "r" else -LEG_SPLAY) if view == "front" else 0.0
+            rot = (-lean if flip else lean) + out
             bones.append({"id": f"thigh_{side}", "parent": "pelvis", "at": _r(at), "piece": "thigh", "pivot": _r(J["thigh"]["top"]),
-                          **({"rot": round(-lean if flip else lean, 2)} if abs(lean) > 0.5 else {}),
+                          **({"rot": round(rot, 2)} if abs(rot) > 0.5 else {}),
                           **({"mirror": True} if flip else {})})
             kb = J["thigh"]["bottom"]
             if flip:
                 kb = [2 * J["thigh"]["top"][0] - kb[0], kb[1]]
             bones.append({"id": f"shin_{side}", "parent": f"thigh_{side}", "at": _r(kb), "piece": shin, "pivot": _r(J[shin]["top"]),
-                          **({"mirror": True} if flip else {})})
+                          **({"rot": round(-out, 2)} if out else {}), **({"mirror": True} if flip else {})})
         return bones
 
     def arms(torso, side, view):
@@ -1831,13 +1970,15 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
         for side, hip in (("r", hb["hip_l"]), ("l", hb["hip_r"])):
             flip = side == "r"
             lean = _axis(J["thigh"]["top"], J["thigh"]["bottom"])
+            out = -LEG_SPLAY if flip else LEG_SPLAY                 # the r leg is on screen right from behind
+            rot = (-lean if flip else lean) + out
             bones.append({"id": f"thigh_{side}", "parent": "pelvis", "at": _r(hip), "piece": "thigh", "pivot": _r(J["thigh"]["top"]),
-                          **({"rot": round(-lean if flip else lean, 2)} if abs(lean) > 0.5 else {}), **({"mirror": True} if flip else {})})
+                          **({"rot": round(rot, 2)} if abs(rot) > 0.5 else {}), **({"mirror": True} if flip else {})})
             kb = J["thigh"]["bottom"]
             if flip:
                 kb = [2 * J["thigh"]["top"][0] - kb[0], kb[1]]
             bones.append({"id": f"shin_{side}", "parent": f"thigh_{side}", "at": _r(kb), "piece": "shin-front", "pivot": _r(J["shin-front"]["top"]),
-                          **({"mirror": True} if flip else {})})
+                          "rot": round(-out, 2), **({"mirror": True} if flip else {})})
         bones.append({"id": "torso", "parent": "pelvis", "at": _r(hb["waist"]), "piece": "torso-back", "pivot": _r(tbj["waist"])})
         bones.append({"id": "head", "parent": "torso", "at": _r(tbj["neck"]), "piece": "head-back", "pivot": _r(J["head-back"]["neck"])})
         swap = {"shoulder_r": tbj["shoulder_l"], "shoulder_l": tbj["shoulder_r"], "neck": tbj["neck"], "waist": tbj["waist"]}
@@ -1866,7 +2007,8 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
             bones.append({"id": "coat", "parent": "pelvis", "at": _r(hb["waist"]), "piece": COAT_LOWER, "pivot": _r(J[COAT_LOWER]["waist"])})
             coat = ["coat"]
         views["back"] = {"label": "Back", "faces": "camera", "away": True, "root": [0, 600], "bones": bones,
-                         "draw": ["shin_r", "shin_l", "thigh_r", "thigh_l", "pelvis"] + coat + ["head", "torso"] +
+                         # the head over the torso: the back of the neck is drawn on the torso, the hair's nape over its top
+                         "draw": ["shin_r", "shin_l", "thigh_r", "thigh_l", "pelvis"] + coat + ["torso", "head"] +
                                  ["hand_r", "forearm_r", "upper_arm_r", "hand_l", "forearm_l", "upper_arm_l"]}
 
     tw = size["torso-front"][0]
@@ -1888,7 +2030,7 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
         "wave": {"label": "Wave", "views": {
             "front": {"angles": {"upper_arm_l": -128, "forearm_l": -38, "head": -2}, "slots": {"hand_l": "open"},
                       "wiggle": {"forearm_l": [16, 14]}, "front_of": ["forearm_l", "hand_l"]},
-            "three-quarter": {"angles": {"upper_arm_r": -100, "forearm_r": -50}, "slots": {"hand_r": "open"},
+            "three-quarter": {"angles": {"upper_arm_r": 140, "forearm_r": 40}, "slots": {"hand_r": "open"},
                               "wiggle": {"forearm_r": [14, 14]}, "front_of": ["forearm_r", "hand_r"]}}},
         "hand_on_hip": {"label": "Hand on hip", "views": {
             "front": {"angles": {"upper_arm_r": 34, "forearm_r": -112}, "slots": {"hand_r": "fist"},

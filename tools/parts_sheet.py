@@ -151,7 +151,7 @@ PART_WORDS = {
     "hand-thumbs-up": "a fist with the thumb up, the wrist at the top",
     "hand-ok": "an OK sign (the thumb and index finger in a ring, the other fingers up), the wrist at the top",
     "hand-peace": "two fingers up in a V (peace), the wrist at the top",
-    "hand-stop": "an open palm facing out, the fingers up and together (stop, or a wave), the wrist at the top",
+    "hand-stop": "an open palm facing out, the fingers together (stop, or a wave), the wrist at the top, the thumb on the LEFT side of the picture",
     "thigh-sit": "one thigh seen from the FRONT while sitting: bent toward the camera, so it looks SHORT (about a third of its standing length), both ends round, in the same trousers",
     "head-front": "the head facing the camera, down to the chin and jaw, with NO neck, NO eyes, NO eyebrows and NO mouth (keep the nose and ears)",
     "head-side": "the same head in three-quarter view facing right, down to the chin (no neck), with no eyes, eyebrows or mouth",
@@ -168,7 +168,7 @@ PART_WORDS = {
     "shin-side": "one lower leg with its shoe in side view, the toe pointing right, the knee end ROUND",
     "hand-relaxed": "a relaxed hand hanging down, the wrist at the top, ROUND",
     "hand-point": "a pointing hand, the wrist at the top, the index finger pointing down",
-    "hand-open": "an open hand, palm out, fingers spread, the wrist at the top",
+    "hand-open": "an open hand (the character's right hand), the PALM toward the viewer, fingers spread, the wrist at the top, the thumb on the LEFT side of the picture",
     "hand-fist": "a fist, the wrist at the top",
     "eye-open": "one open eye", "eye-half": "one half-closed eye", "eye-closed": "one closed eye (a curved line)",
     "eye-wide": "one wide-open eye", "eye-happy": "one happy squinting eye (an upward arc, like ^)",
@@ -211,7 +211,8 @@ Eight rows (and an optional ninth), each read left to right:
 Row 1, BODY (5 parts): 1) the head facing the camera, down to the chin and jaw, with NO neck, NO eyes, NO eyebrows and NO mouth (keep the nose and ears); 2) the same head in three-quarter view facing RIGHT, also without neck, eyes, eyebrows or mouth; 3) the torso facing the camera, shoulders to waist WITH the neck and collar exactly as on the character: the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck, the front of the collar stands around it), no head (the neck cut flat just under the chin), no arms, no legs; 4) the torso in three-quarter view facing right, the same way: its neck in front of the collar's inside, cut flat just under the chin; 5) the hips facing the camera: a SHORT piece from the waistband to just below the crotch (not shorts, no legs: the thighs are separate parts in row 3).
 Row 2, FACE REFERENCE (2 parts): the two heads from row 1 again, the same size, now WITH their neutral face (eyes, eyebrows, closed mouth).
 Row 3, LIMBS (5 parts), each hanging straight down: 1) one upper arm, shoulder to elbow, both ends round; 2) one forearm, elbow to wrist, the elbow end round, the sleeve cuff at the bottom; 3) one thigh, hip to knee, both ends round; 4) one lower leg with its shoe, facing the camera, the knee end round; 5) one lower leg with its shoe in side view, the toe pointing right, the knee end round.
-Row 4, HANDS (4 parts), each with the wrist at the TOP (round) and the fingers toward the bottom: 1) relaxed; 2) pointing, the index finger pointing down; 3) open palm, fingers spread; 4) fist.
+Row 4, HANDS (4 parts), each the character's RIGHT hand hanging beside the body as seen from the front, the wrist at the TOP (round) and the fingers toward the bottom: 1) relaxed, the back of the hand toward the viewer, the thumb on the RIGHT side of the picture; 2) pointing, the index finger pointing down, the back of the hand toward the viewer; 3) open hand, the PALM toward the viewer, fingers spread, the THUMB on the LEFT side of the picture; 4) fist.
+HAND SIZE (important, big hands look wrong): the hands are SMALL, in proportion to the body: from the wrist to the fingertips about HALF the height of the face (hairline to chin) and about a third of the way from the shoulder to the hip; a hand is never as big as the face and only a little wider than the sleeve's cuff.
 Row 5, EYES (7 parts), ONE eye each, all the same size: 1) open; 2) half closed; 3) closed (a curved line); 4) wide open; 5) happy, squinting (an upward arc, like ^); 6) sad, the upper lid drooping toward the outer corner; 7) angry, the upper lid pulled down toward the nose.
 Row 6, EYEBROWS (6 parts), ONE eyebrow each: 1) neutral; 2) raised; 3) angry, slanting down toward the nose; 4) worried, slanting up toward the nose; 5) happy, a soft high arch; 6) surprised, a high round arch.
 Row 7, MOUTHS (9 parts) for lip sync, all the same size, in this order: A) closed lips pressed together (M, B, P); B) slightly open, teeth together (S, T, EE); C) open (EH); D) wide open (AA); E) rounded open (OH); F) puckered, a small O (OO, W); G) upper teeth on the lower lip (F, V); H) open with the tongue up behind the teeth (L); X) relaxed closed mouth at rest.
@@ -247,7 +248,8 @@ Five rows, each read left to right:
 Row 1, BACK VIEW (3 parts): 1) """ + "{head_back}" + """; 2) {torso_back}; 3) {hips_back}.
 Row 2, PROFILE (2 parts): 1) {head_profile}; 2) {face_profile}.
 Row 3, HANDS FROM THE SIDE (4 parts): 1) {hand_side_relaxed}; 2) {hand_side_open}; 3) {hand_side_grip}; 4) {hand_side_pinch}.
-Row 4, MORE HANDS (4 parts), each drawn HANGING like the hands on the first sheet: the wrist at the TOP and the fingers (and the thumb) pointing DOWN, the rig turns them the right way up: 1) {hand_thumbs_up}; 2) {hand_ok}; 3) {hand_peace}; 4) {hand_stop}.
+Row 4, MORE HANDS (4 parts), each the character's RIGHT hand drawn HANGING like the hands on the first sheet: the wrist at the TOP and the fingers (and the thumb) pointing DOWN, the rig turns them the right way up; the OK, peace and palm-out hands show the PALM with the THUMB on the LEFT side of the picture: 1) {hand_thumbs_up}; 2) {hand_ok}; 3) {hand_peace}; 4) {hand_stop}.
+HAND SIZE: every hand the same small size as the hands on the first sheet (wrist to fingertips about half the face's height), never bigger.
 Row 5, SITTING (1 part): {thigh_sit}.
 
 Nothing may be cut off by the edge of the canvas."""
