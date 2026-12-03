@@ -236,7 +236,8 @@ Everything below still applies; the note decides these four things (it wins over
   channel's library loop first, the cost logged), `build` and `save`
   (Review › Music cues); a mood ElevenLabs cannot make is composed with code
   (`tools/music.py`). Never library music by yourself, never Freesound.
-  `log_music_use` after the mix. A music comment redoes only its mood's loop
+  `log_music_use` after the mix, with `python3 tools/music_cues.py uses $W/music/music.json --loops
+  $W/music/loops.json` in the list (every ElevenLabs or own loop, so the credits name it). A music comment redoes only its mood's loop
   (`music_cues.py redo --at <s>`, `loops --redo`), then remix and mux.
 - Mix and master with `tools/mixdown.py` (`mix --narration planned`, then
   `master`: −14 LUFS, true peak −1 dB); `mix` refuses a VO with no speech. Upload `vo` and `music` (`log_asset`), with the timeline
