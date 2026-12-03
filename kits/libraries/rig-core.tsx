@@ -2296,8 +2296,26 @@ export const rigFrameState = (m: RigManifest, opts: {
             // a hand lands on its palm (the piece's middle); a foot on the ball of the foot (low in the shin piece, toward the toe)
             const pv = eb.pivot || pd.pivot || [pd.size[0] / 2, 0];
             const tip: Pt = r.tip || (hand ? [pd.size[0] / 2, pd.size[1] * 0.55] : [pv[0] + (pd.size[0] - pv[0]) * 0.35, pd.size[1] * 0.9]);
-            const solved = solveReach(rig, view, angles, { bones, end: endBone, tip, to: rootId, at: [0, 0], bend: r.bend } as RigReach,
+            const solve = (bend?: 1 | -1) => solveReach(rig, view, angles, { bones, end: endBone, tip, to: rootId, at: [0, 0], bend } as RigReach,
                 { states, mirror, grow, target: r.at, offset: [dx, vb.shift + dy] });
+            let solved = r.bend ? solve(r.bend) : null;
+            if (!solved) {
+                // which way the knee or the elbow goes (4 Dec 2026: the nearest-solution pick bent a cyclist's knees backward):
+                // side-on, a knee points the way the character faces and an elbow the other way (down and back);
+                // facing us, an elbow points out from the body and a knee stays the nearest solution
+                const pick = (cand: Record<string, number>) => {
+                    const P = rigPose(rig, view, { angles: cand, states, mirror, grow, offset: [dx, vb.shift + dy] });
+                    const S = [P[bones[0]].frame[4], P[bones[0]].frame[5]], J = [P[bones[1]].frame[4], P[bones[1]].frame[5]];
+                    const cross = (r.at[0] - S[0]) * (J[1] - S[1]) - (r.at[1] - S[1]) * (J[0] - S[0]);
+                    const face = m.facing === 'left' ? -1 : 1;
+                    if (vb.faces === 'side') return hand ? cross * face > 0 : cross * face < 0;
+                    if (hand) { const mid = P[rootId] ? P[rootId].frame[4] : 0; return Math.sign(J[0] - mid) === Math.sign(S[0] - mid); }
+                    return true;
+                };
+                const a1 = solve(1), a2 = solve(-1);
+                const near = solve();
+                solved = pick(near) ? near : pick(a1) ? a1 : pick(a2) ? a2 : near;
+            }
             angles[bones[0]] = solved[bones[0]];
             angles[bones[1]] = solved[bones[1]];
         }

@@ -1066,18 +1066,18 @@ TALK_POSES = {
         "front": {"angles": {"upper_arm_l": 4, "forearm_l": 100}, "slots": {"hand_l": "open"}, "front_of": _FL},
         "three-quarter": {"angles": {"upper_arm_r": -4, "forearm_r": -118}, "slots": {"hand_r": "open"}, "front_of": _FR}}},
     "shrug": {"label": "Shrug", "views": {
-        "front": {"angles": {"upper_arm_r": 30, "forearm_r": 62, "upper_arm_l": -30, "forearm_l": -62, "head": 3},
+        "front": {"angles": {"upper_arm_r": 30, "forearm_r": 62, "upper_arm_l": -30, "forearm_l": -62},
                   "slots": {"hand_r": "open", "hand_l": "open"}, "front_of": _FR + _FL},
         "three-quarter": {"angles": {"upper_arm_r": 4, "forearm_r": -78, "upper_arm_l": 6, "forearm_l": -72, "head": -7, "torso": -2},
                           "slots": {"hand_r": "open", "hand_l": "open"}, "front_of": _FR}}},
     "lean_in": {"label": "Lean in", "views": {
-        "front": {"angles": {"head": 5}},
-        "three-quarter": {"angles": {"torso": 4, "head": 3, "upper_arm_r": -8, "forearm_r": -34}, "slots": {"hand_r": "open"}}}},
+        "front": {"angles": {"upper_arm_l": -40, "forearm_l": -45}, "slots": {"hand_l": "open"}},
+        "three-quarter": {"angles": {"torso": 4, "upper_arm_r": -8, "forearm_r": -34}, "slots": {"hand_r": "open"}}}},
     "think": {"label": "Think (hand to chin)", "views": {
-        "front": {"angles": {"upper_arm_l": 14, "forearm_l": 150, "head": 3}, "slots": {"hand_l": "fist"}, "front_of": _FL},
-        "three-quarter": {"angles": {"upper_arm_r": -14, "forearm_r": -148, "head": 4}, "slots": {"hand_r": "fist"}, "front_of": _FR}}},
+        "front": {"angles": {"upper_arm_l": 14, "forearm_l": 150}, "slots": {"hand_l": "fist"}, "front_of": _FL},
+        "three-quarter": {"angles": {"upper_arm_r": -14, "forearm_r": -148}, "slots": {"hand_r": "fist"}, "front_of": _FR}}},
     "both_up": {"label": "Both hands up (whoa)", "views": {
-        "front": {"angles": {"upper_arm_r": 55, "forearm_r": 70, "upper_arm_l": -55, "forearm_l": -70, "head": -2},
+        "front": {"angles": {"upper_arm_r": 55, "forearm_r": 70, "upper_arm_l": -55, "forearm_l": -70},
                   "slots": {"hand_r": "open", "hand_l": "open"}, "front_of": _FR + _FL},
         "three-quarter": {"angles": {"upper_arm_r": -62, "forearm_r": -72, "upper_arm_l": -55, "forearm_l": -70, "torso": -3, "head": -3},
                           "slots": {"hand_r": "open", "hand_l": "open"}, "front_of": _FR}}},
