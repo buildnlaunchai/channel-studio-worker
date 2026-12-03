@@ -67,11 +67,9 @@ class NormaliseTest(unittest.TestCase):
         after = ratios(out)
         lo, hi = autorig.ARM_BAND
         self.assertTrue(lo <= after["arm"] <= hi, after)                  # at rest the wrist is near the hip line
-        # 4 Dec 2026: Rico's hands kept the arm's scale (0.66 of his face); they now come down to the body's size
-        self.assertLess(rep["scales"]["hand"], rep["scales"]["arm"])
+        self.assertEqual(rep["scales"]["hand"], rep["scales"]["arm"])     # the hands stay with the arm (inside the face band)
         lo, hi = autorig.HAND_FACE_BAND
-        self.assertTrue(lo - 0.01 <= after["hand_face"] <= hi, after)     # a hand well under the face
-        self.assertLessEqual(rep["ratios"]["hand/shoulder-hip"], autorig.HAND_BODY_MAX + 0.01, rep["ratios"])
+        self.assertTrue(lo <= after["hand_face"] <= hi, after)            # a hand well under the face
         self.assertLessEqual(after["cuff"], autorig.CUFF_MAX, after)
         for p in ("head-front", "torso-front", "hips", "thigh", "shin-front", "eye-open", "mouth-a"):
             self.assertIs(out[p], pieces[p], p)                           # the body and the face never change

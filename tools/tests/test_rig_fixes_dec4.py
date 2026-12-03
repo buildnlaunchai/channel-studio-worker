@@ -3,8 +3,7 @@
 1. The neck: a neck drawn on the torso inside a hood or a high collar (the hood rises as high as the neck in
    three-quarter) was not found, so the rig fell back to a head with its own neck sunk behind the collar.
 2. The legs: facing us they stood glued together; now each thigh splays out a little (the shin back upright).
-3. The hands: smaller, and capped by the body as well as the face (see test_hands_brows).
-4. The palms: every hand piece is the right hand; ChatGPT's open hand is a left hand (its thumb on the right of
+3. The palms: every hand piece is the right hand; ChatGPT's open hand is a left hand (its thumb on the right of
    the picture), so a raised palm showed its thumb on the wrong side. Palm hands drawn that way are mirrored.
 
 Needs numpy and scipy (Pillow for the stand-in sheet); no Remotion."""
@@ -87,7 +86,6 @@ class PalmHands(unittest.TestCase):
         for p in (ps.prompt("Lena"), ps.extras_prompt("Lena")):
             self.assertIn("RIGHT hand", p)
             self.assertIn("THUMB on the LEFT", p)
-        self.assertIn("HAND SIZE", ps.prompt("Lena"))
 
 
 class BuiltRico(unittest.TestCase):
@@ -105,11 +103,8 @@ class BuiltRico(unittest.TestCase):
     def bone(self, view, bid):
         return next(b for b in self.rig["views"][view]["bones"] if b["id"] == bid)
 
-    def test_the_palm_was_mirrored_and_the_hands_fit_the_body(self):
+    def test_the_palm_was_mirrored(self):
         self.assertIn("hand-open", self.build["cut"]["hands_mirrored"])
-        r = self.build["proportions"]["ratios"]
-        self.assertLessEqual(r["hand/shoulder-hip"], autorig.HAND_BODY_MAX + 0.01, r)
-        self.assertLessEqual(r["hand/face"], autorig.HAND_FACE_BAND[1] + 0.01, r)
 
     def test_facing_us_the_legs_stand_apart_with_the_feet_flat(self):
         lean = autorig._axis(self.build["parts"]["thigh"]["joints"]["top"], self.build["parts"]["thigh"]["joints"]["bottom"])

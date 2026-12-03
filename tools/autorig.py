@@ -868,14 +868,9 @@ ARM_TARGET = 1.0
 # Hands: their size comes from the FACE, never from how big ChatGPT drew them (it draws hands about head size)
 # nor from the arm's scale or the head's crown (curly hair or a bald dome make crown → chin vary by a third).
 # The face's height (hairline → chin) is twice the eyes → chin distance (the eyes sit halfway down a face).
-# 4 Dec 2026 (Snowy Studio: "the hands always come out too big, they must fit the body"): a smaller band, and a cap from
-# the body as well (wrist → fingertips over the shoulder → hip line, as a real hand is about a third of it); the
-# smaller of the two wins. Rico was 0.66 of his face (left as drawn before), now brought down; Desmond 0.60 stays.
-HAND_FACE_BAND = (0.48, 0.62)  # a hand (wrist → fingertips) over the face's height
-HAND_FACE_TARGET = 0.56        # a hand outside the band is brought to this (live Ilya Fenwick was 1.16, Gus Pellerin 1.13)
-HAND_BODY_MAX = 0.37           # and never longer than this share of the shoulder → hip line (Rico, Victor 0.42)
-HAND_BODY_TARGET = 0.35        # (brought to this when it is)
-HAND_POSE_MAX = 0.9            # and no hand pose (an open palm's spread fingers too) is longer or wider than this share of the face
+HAND_FACE_BAND = (0.58, 0.8)  # a hand (wrist → fingertips) over the face's height; Rico 0.66, Desmond 0.60 (left as they are)
+HAND_FACE_TARGET = 0.7        # a hand outside the band is brought to this (live Ilya Fenwick was 1.16, Gus Pellerin 1.13)
+HAND_POSE_MAX = 1.05          # and no hand pose (an open palm's spread fingers too) is longer or wider than this share of the face
 FACE_OF_HEAD = (0.45, 0.85)   # the face's height is kept inside this share of crown → chin (a face search gone wrong)
 FACE_OF_HEAD_DEFAULT = 0.65   # no face found: this share of crown → chin
 CUFF_MAX = 1.3            # a hand's wrist at most this much wider than its sleeve's cuff (Rico 0.8, Desmond 1.28 as drawn):
@@ -1015,8 +1010,6 @@ def normalise(pieces):
     s_hand = s_arm
     if not HAND_FACE_BAND[0] <= pr["hand"] * s_hand / face <= HAND_FACE_BAND[1]:
         s_hand = HAND_FACE_TARGET * face / pr["hand"]
-    if pr["hand"] * s_hand / pr["shoulder_hip"] > HAND_BODY_MAX:           # the body is the other measure (the smaller wins)
-        s_hand = min(s_hand, HAND_BODY_TARGET * pr["shoulder_hip"] / pr["hand"])
     wrist_cuff = (pr["wrist"] * s_hand) / max(pr["cuff"] * s_arm, 1e-6)
     s_across = max(CUFF_SQUEEZE_MIN, CUFF_MAX / wrist_cuff) if wrist_cuff > CUFF_MAX else 1.0
     s_leg = _into(pr["leg"] / pr["torso"], LEG_BAND, LEG_TARGET)
@@ -1046,7 +1039,6 @@ def normalise(pieces):
               "ratios": {"arm/shoulder-hip": round(after["arm"] / after["shoulder_hip"], 3),
                          "hand/head": round(after["hand"] / after["head"], 3),
                          "hand/face": round(after["hand"] / max(after["face"], 1e-6), 3),
-                         "hand/shoulder-hip": round(after["hand"] / after["shoulder_hip"], 3),
                          "wrist/cuff": round(after["wrist"] / max(after["cuff"], 1e-6), 3),
                          "leg/torso": round(after["leg"] / after["torso"], 3)}}
     return out, report

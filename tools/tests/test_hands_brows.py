@@ -98,19 +98,14 @@ class Built:
 class HandsFromTheFace(unittest.TestCase):
     """normalise(): a hand's length is set from the face, never the sheet."""
 
-    def test_desmond_keeps_his_hands_and_rico_s_come_to_the_body(self):
-        # Desmond's small hands stay exactly as drawn. 4 Dec 2026 (Snowy Studio: "the hands always come out too big"):
-        # Rico's were kept at his arm's scale (0.66 of his face, 0.42 of his shoulder -> hip line); now brought down
-        _, rep = autorig.normalise(cut(DESMOND))
-        self.assertEqual(rep["scales"], {"arm": 1.0, "hand": 1.0, "leg": 1.0})
-        for path, arm in ((RICO_V8, 0.5453), (RICO_V1, 0.6483)):
+    def test_rico_and_desmond_keep_their_hands(self):
+        # Rico's hands came out right: they stay exactly as they were (with his arm's scale); Desmond's too (as drawn)
+        for path, arm in ((RICO_V8, 0.5453), (RICO_V1, 0.6483), (DESMOND, 1.0)):
             with self.subTest(os.path.basename(path)):
                 _, rep = autorig.normalise(cut(path))
                 self.assertAlmostEqual(rep["scales"]["arm"], arm, delta=0.002)
-                self.assertLess(rep["scales"]["hand"], 0.9 * rep["scales"]["arm"])
-                r = rep["ratios"]
-                self.assertTrue(autorig.HAND_FACE_BAND[0] - 0.01 <= r["hand/face"] <= autorig.HAND_FACE_TARGET + 0.01, r)
-                self.assertLessEqual(r["hand/shoulder-hip"], autorig.HAND_BODY_MAX + 0.01, r)
+                self.assertEqual(rep["scales"]["hand"], rep["scales"]["arm"])
+                self.assertNotIn("hand_poses", rep["scales"])
                 self.assertNotIn("hand_across", rep["scales"])
 
     def test_fenwick_and_gus_hands_come_to_the_face(self):
@@ -121,10 +116,7 @@ class HandsFromTheFace(unittest.TestCase):
                 self.assertGreater(pr["hand"] / pr["face"], 1.0)                 # drawn bigger than the face (as live)
                 self.assertLess(pr["hand"] / pr["head"], autorig.ARM_BAND[1])      # the old crown rule let it through
                 out, rep = autorig.normalise(pieces)
-                # at most the face's target, less when the body says so (the smaller wins)
-                r = rep["ratios"]
-                self.assertTrue(autorig.HAND_FACE_BAND[0] - 0.01 <= r["hand/face"] <= autorig.HAND_FACE_TARGET + 0.01, r)
-                self.assertLessEqual(r["hand/shoulder-hip"], autorig.HAND_BODY_MAX + 0.01, r)
+                self.assertAlmostEqual(rep["ratios"]["hand/face"], autorig.HAND_FACE_TARGET, delta=0.01)
                 face = rep["after"]["face"]
                 for p in (f"hand-{s}" for s in autorig.HAND_STATES):
                     self.assertLessEqual(autorig._hand_box(out[p]) / face, autorig.HAND_POSE_MAX + 0.02, p)
@@ -149,10 +141,8 @@ class HandsFromTheFace(unittest.TestCase):
 
     def test_a_glove_flared_wider_than_its_sleeve_is_narrowed_across_only(self):
         out, rep = autorig.normalise(cut(GUS))
-        self.assertTrue(autorig.CUFF_SQUEEZE_MIN <= rep["scales"]["hand_across"] < 1.0, rep["scales"])
-        self.assertLessEqual(rep["ratios"]["wrist/cuff"], autorig.CUFF_MAX + 0.02, rep["ratios"])
-        # its length is the hand's scale only (narrowed across, never shortened)
-        self.assertAlmostEqual(rep["after"]["hand"], rep["measured"]["hand"] * rep["scales"]["hand"], delta=1.5)
+        self.assertEqual(rep["scales"]["hand_across"], autorig.CUFF_SQUEEZE_MIN)
+        self.assertAlmostEqual(rep["ratios"]["hand/face"], autorig.HAND_FACE_TARGET, delta=0.01)   # its length kept
 
 
 class BuiltHands(unittest.TestCase):
@@ -179,10 +169,10 @@ class BuiltHands(unittest.TestCase):
         return b
 
     def test_fenwick(self):
-        self.check(FENWICK, "fenwick")
+        self.check(FENWICK, "fenwick", autorig.HAND_FACE_TARGET)
 
     def test_gus(self):
-        self.check(GUS, "gus")
+        self.check(GUS, "gus", autorig.HAND_FACE_TARGET)
 
     def test_rico_and_desmond(self):
         self.check(RICO_V8, "rico")
