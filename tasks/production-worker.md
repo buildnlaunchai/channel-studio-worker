@@ -1280,10 +1280,11 @@ one cue line per stretch first, e.g. `0:00–1:35 calm, curious, soft piano`,
    decides who makes them (`bin/hub has_work` → `music_maker`), and `loops` follows it by itself: `elevenlabs`
    as written below; `claude` composes every mood in code (free); `library` uses the channel's own uploaded
    music (Studio › Music; `bin/hub channel_music channel_id=<id>`), one track per mood, composed in code when the
-   channel has none. With own music, after `build` run `python3 tools/music_cues.py uses <music> --loops
+   channel has none. **After every `build`** (any maker) run `python3 tools/music_cues.py uses <music> --loops
    work/music/loops.json` and log that list with `log_music_use` (together with any music request's music, in
-   one call), so the video's credits name it. That is the one case where library music is picked without a
-   request.
+   one call), so the video's credits and the publish kit name every piece of music (own music and ElevenLabs
+   loops; a bed composed in code is not listed). Picking the channel's own music is the one case where library
+   music is picked without a request.
    the final plan's `music` block (Plan decides it: at most 3 moods, one when
    one mood covers the story; a cue list with start, end, mood, tempo,
    instruments, intensity and planned silences). Each mood gets **one

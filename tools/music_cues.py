@@ -378,11 +378,14 @@ def pick_own(own, track, used):
 
 
 def own_uses(music, loops):
-    """log_music_use's list for the channel's own music: each track's sound with the cues' time ranges."""
+    """log_music_use's list: every piece of music that is a Sound library sound (the channel's own music, an ElevenLabs
+    loop from the library or one made now), each with the cues' time ranges, so the video's credits and the publish
+    kit name it (3 Dec 2026: only own music was logged, so no video had music credits). A bed composed in code has
+    no sound and is not listed."""
     out = {}
     for c in music.get("cues") or []:
         lp = (loops or {}).get(c.get("track")) or {}
-        if lp.get("source") == "own" and lp.get("sound_id"):
+        if lp.get("source") in ("own", "library", "elevenlabs") and lp.get("sound_id"):
             out.setdefault(str(lp["sound_id"]), []).append({"start_s": round(float(c["start_s"]), 2), "end_s": round(float(c["end_s"]), 2)})
     return [{"sound_id": k, "ranges": v} for k, v in out.items()]
 

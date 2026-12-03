@@ -51,3 +51,11 @@ class MusicModes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ElevenLabsLoopsAreLogged(unittest.TestCase):
+    def test_elevenlabs_and_library_loops_are_listed_composed_beds_are_not(self):
+        """3 Dec 2026: ElevenLabs loops were never logged, so no video had music credits."""
+        music = {"cues": [{"track": "T1", "start_s": 0, "end_s": 20}, {"track": "T2", "start_s": 20, "end_s": 40}, {"track": "T3", "start_s": 40, "end_s": 60}]}
+        loops = {"T1": {"source": "elevenlabs", "sound_id": "e1"}, "T2": {"source": "library", "sound_id": "l2"}, "T3": {"source": "composed", "sound_id": None}}
+        self.assertEqual(sorted(u["sound_id"] for u in mc.own_uses(music, loops)), ["e1", "l2"])
