@@ -119,7 +119,8 @@ Everything below still applies; the note decides these four things (it wins over
   `<DepthFinish>`). Off: as before.
 - **Snowy Studio first** (`CLAUDE.md` › Snowy Studio: the Guide is direction, not a cage): the Guide's
   Look is followed and the rest of it is direction. Channels in `bin/hub has_work` →
-  `claude_draws_characters`: draw every person yourself in code in the Guide's Look and skip the
+  `claude_draws_characters`: draw every person yourself in code in the Guide's Look (and the channel's accepted
+  Character style first: `bin/hub character_style_get channel_id=<id>`, CLAUDE.md › Character style) and skip the
   On screen item below. Never a video with nobody on screen because the cast is empty or voice-only.
 - **On screen** (contract 25): `python3 tools/characters.py fetch
   <channel_id> --guide $W/episode.json --out $W/characters.json`; every

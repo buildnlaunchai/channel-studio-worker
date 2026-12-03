@@ -23,6 +23,7 @@ ROUTES = {
     "studio_ref": "tasks/reference-analyze.md",    # contract 21 (§3.12): a Studio reference video
     "studio_session": "tasks/studio-session.md",   # contract 21 (§3.12): Claude joins the Studio chat
     "studio_sample": "tasks/studio-sample.md",     # contract 23 (§3.14): a ~30 s test clip of the Guide
+    "character_style": "tasks/character-style.md", # 052 (3 Dec 2026): draw a Character style sheet from a person's pictures
     "character_build": "tasks/character-build.md", # contract 28 (§3.19): a New character build (upload, openai, library; Freestyle removed 3 Dec 2026)
 }
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"

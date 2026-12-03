@@ -498,8 +498,10 @@ characters, palette and fonts never change.
 
 **Snowy Studio, 3 Dec 2026: who draws the people** (`CLAUDE.md` › Snowy Studio, 3 Dec 2026 wins over the rest of
 this section). `bin/hub has_work` → `claude_draws_characters` lists the **Only Claude** channels: skip this whole
-section, fetch no rigs, and draw every person yourself in code (the Guide's instructions on how they look, else your
-own design from the story; one design per person in every scene; walks, gestures, faces, a mouth on their lines).
+section, fetch no rigs, and draw every person yourself in code (the channel's accepted Character style first:
+`bin/hub character_style_get channel_id=<id>`, CLAUDE.md › Character style; else the Guide's instructions on how they
+look, else your own design from the story; one design per person in every scene; walks, gestures, faces, a mouth on
+their lines). People you draw on a Cast + Repertory + Claude channel (`appearance: new`) follow the style too.
 Every other channel is **Cast + Repertory + Claude**: the cast member who IS the person (with the rig), else the
 Repertory's role match, else the NEAREST Repertory character (`tools/repertory.py plan`, `nearest: true`), else you
 draw them in code (`appearance: new`) matching the cast's drawing. Never the nearest cast member (a cast member plays

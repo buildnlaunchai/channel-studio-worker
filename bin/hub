@@ -128,6 +128,11 @@ TOOLS = {
     "log_skill_use": "episode_id skill_id [scene_ids=[\"S1\", …]]",
     # contract 21: Reference Studio (docs/WORKER_CONTRACT.md §3.12); contract 22: progress and cancel (§3.13)
     "get_guide": "channel_id  (the channel's current Studio Guide and references)",
+    "character_style_claim": "style_id  (052: a Character style job; answers claim_id, the style (refs, takes, change_note) and based_on; tasks/character-style.md)",
+    "character_style_progress": "style_id claim_id text  (what Claude is doing, shown on the card; answers stop)",
+    "character_style_save": "style_id claim_id spec={summary, traits, palette, svg} sheet_url  (the drawn style sheet)",
+    "character_style_fail": "style_id claim_id error  (a plain reason)",
+    "character_style_get": "channel_id  (the channel's accepted Character style, or null: Claude designs from the story)",
     "reference_claim": "reference_id [session_url=https://…]  (answers reference.claim_id: send it with reference_progress and reference_save_analysis)",
     "reference_progress": "reference_id claim_id step=downloading|measuring_cuts|sampling_frames|measuring_hook|measuring_sound|writing_analysis percent=0-100 [detail=…]  (stop: true → delete your copies, save nothing, finish; best: tools/progress.py)",
     "reference_save_analysis": "reference_id status=analyzed|failed claim_id [analysis={…}] [summary=…] [error=…]  (best: @file.json)",
@@ -226,6 +231,8 @@ WRITE_TOOLS = {
     "save_lessons",
     # v45 (repertory_ideas is a read)
     "repertory_ideas_add", "repertory_demand", "repertory_usage",
+    # 052 (character_style_progress is safe to repeat; character_style_get is a read)
+    "character_style_claim", "character_style_save", "character_style_fail",
 }
 RETRY_WAITS_S = [2, 4, 8, 15, 30, 60]
 RETRY_HTTP = {502, 503, 504}

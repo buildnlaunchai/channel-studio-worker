@@ -40,6 +40,14 @@ the "Only Claude" channels; every other channel is "Cast + Repertory + Claude"):
    never a random extra in another). The same person keeps one character in every scene, and one character never
    plays two people in one video.
 
+**Character style (052).** A channel may have an accepted **Character style** (a person's pictures → a written
+style and a sheet of four people Claude drew in code, accepted in Guide › People). `bin/hub character_style_get
+channel_id=<id>` (a sample's brief has it as `character_style`). When there is one, **every person you draw** for that
+channel (Only Claude, and rule d below) follows it exactly: `spec.traits`, `spec.palette`, `spec.rules`, and `spec.svg`
+(the accepted sheet's code: reuse its body-part groups as the model for new people). New people, same style; never
+redraw the sheet's four as the video's cast unless the story is about them. None → design from the Guide and the story.
+A `character_style <uuid>` job is `tasks/character-style.md`.
+
 **Claude never builds a rig.** No Freestyle, no character drafts, no proposals, no "smart main characters", no
 OpenAI character pictures from a run (`tools/freestyle.py` and `tools/main_characters.py` are deleted;
 `character_build.py draft`, `characters.py propose|family`, `bin/hub character_draft | character_propose |

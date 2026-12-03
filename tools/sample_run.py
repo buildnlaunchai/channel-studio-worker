@@ -161,6 +161,14 @@ class Runner:
                               "--out", self.path("characters.json")), capture_output=True, text=True)
         if cast.returncode != 0:
             self.log("characters.py fetch failed: the clip has silhouettes or no one on screen")
+        # 052: the channel's accepted Character style (every person Claude draws follows it); none = design from the story
+        style = None
+        try:
+            style = self.hub_fn("character_style_get", {"channel_id": st["channel"]})
+        except Exception as e:  # noqa: BLE001 - an older Hub: no style
+            self.log(f"character_style_get: {e}")
+        with open(self.path("character_style.json"), "w", encoding="utf-8") as fh:
+            json.dump(style, fh, indent=1)
         import toolchain
         import depth_look
         st["can_3d"] = toolchain.can_3d(claim)
@@ -177,11 +185,16 @@ class Runner:
                              "<DepthFinish> (pipeline/motion/README.md › Look: 2.5D Depth)."}
                    if st["look_depth"] else {}),
                 "places": self._places(st["channel"], st.get("options")),
+                "character_style": (f"Character style v{style.get('version')} is accepted for this channel: every person YOU draw "
+                                    "follows it exactly ($W/character_style.json: spec.summary, traits, palette, rules, and spec.svg "
+                                    "= the accepted sheet's drawing code; reuse its body-part groups as your model). New people, same style."
+                                    if isinstance(style, dict) and style.get("spec") else
+                                    "No Character style for this channel: design the people from the Guide's Look and the story."),
                 "review_passes": BEST_PASSES if st["quality"] == "best" else FAST_PASSES,
                 "checks": "Before render: `python3 tools/shot_check.py $W/build/shots.json --stills <review dir>` must pass "
                           "(CLAUDE.md › Snowy Studio, 3 Dec 2026: shot sizes, the main person up close, people facing who "
                           "they talk to, no empty or washed-out frames, props in hands).",
-                "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"),
+                "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"), "character_style": self.path("character_style.json"),
                           "characters": self.path("characters.json"), "script": self.path("script.md"),
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
 
