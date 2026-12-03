@@ -192,6 +192,8 @@ export type Puppet = {
     body?: { turn?: number; dx?: number; dy?: number };
     /** a pose that holds: no idle sway and no talk gestures (breathing stays) */
     still?: boolean;
+    /** how much of the pose (0-1; default 1): a puppet move eases in and out with it */
+    weight?: number;
 };
 
 export class RigError extends Error {}
@@ -2295,14 +2297,15 @@ export const rigFrameState = (m: RigManifest, opts: {
     }
     // 4 Dec 2026: the video's own pose (Puppet): angles, the whole body turned and moved, then the hands and feet on
     // their points (two-bone IK from the shoulder or the hip, after everything above has moved)
-    if (pup && rig.views[view]) {
+    if (pup && rig.views[view] && (pup.weight ?? 1) > 0) {
         const vb = rig.views[view];
         const rootId = (vb.bones.find((b) => !b.parent) || vb.bones[0]).id;
-        if (pup.body && pup.body.turn) add(rootId, pup.body.turn);
-        for (const [b, v] of Object.entries(pup.angles || {})) add(b, v);
-        if (pup.body) { dx += pup.body.dx || 0; dy += pup.body.dy || 0; }
-        if (pup.front && pup.front.length) front = [...front.filter((b) => !pup.front!.includes(b)), ...pup.front];
-        if (pup.states) Object.assign(states, pup.states);
+        const pw = Math.min(1, Math.max(0, pup.weight ?? 1));
+        if (pup.body && pup.body.turn) add(rootId, pup.body.turn * pw);
+        for (const [b, v] of Object.entries(pup.angles || {})) add(b, v * pw);
+        if (pup.body) { dx += (pup.body.dx || 0) * pw; dy += (pup.body.dy || 0) * pw; }
+        if (pup.front && pup.front.length && pw > 0.5) front = [...front.filter((b) => !pup.front!.includes(b)), ...pup.front];
+        if (pup.states && pw > 0.5) Object.assign(states, pup.states);
         for (const r of pup.reach || []) {
             const side = r.end.slice(-1);
             const hand = r.end.startsWith('hand');
@@ -2335,8 +2338,9 @@ export const rigFrameState = (m: RigManifest, opts: {
                 const near = solve();
                 solved = pick(near) ? near : pick(a1) ? a1 : pick(a2) ? a2 : near;
             }
-            angles[bones[0]] = solved[bones[0]];
-            angles[bones[1]] = solved[bones[1]];
+            // eased in and out: from the pose it had toward the solved one
+            angles[bones[0]] = (angles[bones[0]] ?? 0) + (solved[bones[0]] - (angles[bones[0]] ?? 0)) * pw;
+            angles[bones[1]] = (angles[bones[1]] ?? 0) + (solved[bones[1]] - (angles[bones[1]] ?? 0)) * pw;
         }
     }
     // a reach (two-bone IK): the pen tip stays on the clipboard, a hand rests on the hip, whatever the rest does
@@ -3362,8 +3366,11 @@ export type Move =
      *  long the change takes). */
     | { at: number; do: 'hold'; hold: HoldKind; prop?: string; hand?: Hand; frames?: number; surface?: number; from?: 'pocket' | 'other_hand'; other?: string;
         /** put_down: where on the stage it is set down (0-1; default in front of the figure). */
-        x?: number };
-export const MOVE_KINDS = ['place', 'enter', 'exit', 'walk_to', 'run_to', 'face', 'action', 'expression', 'hold'] as const;
+        x?: number }
+    /** 4 Dec 2026 (rig libraries): a puppet pose from PUPPET_RECIPES (aim_gun, shoot_gun, drive, ride_bike, sit, sleep)
+     *  for `frames`, its props drawn with it; `x` = where a ride ends (driving or cycling across); `puppet` adds to it. */
+    | { at: number; do: 'puppet'; recipe: string; frames?: number; x?: number; puppet?: Puppet };
+export const MOVE_KINDS = ['place', 'enter', 'exit', 'walk_to', 'run_to', 'face', 'action', 'expression', 'hold', 'puppet'] as const;
 
 /** A turn: the figure flips through its middle over this many frames (never a one-frame pop). */
 export const TURN_FRAMES = 6;
@@ -3401,7 +3408,8 @@ export type MotionSeg =
     | (SegBase & { kind: 'place'; x: number; face: Side; visible: boolean })
     | (SegBase & { kind: 'expression'; expression: string })
     | (SegBase & { kind: 'hold'; hold: HoldKind; prop?: string; hand: Hand; len: number; surface?: number; from?: 'pocket' | 'other_hand'; other?: string;
-        /** put_down: where (stage px). */ putX?: number });
+        /** put_down: where (stage px). */ putX?: number })
+    | (SegBase & { kind: 'puppet'; x: number; face: Side; recipe: string; puppet?: Puppet; x1?: number; view?: string });
 export type MotionPlan = {
     segs: MotionSeg[]; startX: number; startFace: Side; visibleAtStart: boolean;
     /** Rig libraries: the view at the start. */
@@ -3631,6 +3639,19 @@ export const planMoves = (moves: Move[], ctx: MotionContext): MotionPlan => {
                 t += len;
                 break;
             }
+            case 'puppet': {
+                const rec = PUPPET_RECIPES[mv.recipe];
+                if (!rig) throw new RigError(`move ${i + 1}: only a rig character takes a puppet pose (${m.name} is not a rig)`);
+                if (!rec) throw new RigError(`move ${i + 1}: no puppet recipe "${mv.recipe}" (one of ${Object.keys(PUPPET_RECIPES).join(', ')})`);
+                const len = Math.max(PUPPET_EASE * 2, Math.round(mv.frames ?? (PUPPET_DEFAULT_S * ctx.fps)));
+                const x1 = rec.travel && typeof mv.x === 'number' ? W * Math.min(1, Math.max(0, mv.x)) : x;
+                if (x1 !== x) face = x1 > x ? 'right' : 'left';
+                segs.push({ kind: 'puppet', start: t, end: t + len, move: i, x, face, recipe: mv.recipe, ...(mv.puppet ? { puppet: mv.puppet } : {}),
+                    ...(x1 !== x ? { x1 } : {}), ...(rec.side && sideView ? { view: sideView } : {}) });
+                x = x1;
+                t += len;
+                break;
+            }
             default:
                 throw new RigError(`move ${i + 1}: unknown move "${(mv as { do: string }).do}" (one of ${MOVE_KINDS.join(', ')})`);
         }
@@ -3654,6 +3675,8 @@ export type ActorState = {
     gaitPose?: GaitPose;
     /** Hub batch 3: what the hands hold (null: nothing). */
     hold: HoldState | null;
+    /** 4 Dec 2026: a puppet recipe this frame (its frame in the move, the move's length, how much of it: eased in and out). */
+    puppet?: { recipe: string; frame: number; len: number; weight: number; extra?: Puppet } | null;
 };
 
 /** Where the figure is and what it does at a frame. */
@@ -3667,8 +3690,19 @@ export const actorAt = (plan: MotionPlan, frame: number, height: number): ActorS
         const done = frame >= s.end;
         const f = frame - s.start;
         const len = Math.max(1, s.end - s.start);
-        st.turn = 1; st.gait = null; st.action = null; st.pose = null; st.lift = 0; st.lean = 0; st.squash = 1; st.gaitPose = undefined;
+        st.turn = 1; st.gait = null; st.action = null; st.pose = null; st.lift = 0; st.lean = 0; st.squash = 1; st.gaitPose = undefined; st.puppet = null;
         if (s.kind === 'place') { st.x = s.x; st.face = s.face; st.visible = s.visible; continue; }
+        if (s.kind === 'puppet') {
+            // 4 Dec 2026: a puppet recipe, eased in and out (PUPPET_EASE frames each way); a ride travels to x1
+            st.face = s.face;
+            if (done) { st.x = s.x1 ?? s.x; continue; }
+            const p = len > 1 ? f / (len - 1) : 1;
+            st.x = s.x1 !== undefined ? s.x + (s.x1 - s.x) * smooth01(Math.min(1, Math.max(0, (f - PUPPET_EASE) / Math.max(1, len - 2 * PUPPET_EASE)))) : s.x;
+            if (s.view) st.view = s.view;
+            const w = Math.min(smooth01(Math.min(1, (f + 1) / PUPPET_EASE)), smooth01(Math.min(1, (len - f) / PUPPET_EASE)));
+            st.puppet = { recipe: s.recipe, frame: f, len, weight: p >= 0 ? w : 0, ...(s.puppet ? { extra: s.puppet } : {}) };
+            continue;
+        }
         if (s.kind === 'expression') { st.expression = s.expression; continue; }
         if (s.kind === 'hold') {
             const prev = st.hold ? { kind: st.hold.kind, prop: st.hold.prop, hand: st.hold.hand, surface: st.hold.surface, other: st.hold.other } : null;
@@ -3742,6 +3776,238 @@ export const actorAt = (plan: MotionPlan, frame: number, height: number): ActorS
     return st;
 };
 
+// ---------------------------------------------------------------- puppet recipes (4 Dec 2026)
+//
+// What a story needs a rig character to DO with things: aim or shoot a pistol, drive a car, ride a bicycle, sit on a
+// chair, sleep in a bed. Each recipe is a Puppet pose (angles, hands and feet put on the prop's grips by two-bone IK,
+// the body moved or laid down) plus the prop itself, drawn in code in the figure's own units (an SVG with the figure's
+// viewBox, behind and in front of it). The props were drawn once around a template figure (Snowy Studio's Victor:
+// 816 units tall) and every rig gets them fitted to its own body: what the body sits on or lies in is scaled by its
+// height (about the hips and the ground), what the hands and feet touch is placed from its own shoulder and hips by
+// its own arm and leg (so a short-armed character still reaches the wheel). A plan names one in a puppet move.
+
+export type PuppetLandmarks = { ground: number; top: number; H: number; hip: Pt; shoulder: Pt; arm: number; leg: number; s: number };
+export type PuppetShot = { puppet: Puppet; back?: React.ReactNode; front?: React.ReactNode };
+export type PuppetRecipe = { label: string; side: boolean; travel: boolean; make: (L: PuppetLandmarks, f: number, fps: number) => PuppetShot };
+export const PUPPET_EASE = 8;
+export const PUPPET_DEFAULT_S = 3;
+const TPL = { hip: [0, 603.2] as Pt, shoulder: [-58, 426.8] as Pt, ground: 1000.4, H: 815.8, arm: 179.2, leg: 397.2 };
+const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const ptAdd = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]];
+const ptRot = (p: Pt, c: Pt, deg: number): Pt => {
+    const a = (deg * Math.PI) / 180, dx = p[0] - c[0], dy = p[1] - c[1];
+    return [c[0] + dx * Math.cos(a) - dy * Math.sin(a), c[1] + dx * Math.sin(a) + dy * Math.cos(a)];
+};
+
+/** A rig's body in its own units, for the recipes: the ground, its height, the hips, the near shoulder, arm and leg length. */
+export const puppetLandmarks = (m: RigManifest, parts: Record<string, string>, viewId?: string): PuppetLandmarks => {
+    const { rig } = rigOf(m, parts);
+    const view = viewId && rig.views[viewId] ? viewId : rigViewOf(rig, parts);
+    const vb = rig.views[view];
+    const P = rigPose(rig, view, { offset: [0, vb.shift || 0] });
+    const at = (b: string): Pt | null => (P[b] ? [P[b].frame[4], P[b].frame[5]] : null);
+    const fam = m.families[Object.keys(m.families)[0]];
+    const ground = fam.ground;
+    const top = fam.drawn ? fam.drawn[1] : fam.view[1];
+    const H = Math.max(1, ground - top);
+    const hip = at('pelvis') || [0, ground - 0.48 * H];
+    const sh = at('upper_arm_r') || [hip[0], hip[1] - 0.22 * H];
+    const el = at('forearm_r'), wr = at('hand_r');
+    const th = at('thigh_r') || hip, kn = at('shin_r');
+    const arm = el && wr ? dist(sh, el) + dist(el, wr) : 0.22 * H;
+    const leg = kn ? dist(th, kn) + Math.max(0, ground - kn[1]) : ground - hip[1];
+    return { ground, top, H, hip, shoulder: sh, arm, leg, s: H / TPL.H };
+};
+
+/** The template's points on this body: T = what it sits on (scaled by height about the hips and the ground),
+ *  A = what the hands touch (from the shoulder, by the arm), G = what the feet touch (from the hips, by the leg). */
+const fitter = (L: PuppetLandmarks) => ({
+    T: (p: Pt): Pt => [L.hip[0] + L.s * (p[0] - TPL.hip[0]), L.ground - L.s * (TPL.ground - p[1])],
+    A: (p: Pt, lift = 0): Pt => [L.shoulder[0] + (p[0] - TPL.shoulder[0]) * (L.arm / TPL.arm), L.shoulder[1] + lift + (p[1] - TPL.shoulder[1]) * (L.arm / TPL.arm)],
+    G: (p: Pt, lift = 0): Pt => [L.hip[0] + (p[0] - TPL.hip[0]) * (L.leg / TPL.leg), L.hip[1] + lift + (p[1] - TPL.hip[1]) * (L.leg / TPL.leg)],
+    k: L.s,
+});
+const pathOf = (pts: Pt[]) => 'M' + pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' L') + ' Z';
+
+/** A pistol held in both hands at the grip; `kick` (0-1) its recoil, `flash` (0-1, or -1) the muzzle flash. */
+const pistol = (L: PuppetLandmarks, f: number, shots: number[], fps: number): PuppetShot => {
+    const F = fitter(L);
+    let since = 1e9;
+    for (const t of shots) if (f >= t) since = f - t;
+    const kick = since < 2 ? since / 2 : since < 12 ? 1 - smooth01((since - 2) / 10) : 0;
+    const raise = smooth01(f / 18);
+    const G = ptAdd(F.A([150 - 30 * (1 - raise), 452 + 120 * (1 - raise)]), [-12 * kick * F.k, -6 * kick * F.k]);
+    const gp = (p: Pt): Pt => ptRot(ptAdd([p[0] * F.k, p[1] * F.k], G), G, -14 * kick);
+    const muzzle = gp([112, -34]);
+    const stroke = 4 * F.k;
+    const back = (
+        <g>
+            <path d={pathOf([[-14, -48], [112, -48], [112, -22], [-14, -22]].map((p) => gp(p as Pt)))} fill="#2B2D33" stroke="#111" strokeWidth={stroke} />
+            <path d={pathOf([[-6, -22], [18, -22], [10, 30], [-16, 28]].map((p) => gp(p as Pt)))} fill="#3A3027" stroke="#111" strokeWidth={stroke} />
+            <path d={pathOf([[0, -46], [100, -46], [100, -42], [0, -42]].map((p) => gp(p as Pt)))} fill="#5A5E68" />
+        </g>
+    );
+    const front = since < 2 ? (
+        <polygon points={[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const r = (i % 2 ? 14 : 46 - since * 10) * F.k; const a = (i / 8) * 2 * Math.PI;
+            return `${muzzle[0] + 22 * F.k + r * Math.cos(a)},${muzzle[1] + r * Math.sin(a) * 0.7}`; }).join(' ')} fill="#FFD34D" stroke="#FF8A1F" strokeWidth={stroke} />
+    ) : undefined;
+    void fps;
+    return {
+        puppet: { angles: { torso: 4 * raise - 2 * kick, head: 2 * raise - 3 * kick }, states: { hand_r: 'fist', hand_l: 'fist' },
+            reach: [{ end: 'hand_r', at: G }, { end: 'hand_l', at: ptAdd(G, [10 * F.k, 14 * F.k]) }], still: true },
+        back, front,
+    };
+};
+
+export const PUPPET_RECIPES: Record<string, PuppetRecipe> = {
+    aim_gun: { label: 'Aims a pistol with both hands', side: true, travel: false, make: (L, f, fps) => pistol(L, f, [], fps) },
+    shoot_gun: { label: 'Fires a pistol (a shot every second: recoil and a flash)', side: true, travel: false,
+        make: (L, f, fps) => pistol(L, f, Array.from({ length: 30 }, (_, i) => Math.round(fps * (1.1 + i))), fps) },
+    drive: { label: 'Drives a car (seen from its side), both hands on the wheel; with x it drives across', side: true, travel: true, make: (L, f) => {
+        const F = fitter(L);
+        const steer = 10 * Math.sin(f / 22) + 6 * Math.sin(f / 9);
+        const bump = 3 * Math.sin(f / 4.3) * Math.sin(f / 13) * F.k;
+        const dy = 45 * F.k + bump;
+        const W = F.A([172, 470], dy - 45 * (L.arm / TPL.arm));
+        const onRim = (deg: number): Pt => { const a = ((deg + steer) * Math.PI) / 180; return ptAdd(ptRot([10 * F.k * Math.cos(a), 62 * F.k * Math.sin(a)], [0, 0], -22), W); };
+        const T = (x: number, y: number) => F.T([x, y + bump / F.k]);
+        const P = (pts: Array<[number, number]>) => pts.map(([x, y]) => T(x, y).map((v) => v.toFixed(1)).join(' '));
+        const body = `M ${P([[-430, 660]])} Q ${P([[-440, 560], [-380, 520]]).join(' ')} L ${P([[-260, 510]])} Q ${P([[-190, 250], [-40, 236]]).join(' ')} L ${P([[250, 236]])}
+            Q ${P([[330, 240], [380, 500]]).join(' ')} L ${P([[520, 520]])} Q ${P([[570, 540], [566, 660]]).join(' ')} L ${P([[566, 900]])} L ${P([[-430, 900]])} Z
+            M ${P([[-190, 510]])} Q ${P([[-150, 300], [-30, 280]]).join(' ')} L ${P([[240, 280]])} Q ${P([[300, 290], [330, 505]]).join(' ')} Z`;
+        const wheel = (cx: number) => { const c = T(cx, 915); return (
+            <g transform={`rotate(${f * 14} ${c[0]} ${c[1]})`}>
+                <circle cx={c[0]} cy={c[1]} r={82 * F.k} fill="#1c1c20" /><circle cx={c[0]} cy={c[1]} r={40 * F.k} fill="#9aa0aa" />
+                {[0, 1, 2, 3, 4].map((i) => <line key={i} x1={c[0]} y1={c[1]} x2={c[0] + 38 * F.k * Math.cos((i * 2 * Math.PI) / 5)} y2={c[1] + 38 * F.k * Math.sin((i * 2 * Math.PI) / 5)} stroke="#555" strokeWidth={8 * F.k} />)}
+            </g>); };
+        const seat = T(-150, 675), seatTop = T(-120, 405);
+        return {
+            puppet: { angles: { thigh_r: -84, thigh_l: -84, shin_r: 78, shin_l: 78, torso: -7, head: 5 + steer * 0.15 },
+                states: { hand_r: 'fist', hand_l: 'fist' }, reach: [{ end: 'hand_r', at: onRim(-70) }, { end: 'hand_l', at: onRim(-120) }],
+                body: { dy }, still: true },
+            back: (
+                <g>
+                    <path d={`M ${seat[0]} ${seat[1] + 10 * F.k} L ${seatTop[0]} ${seatTop[1]} L ${seatTop[0] + 36 * F.k} ${seatTop[1] - 8 * F.k} L ${seatTop[0] + 50 * F.k} ${seat[1] + 18 * F.k} Z`}
+                        fill="#5b3a2a" stroke="#2a1a12" strokeWidth={5 * F.k} />
+                    <rect x={seat[0]} y={seat[1]} width={230 * F.k} height={50 * F.k} rx={14 * F.k} fill="#5b3a2a" stroke="#2a1a12" strokeWidth={5 * F.k} />
+                    <line x1={W[0] + 10 * F.k} y1={W[1] + 10 * F.k} x2={W[0] + 90 * F.k} y2={W[1] + 60 * F.k} stroke="#222" strokeWidth={14 * F.k} />
+                    <ellipse cx={W[0]} cy={W[1]} rx={12 * F.k} ry={64 * F.k} transform={`rotate(-22 ${W[0]} ${W[1]})`} fill="none" stroke="#1d1d22" strokeWidth={14 * F.k} />
+                </g>
+            ),
+            front: (
+                <g>
+                    <path d={body} fill="#c0392b" fillRule="evenodd" stroke="#4a1410" strokeWidth={6 * F.k} />
+                    {wheel(-270)}{wheel(390)}
+                </g>
+            ),
+        };
+    } },
+    ride_bike: { label: 'Rides a bicycle, hands on the bar, feet on turning pedals; with x it rides across', side: true, travel: true, make: (L, f, fps) => {
+        const F = fitter(L);
+        const th = (f / fps) * 2 * Math.PI * 1.1;
+        const C = F.G([52, 872]), R = 46 * (L.leg / TPL.leg);
+        const pedal = (k: number): Pt => [C[0] + R * Math.cos(th + k * Math.PI), C[1] + R * Math.sin(th + k * Math.PI)];
+        const Hb = F.A([176, 512]);
+        const wheelR = Math.max(40 * F.k, C[1] < L.ground ? L.ground - C[1] : 128 * F.k);
+        const rear: Pt = [C[0] - 302 * F.k, L.ground - wheelR], frontW: Pt = [C[0] + 278 * F.k, L.ground - wheelR];
+        const seat: Pt = [L.hip[0] - 10 * F.k, L.hip[1] + 30 * F.k];
+        const wheel = (c: Pt) => (
+            <g>
+                <circle cx={c[0]} cy={c[1]} r={wheelR} fill="none" stroke="#1d1d22" strokeWidth={14 * F.k} />
+                <g transform={`rotate(${(f * 18) % 360} ${c[0]} ${c[1]})`}>
+                    {Array.from({ length: 12 }, (_, i) => <line key={i} x1={c[0]} y1={c[1]} x2={c[0] + wheelR * 0.95 * Math.cos((i * Math.PI) / 6)} y2={c[1] + wheelR * 0.95 * Math.sin((i * Math.PI) / 6)} stroke="#9aa0aa" strokeWidth={3 * F.k} />)}
+                </g>
+            </g>
+        );
+        const frameCol = '#1f7a5c', sw = 16 * F.k;
+        return {
+            puppet: { angles: { torso: 22, head: -14 }, states: { hand_r: 'fist', hand_l: 'fist' },
+                reach: [{ end: 'hand_r', at: Hb }, { end: 'hand_l', at: ptAdd(Hb, [8 * F.k, 4 * F.k]) }, { end: 'foot_r', at: pedal(0) }, { end: 'foot_l', at: pedal(1) }],
+                body: { dy: 4 * Math.sin(2 * th) * F.k * 0.3 }, still: true },
+            back: (
+                <g>
+                    {wheel(rear)}{wheel(frontW)}
+                    <path d={`M ${rear[0]} ${rear[1]} L ${C[0]} ${C[1]} L ${Hb[0] + 60 * F.k} ${Hb[1] + 120 * F.k} L ${seat[0]} ${seat[1] + 40 * F.k} Z M ${seat[0]} ${seat[1] + 40 * F.k} L ${rear[0]} ${rear[1]}`}
+                        fill="none" stroke={frameCol} strokeWidth={sw} strokeLinejoin="round" />
+                    <path d={`M ${Hb[0] + 60 * F.k} ${Hb[1] + 120 * F.k} L ${frontW[0]} ${frontW[1]} M ${Hb[0] + 60 * F.k} ${Hb[1] + 120 * F.k} L ${Hb[0] + 50 * F.k} ${Hb[1] + 40 * F.k} L ${Hb[0]} ${Hb[1] + 20 * F.k}`}
+                        fill="none" stroke={frameCol} strokeWidth={sw} strokeLinecap="round" />
+                    <path d={`M ${seat[0] - 56 * F.k} ${seat[1]} Q ${seat[0]} ${seat[1] - 16 * F.k} ${seat[0] + 54 * F.k} ${seat[1] + 2 * F.k} L ${seat[0] + 50 * F.k} ${seat[1] + 18 * F.k} Q ${seat[0]} ${seat[1] + 10 * F.k} ${seat[0] - 52 * F.k} ${seat[1] + 18 * F.k} Z`} fill="#2a2a2a" />
+                    <line x1={C[0]} y1={C[1]} x2={pedal(1)[0]} y2={pedal(1)[1]} stroke="#666" strokeWidth={10 * F.k} />
+                    <rect x={pedal(1)[0] - 20 * F.k} y={pedal(1)[1] - 5 * F.k} width={40 * F.k} height={10 * F.k} rx={3 * F.k} fill="#444" />
+                </g>
+            ),
+            front: (
+                <g>
+                    <circle cx={C[0]} cy={C[1]} r={22 * F.k} fill="#777" stroke="#333" strokeWidth={4 * F.k} />
+                    <line x1={C[0]} y1={C[1]} x2={pedal(0)[0]} y2={pedal(0)[1]} stroke="#888" strokeWidth={12 * F.k} strokeLinecap="round" />
+                    <rect x={pedal(0)[0] - 22 * F.k} y={pedal(0)[1] - 6 * F.k} width={44 * F.k} height={12 * F.k} rx={3 * F.k} fill="#555" />
+                </g>
+            ),
+        };
+    } },
+    sit: { label: 'Sits on a chair (side view)', side: true, travel: false, make: (L) => {
+        const F = fitter(L);
+        const dy = 45 * F.k;
+        const seatY = L.hip[1] + dy + 0.06 * L.H, x0 = L.hip[0] - 0.16 * L.H, x1 = L.hip[0] + 0.2 * L.H;
+        const leg = (x: number) => <rect x={x} y={seatY} width={0.022 * L.H} height={L.ground - seatY} fill="#7a5233" stroke="#3b2616" strokeWidth={3 * F.k} />;
+        return {
+            puppet: { angles: { thigh_r: -84, thigh_l: -84, shin_r: 82, shin_l: 82, torso: -3 }, body: { dy } },
+            back: (
+                <g>
+                    <rect x={x0 - 0.02 * L.H} y={seatY - 0.42 * L.H} width={0.03 * L.H} height={0.42 * L.H + (L.ground - seatY)} rx={4 * F.k} fill="#8b5e3c" stroke="#3b2616" strokeWidth={4 * F.k} />
+                    {leg(x1 - 0.022 * L.H)}
+                    <rect x={x0} y={seatY} width={x1 - x0} height={0.035 * L.H} rx={6 * F.k} fill="#a06d45" stroke="#3b2616" strokeWidth={4 * F.k} />
+                </g>
+            ),
+            front: <g>{leg(x0 + 0.02 * L.H)}</g>,
+        };
+    } },
+    sleep: { label: 'Asleep in bed, lying on the back, eyes shut, slow breathing', side: true, travel: false, make: (L, f, fps) => {
+        const F = fitter(L);
+        const br = Math.sin(((f / fps) * 2 * Math.PI) / 4.2);
+        const T = (x: number, y: number) => F.T([x, y]);
+        const [hx, hy] = T(-640, 430), [mx, my] = T(-620, 700), [px, py] = T(-560, 628);
+        const zs = [0, 1, 2].map((i) => { const t = ((f / fps + i * 1.1) % 3.3) / 3.3; return { p: T(-330 + 60 * t + 18 * i, 520 - 170 * t), s: 0.6 + 0.8 * t, o: t < 0.1 ? t * 10 : 1 - t }; });
+        const blanket = `M ${T(-250, 700).join(' ')} Q ${T(-246, 556 - 6 * br).join(' ')} ${T(-150, 548 - 8 * br).join(' ')} Q ${T(60, 540 - 4 * br).join(' ')} ${T(260, 562).join(' ')}
+            Q ${T(360, 548).join(' ')} ${T(420, 520).join(' ')} Q ${T(470, 505).join(' ')} ${T(490, 560).join(' ')} L ${T(510, 800).join(' ')} L ${T(-250, 800).join(' ')} Z`;
+        return {
+            puppet: { body: { turn: -90, dy: 62 * F.k }, angles: { head: -8, torso: 0.6 * br }, states: { eye: 'closed', mouth: 'x' }, still: true },
+            back: (
+                <g>
+                    <rect x={hx} y={hy} width={40 * F.k} height={420 * F.k} rx={10 * F.k} fill="#6b4a33" />
+                    <rect x={mx} y={my} width={1120 * F.k} height={90 * F.k} rx={16 * F.k} fill="#f3efe6" stroke="#b9ad97" strokeWidth={5 * F.k} />
+                    <rect x={mx} y={my + 90 * F.k} width={1120 * F.k} height={40 * F.k} fill="#6b4a33" />
+                    <path d={`M ${px} ${py + 74 * F.k} Q ${px - 20 * F.k} ${py + 12 * F.k} ${px + 60 * F.k} ${py} L ${px + 230 * F.k} ${py} Q ${px + 290 * F.k} ${py + 12 * F.k} ${px + 270 * F.k} ${py + 74 * F.k} Z`}
+                        fill="#ffffff" stroke="#c9c2b4" strokeWidth={5 * F.k} />
+                </g>
+            ),
+            front: (
+                <g>
+                    <path d={blanket} fill="#3f6fb5" stroke="#23406b" strokeWidth={6 * F.k} />
+                    {zs.map((z, i) => <text key={i} x={z.p[0]} y={z.p[1]} fontSize={46 * z.s * F.k} fontWeight={800} fill="#ffffff" opacity={Math.max(0, z.o)} fontFamily="system-ui">z</text>)}
+                </g>
+            ),
+        };
+    } },
+};
+
+/** A puppet move this frame -> the figure's puppet (with its ease) and its props, or null. */
+export const puppetShot = (m: RigManifest, parts: Record<string, string>, st: Pick<ActorState, 'puppet' | 'view'>, fps: number): PuppetShot | null => {
+    if (!st.puppet || !isRig(m)) return null;
+    const rec = PUPPET_RECIPES[st.puppet.recipe];
+    if (!rec) return null;
+    const shot = rec.make(puppetLandmarks(m, parts, st.view), st.puppet.frame, fps);
+    const extra = st.puppet.extra;
+    const puppet: Puppet = {
+        ...shot.puppet, ...(extra || {}),
+        angles: { ...(shot.puppet.angles || {}), ...((extra && extra.angles) || {}) },
+        states: { ...(shot.puppet.states || {}), ...((extra && extra.states) || {}) },
+        reach: [...(shot.puppet.reach || []), ...((extra && extra.reach) || [])],
+        weight: st.puppet.weight,
+    };
+    return { ...shot, puppet };
+};
+
 export type RigActorProps = Omit<RigFigureProps, 'height' | 'style' | 'action' | 'actionFrame' | 'actionStep'> & {
     /** The moves in frames (movesFromPlan turns a plan's seconds into these). */
     moves?: Move[];
@@ -3786,10 +4052,27 @@ export const RigActor = (props: RigActorProps): React.ReactElement | null => {
     const rigged = isRig(m);
     const stepped = frames || rigged;
     const transform = `translateY(${-st.lift}px) rotate(${st.lean}deg) scale(${st.turn}, ${st.squash})`;
+    // 4 Dec 2026: a puppet move: the recipe's pose and its props (in the figure's own units, mirrored with it)
+    const shot = rigged ? puppetShot(m, fig.parts, st, fps) : null;
+    let layer: ((n: React.ReactNode, key: string) => React.ReactNode) | null = null;
+    if (shot) {
+        const fam = m.families[Object.keys(m.families)[0]];
+        const [vx, vy, vw, vh] = fam.view;
+        const { rig } = rigOf(m, fig.parts);
+        const sideways = rig.views[rigViewOf(rig, fig.parts, st.view)]?.faces === 'side';
+        const mirrored = st.face !== native && sideways;
+        const op = Math.min(1, (st.puppet?.weight ?? 1) * 2);
+        layer = (n, key) => (
+            <svg key={key} style={{ position: 'absolute', left: 0, top: 0, width: w, height, overflow: 'visible', opacity: op }} viewBox={`${vx} ${vy} ${vw} ${vh}`} data-puppet={st.puppet?.recipe}>
+                <g transform={mirrored ? `translate(${2 * vx + vw} 0) scale(-1 1)` : undefined}>{n}</g>
+            </svg>
+        );
+    }
     const body = (
         <div style={{ position: 'absolute', left: st.x - w / 2, top: floorY - go, width: w, height, transform, transformOrigin: `${w / 2}px ${go}px`, ...style }}
             data-gait={st.gait || undefined} data-action={st.action || undefined}>
-            <RigFigure {...fig} fps={fps} height={height} flip={st.face !== native}
+            {shot && shot.back && layer && layer(shot.back, 'puppet-back')}
+            <RigFigure {...fig} fps={fps} height={height} flip={st.face !== native} puppet={shot ? shot.puppet : fig.puppet}
                 timeline={stepped ? timeline : poseTimelineOf(plan, fig.parts, timeline)}
                 action={stepped ? (st.gait ? roles[st.gait] : st.action || undefined) : undefined}
                 actionStep={stepped && st.gait ? st.step : undefined}
@@ -3800,6 +4083,7 @@ export const RigActor = (props: RigActorProps): React.ReactElement | null => {
                 expression={st.expression ?? fig.expression}
                 hold={rigged ? holdForFigure(m, fig.parts, st, plan, height, native) : undefined}
                 sway={st.gait ? 0 : fig.sway} />
+            {shot && shot.front && layer && layer(shot.front, 'puppet-front')}
         </div>
     );
     return left.length ? <>{left}{body}</> : body;
@@ -3864,6 +4148,8 @@ export type PlanMove = {
     expression?: string;
     /** Hub batch 3: a hold move. */
     hold?: HoldKind; prop?: string; hand?: Hand; surface?: number; other?: string;
+    /** 4 Dec 2026: a puppet move (a recipe from PUPPET_RECIPES, and anything to add to its pose). */
+    recipe?: string; puppet?: Puppet;
 };
 export const movesFromPlan = (motion: PlanMove[], fps: number, offsetSeconds = 0): Move[] => motion.map((p) => {
     const at = Math.max(0, Math.round((p.at_s - offsetSeconds) * fps));
@@ -3880,6 +4166,8 @@ export const movesFromPlan = (motion: PlanMove[], fps: number, offsetSeconds = 0
             ...(typeof p.x === 'number' ? { x: p.x } : {}),
             from: p.from === 'other_hand' ? 'other_hand' : p.from === 'pocket' ? 'pocket' : undefined,
             frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined };
+        case 'puppet': return { at, do: 'puppet', recipe: p.recipe || '', frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined,
+            ...(typeof p.x === 'number' ? { x: p.x } : {}), ...(p.puppet ? { puppet: p.puppet } : {}) };
         default: throw new RigError(`unknown move "${(p as { do: string }).do}"`);
     }
 });

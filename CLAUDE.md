@@ -34,25 +34,44 @@ the "Only Claude" channels; every other channel is "Cast + Repertory + Claude"):
       Characters wins: a linked character plays that cast member);
    b. else the Repertory character whose roles match (`appearance: "repertory"`; `tools/repertory.py`);
    c. else the NEAREST Repertory character (its gender, age and look against the person's: `nearest: true`);
-   d. else you draw that person in code (`appearance: "new"`), in the Guide's style and matching the cast's
-      drawing (line, proportions, palette), so they sit well next to the rigs.
+   d. else, when the channel makes **side characters with OpenAI** (4 Dec 2026: `bin/hub openai_status
+      channel_id=<id> episode_id=<id>` answers `side_characters: "openai"` and `side_characters_left` > 0), make
+      them as character packs: list them in `work/<ep>/side.json` (`[{name, role, look}]`, the look in the Guide's
+      words) and run `python3 tools/side_characters.py make work/<ep>/side.json --channel <id> --episode <id> --cast
+      work/<ep>/characters.json --style "<the Guide's look in one line>" --public <the kit's public/>`. Each one made
+      is a rig in this video's cast (`side-<name>`): plan them with `cast: "side-<name>"` like a cast member. At most
+      `side_characters_left` a video (the tool stops there); the most important people first;
+   e. else (no switch, the cap reached, or the tool said "drawn in code") you draw that person in code (`appearance:
+      "new"`), in the Guide's style and matching the cast's drawing (line, proportions, palette), so they sit well
+      next to the rigs.
    **Never the nearest member of the cast**: a cast member plays only themselves (a main role in one episode is
    never a random extra in another). The same person keeps one character in every scene, and one character never
    plays two people in one video.
 
 **Character style (052).** A channel may have an accepted **Character style** (a person's pictures → a written
-style and a sheet of four people Claude drew in code, accepted in Guide › People). `bin/hub character_style_get
-channel_id=<id>` (a sample's brief has it as `character_style`). When there is one, **every person you draw** for that
-channel (Only Claude, and rule d below) follows it exactly: `spec.traits`, `spec.palette`, `spec.rules`, and `spec.svg`
+style and a sheet of four people Claude drew in code, accepted in Guide › People; since 4 Dec 2026 the Hub no longer
+makes new ones, and a channel that accepted one keeps it). `bin/hub character_style_get channel_id=<id>` (a sample's
+brief has it as `character_style`). When there is one, **every person you draw** for that channel (Only Claude, and
+rule e above) follows it exactly: `spec.traits`, `spec.palette`, `spec.rules`, and `spec.svg`
 (the accepted sheet's code: reuse its body-part groups as the model for new people). New people, same style; never
 redraw the sheet's four as the video's cast unless the story is about them. None → design from the Guide and the story.
 A `character_style <uuid>` job is `tasks/character-style.md`.
 
-**Claude never builds a rig.** No Freestyle, no character drafts, no proposals, no "smart main characters", no
-OpenAI character pictures from a run (`tools/freestyle.py` and `tools/main_characters.py` are deleted;
+**Claude never builds a rig, except a side character with OpenAI (rule d).** No Freestyle, no character drafts, no
+proposals, no "smart main characters" (`tools/freestyle.py` and `tools/main_characters.py` are deleted;
 `character_build.py draft`, `characters.py propose|family`, `bin/hub character_draft | character_propose |
-character_reuse` are never called). A person builds every rig (Studio › Characters › Upload rig). A person drawn
-by you exists only in this video's code.
+character_reuse | openai_image` are never called). The cast's rigs are built by a person (Studio › Characters: made
+in ChatGPT with the three pack prompts, or with their own OpenAI key). A side character made by rule d and a person
+drawn by you exist only in this video.
+
+**Puppet moves (4 Dec 2026).** A rig character can DO things with objects: a scene's `motion` may have
+`{"at_s", "do": "puppet", "recipe": "drive" | "ride_bike" | "sit" | "sleep" | "aim_gun" | "shoot_gun", "for_s",
+"x"?, "puppet"?: {"angles": {bone: degrees}, "states": {slot: state}}}` (rig-core `PUPPET_RECIPES`; `x` = where a
+drive or a ride ends: it travels across). The recipe draws its own prop (the car, the bicycle, the chair, the bed,
+the pistol) fitted to that character's body, puts the hands and feet on it and eases in and out: never draw that
+object again in the set. Use one whenever the story has a person driving, cycling, sitting down, asleep or holding
+a gun up (a gun only when the Guide and the story call for it); `puppet` only to add a small change (a head tilt,
+eyes shut). `tools/characters.py people` checks them.
 
 **A story about people shows people.** Off screen only for a voice-only narrator. Never leave the frame empty of
 people because a character is missing: draw them (rule d).

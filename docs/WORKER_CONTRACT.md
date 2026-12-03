@@ -21,6 +21,20 @@ v23: v23 SQL →
 `ytch-worker` → `main` → worker repo.) The Hub enforces everything here; a
 call that breaks it is refused with a plain-English error.
 
+**4 Dec 2026 (Snowy Studio) — character packs, side characters with OpenAI, puppet moves.** (Hub SQL 053, `ytch-app`
+and `ytch-worker`, then this repo.) A character is made as a **pack**: a model sheet, parts sheet A and parts sheet B
+(`tools/parts_sheet.py model_prompt | prompt | extras_prompt`; `character_build.py upload SHEET --extras SHEET_B`, and a
+Hub build's `input.extras_url`), by hand in ChatGPT or with the workspace's own OpenAI key (Studio › Characters › Make
+it with OpenAI; approved as soon as it is built). **Side characters with OpenAI** (Guide › People, off by default, at
+most `side_characters_max` a video): `bin/hub openai_status channel_id episode_id` → also `{side_characters:
+"openai"|"claude", side_characters_max, side_characters_left, side_pack_estimate_usd}`; `bin/hub side_character_image
+channel_id episode_id role step=model|sheet|extras prompt=… references=[the pack's earlier pictures]` → `{url, r2_key,
+cost_usd, model, spend_id, step, role}`, or a refusal with `reason_code` (`side_claude`, `side_cap`, `openai_off`,
+`cap_reached`, `no_key`, `refused`, …): draw that person in code. `tools/side_characters.py make` does all of it and
+adds each one to the video's `characters.json` as `side-<name>`. **Puppet moves**: `scenes[].characters[].motion` may
+have `{at_s, do: "puppet", recipe, for_s?, x?, puppet?: {angles, states}}` (rig characters; recipes: drive, ride_bike,
+sit, sleep, aim_gun, shoot_gun; `x` only for drive and ride_bike); rig-core draws the recipe's prop with it.
+
 **3 Dec 2026 (Snowy Studio) — retired:** Freestyle (a character Claude designs and builds as a rig), character
 drafts from a run (`character_draft`), proposals (`character_propose`), smart main characters (`character_reuse`,
 `tools/main_characters.py`), saved places reused across videos (Places, Keep) and `characters.py family`. A person builds

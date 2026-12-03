@@ -114,7 +114,12 @@ MOVES = {
     "expression": (("expression",), ()),
     # hub batch 3: what the hands hold from now on (rig characters)
     "hold": (("hold",), ("prop", "hand", "for_s", "surface", "x", "from", "other")),
+    # 4 Dec 2026: a puppet recipe (rig-core PUPPET_RECIPES) for for_s seconds, its props drawn with it; x = where a ride ends
+    "puppet": (("recipe",), ("for_s", "x", "puppet")),
 }
+# rig-core PUPPET_RECIPES: name -> it travels (x allowed). Keep in step with kits/libraries/rig-core.tsx.
+PUPPET_RECIPES = {"aim_gun": False, "shoot_gun": False, "drive": True, "ride_bike": True, "sit": False, "sleep": False}
+PUPPET_BONES = re.compile(r"\A(torso|head|pelvis|neck|upper_arm_[rl]|forearm_[rl]|hand_[rl]|thigh_[rl]|shin_[rl]|coat)\Z")
 HOLD_KINDS = ("carry", "hold", "take_out", "put_down", "phone_ear", "phone_dial", "phone_look", "phone_handset", "none")
 PROP_KEY = re.compile(r"\A[a-z][a-z0-9_]{0,39}\Z")
 # a scene's words that mean a hand holds something, and the hold that fits
@@ -493,6 +498,30 @@ def holds_needed(plan, scene_people=None):
     return out
 
 
+def _check_puppet(mv, w, member):
+    """A puppet move (4 Dec 2026): a recipe a rig can take, x only for a ride, and what it adds to the pose."""
+    p = []
+    if (member or {}).get("kind") not in (None, "rig"):
+        p.append(f"{w}: only a rig character takes a puppet pose; draw that moment in code instead")
+    rec = mv.get("recipe")
+    if rec not in PUPPET_RECIPES:
+        return p + [f"{w}: recipe must be one of {', '.join(PUPPET_RECIPES)} (got {rec!r})"]
+    if "x" in mv and not PUPPET_RECIPES[rec]:
+        p.append(f"{w} ({rec}): x is only for a ride (drive, ride_bike): this one stays where it is")
+    extra = mv.get("puppet")
+    if extra is not None:
+        if not isinstance(extra, dict) or set(extra) - {"angles", "states"}:
+            p.append(f"{w}: puppet adds angles {{bone: degrees}} and states {{slot: state}} to the recipe, nothing else")
+        else:
+            for b, v in (extra.get("angles") or {}).items():
+                if not PUPPET_BONES.match(str(b)) or not _num(v) or not -180 <= v <= 180:
+                    p.append(f"{w}: puppet.angles {b!r} must be a bone (torso, head, upper_arm_r…) and -180 to 180 degrees")
+            for k, v in (extra.get("states") or {}).items():
+                if not re.match(r"\A[a-z][a-z0-9_]{0,30}\Z", str(k)) or not isinstance(v, str):
+                    p.append(f"{w}: puppet.states {k!r} must be a slot (eye, mouth, hand_r…) and a state name")
+    return p
+
+
 def check_motion(motion, who, scene=None, actions=None, member=None):
     """One person's `motion` -> (normalized moves, problems). `actions` = the actions it may
     use (None = any: checked later against its library); `scene` = {start_s, end_s} to keep
@@ -550,6 +579,8 @@ def check_motion(motion, who, scene=None, actions=None, member=None):
             problems.append(f"{w} ({do}): for_s must be 0.2-30 seconds")
         if do == "hold":
             problems.extend(_check_hold(mv, w, member))
+        if do == "puppet":
+            problems.extend(_check_puppet(mv, w, member))
         if do == "action":
             if not isinstance(mv["action"], str) or not rl.TYPE_ID.match(mv["action"]):
                 problems.append(f"{w}: action must be an action id (e.g. wave)")
