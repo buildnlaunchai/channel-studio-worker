@@ -13,7 +13,9 @@ bundle — `npx remotion bundle` once for the whole video (render.json names eve
 chunk — asks the Hub where this video renders (render_place):
   computer → an agent job of kind `render` {bundle_url, frames}; waits, prints its progress; the computer's MP4
              is downloaded to --out. The computer goes away mid-chunk (no sign of it for 90 s) → the job is
-             cancelled, the Hub moves the video to the cloud, and this chunk renders here.
+             cancelled, the Hub moves the video to the cloud, and this chunk renders here. A chunk the computer
+             sends back drawn as a repeated grid (a render agent older than 1.2.0 on a 2.5D Depth video draws
+             one 3D space in several tabs) also renders here; the video stays on the computer.
   cloud    → renders here with the same renderer the computer uses (ytch-render-agent render), so every chunk
              looks the same wherever it was made.
   A video that moved to the cloud stays there until the person asks for their computer again (the Hub asks them).
@@ -155,22 +157,50 @@ def here(bundle_tgz, frames, out, render_fn=None):
             raise Failed((final or {}).get("error") or "the render failed here")
 
 
-def chunk(bundle_json, episode_id, frames, out, hub_fn=None, computer_fn=None, here_fn=None, clock=time.monotonic):
+def tiled_frames(path):
+    """The computer's frames drawn as a repeated grid (tools/tile_check.py); [] when there is nothing to look at or
+    the check cannot run (it never stops the work: QC's render.tiled gate looks at the whole video again)."""
+    if not os.path.exists(path):
+        return []
+    try:
+        import tile_check
+        return tile_check.check_video(path)
+    except Exception as e:  # noqa: BLE001
+        print(f"chunk_render: could not look for tiled frames ({e}); going on", file=sys.stderr)
+        return []
+
+
+def chunk(bundle_json, episode_id, frames, out, hub_fn=None, computer_fn=None, here_fn=None, clock=time.monotonic,
+          check_fn=None):
     hub_fn = hub_fn or hub
     with open(bundle_json) as f:
         b = json.load(f)
     t0 = clock()
     place = hub_fn("render_place", {"episode_id": episode_id}) or {}
     where, moved = place.get("place", "cloud"), bool(place.get("moved"))
+    tiled = 0
     if where == "computer":
         if (computer_fn or on_computer)(b["bundle_url"], frames, out):
-            return {"where": "computer", "moved": moved, "seconds": round(clock() - t0, 1), "out": out}
-        place = hub_fn("render_place", {"episode_id": episode_id}) or {}      # the Hub notes the move to the cloud
-        where, moved = "cloud", True
+            bad = (check_fn or tiled_frames)(out)
+            if not bad:
+                return {"where": "computer", "moved": moved, "seconds": round(clock() - t0, 1), "out": out}
+            # 4 Dec 2026: the Bezos video came out tiled. An agent older than 1.2.0 still draws a Depth video in
+            # several tabs of one browser; this renderer (one tab per browser) draws the chunk again here.
+            tiled = len(bad)
+            print(f"chunk_render: the computer's frames {frames[0]}-{frames[1]} came out tiled ({tiled} checked frames, "
+                  f"first at {bad[0]['t']} s, {bad[0]['repeat']}); rendering them here. Update the render agent on "
+                  "the computer to 1.2.0 or newer.", file=sys.stderr)
+        else:
+            place = hub_fn("render_place", {"episode_id": episode_id}) or {}  # the Hub notes the move to the cloud
+            moved = True
+        where = "cloud"
     if not os.path.exists(b.get("bundle") or ""):
         download(b["bundle_url"], b["bundle"])                                   # a later run: fetch the bundle again
     (here_fn or here)(b["bundle"], frames, out)
-    return {"where": "cloud", "moved": moved, "seconds": round(clock() - t0, 1), "out": out}
+    res = {"where": "cloud", "moved": moved, "seconds": round(clock() - t0, 1), "out": out}
+    if tiled:
+        res["tiled_on_computer"] = tiled
+    return res
 
 
 def main(argv=None):
