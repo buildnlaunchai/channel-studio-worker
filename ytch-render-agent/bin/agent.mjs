@@ -13,6 +13,8 @@
 //   node bin/agent.mjs install-service [--dry-run]         keep it running (macOS LaunchAgent / Windows task at logon, hidden)
 //   node bin/agent.mjs uninstall-service [--dry-run]       stop it and remove the service (the token stays: remove the computer in the Hub)
 //   start --log FILE (or YTCH_AGENT_LOG) also writes everything it prints to FILE (the Windows task does).
+//   start updates the agent by itself when the Hub has a newer one (1.3.0; not in a git checkout, not with
+//   YTCH_AGENT_NO_UPDATE=1): it checks at start and every 6 hours between jobs, then the service restarts it.
 import { mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -30,10 +32,12 @@ import { detect, machineWord, systemFfmpeg } from '../lib/system.mjs';
 import { extract, redact, removeDir, round, run, teeConsole } from '../lib/util.mjs';
 import { remotionRoot } from '../lib/render.mjs';
 import { RHUBARB, ensureRhubarb, findRhubarb, lipsync } from '../lib/rhubarb.mjs';
+import { selfUpdate, underService } from '../lib/update.mjs';
 
 export const DEFAULT_REMOTION = '4.0.543';   // the kits' Remotion version (render.json names the exact one per job)
 
 const SCRIPT = fileURLToPath(import.meta.url);
+const AGENT_ROOT = resolve(SCRIPT, '..', '..');   // the agent's folder (bin/, lib/), which an update replaces
 const HELP = (() => {
   const lines = readFileSync(SCRIPT, 'utf8').split('\n').slice(1);
   const end = lines.findIndex((l) => !l.startsWith('//'));
@@ -185,6 +189,14 @@ async function main() {
       remotionDir: typeof flags['remotion-dir'] === 'string' ? resolve(flags['remotion-dir']) : null, platform: info.platform, cpus: info.cpus, nvenc: info.nvenc, ffmpeg: info.ffmpeg ?? 'ffmpeg',
       log: (m) => say(`${stamp()} ${m}`), onBeat: beat,
       compute: createCompute({ hub, root: join(p.dir, 'compute'), ffmpeg: info.ffmpeg ?? systemFfmpeg(), log: (m) => say(`${stamp()} ${m}`) }),
+      // 1.3.0: a newer agent from the Hub is put on disk; the background service starts it (a terminal start only says so).
+      updater: async (latest) => {
+        const u = await selfUpdate({ latest, current: info.version, root: AGENT_ROOT, log: (m) => say(`${stamp()} ${m}`) });
+        if (!u.updated) return null;
+        if (underService()) { say(`${stamp()} restarting with ${u.version}`); return 'restart'; }
+        say(`${stamp()} ${u.version} is ready: stop this agent (Ctrl+C) and start it again to use it`);
+        return null;
+      },
     });
     say(`${stamp()} ytch-render-agent ${info.version} on this ${machineWord(info.platform)} (${info.cpus} cores, GPU: ${info.gpu ?? 'unknown'})`);
     await agent.loop(ac.signal);
