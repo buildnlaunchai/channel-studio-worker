@@ -26,7 +26,7 @@ import { createHub, HubError } from '../lib/hub.mjs';
 import { renderBundle } from '../lib/render.mjs';
 import { ensureRemotion } from '../lib/remotion.mjs';
 import { createAgent } from '../lib/runner.mjs';
-import { createCompute } from '../lib/compute.mjs';
+import { createCompute, findChrome } from '../lib/compute.mjs';
 import { applyServicePlan, servicePlan } from '../lib/service.mjs';
 import { detect, machineWord, systemFfmpeg } from '../lib/system.mjs';
 import { extract, redact, removeDir, round, run, teeConsole } from '../lib/util.mjs';
@@ -188,7 +188,7 @@ async function main() {
       hub, info, jobsDir: p.jobs, remotionRoot: p.remotion,
       remotionDir: typeof flags['remotion-dir'] === 'string' ? resolve(flags['remotion-dir']) : null, platform: info.platform, cpus: info.cpus, nvenc: info.nvenc, ffmpeg: info.ffmpeg ?? 'ffmpeg',
       log: (m) => say(`${stamp()} ${m}`), onBeat: beat,
-      compute: createCompute({ hub, root: join(p.dir, 'compute'), ffmpeg: info.ffmpeg ?? systemFfmpeg(), log: (m) => say(`${stamp()} ${m}`) }),
+      compute: createCompute({ hub, root: join(p.dir, 'compute'), ffmpeg: info.ffmpeg ?? systemFfmpeg(), chrome: findChrome(), log: (m) => say(`${stamp()} ${m}`) }),
       // 1.3.0: a newer agent from the Hub is put on disk; the background service starts it (a terminal start only says so).
       updater: async (latest) => {
         const u = await selfUpdate({ latest, current: info.version, root: AGENT_ROOT, log: (m) => say(`${stamp()} ${m}`) });

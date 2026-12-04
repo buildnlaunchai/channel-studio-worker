@@ -311,7 +311,7 @@ class HandoffGate(unittest.TestCase):
             fake = FakeHub()
             ep = {"card": {"id": "ep-sam", "title": "Sam", "review_round": 2}, "review": {"newest_round": 2, "comments": []},
                   "channel": {"id": "ch", "look_depth": True}}
-            res = handoff.finish(ep, "run-1", "Animation.", work.src, hub_fn=fake.hub, put_fn=fake.put, head_fn=fake.head,
+            res = handoff.finish(ep, "run-1", "Animation.", work.src, hub_fn=fake.hub, put_fn=fake.put, head_fn=fake.head, craft=False,
                                  restore_fn=lambda cs, e, sd: {"failed": []})
             self.assertFalse(res["ok"])
             self.assertIn("Look: 2.5D Depth", res["message"])
@@ -326,7 +326,7 @@ class HandoffGate(unittest.TestCase):
             fake = FakeHub()
             ep = {"card": {"id": "ep-sam", "title": "Sam Sold Holiday T-Shirts Online", "review_round": 2},
                   "review": {"newest_round": 2, "comments": []}, "channel": {"id": "ch", "look_depth": False}}
-            res = handoff.finish(ep, "run-1", "Animation.", work.src, shots=[os.path.join(work.src, "shots-C1.json")], sfx_cues=work.cues,
+            res = handoff.finish(ep, "run-1", "Animation.", work.src, craft=False, shots=[os.path.join(work.src, "shots-C1.json")], sfx_cues=work.cues,
                                  sfx_dir=work.sfx_dir, stems=work.stems, hub_fn=fake.hub, put_fn=fake.put, head_fn=fake.head,
                                  restore_fn=lambda cs, e, sd: {"failed": []})
             self.assertTrue(res["ok"], res)

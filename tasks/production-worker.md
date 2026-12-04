@@ -189,6 +189,38 @@ exactly as before**: everything else in this file is for standard cards.
   category, the text, and maybe `annotation_url` (a PNG of the frame with the
   person's drawing) and attachments. **Download and look at every annotation
   image and attachment** before deciding what to change.
+- **The new Review page (4 Dec 2026)** writes each comment's kind and files into the feedback note (`Kind: …`,
+  `Use this in the video …`, `Make it look like this …`, crop, cut-out, clip In–Out, show as, clip sound). Before you
+  change anything, run `python3 tools/review_media.py prep work/episode.json --out <kit>/public/review --json
+  work/review.json` and follow it, kind by kind:
+  - **use_file**: put the prepared file (`made`, `static` = `staticFile('review/c<N>-<i>.png|mp4')`) in that time,
+    shown the way `show_as` says (a cut-out stands in the set with a contact shadow and the scene's light; "TV frame" /
+    "Phone" / "Laptop" = inside that object drawn in the set; "Paper collage" = torn edge and tape; "Claude decides" =
+    your call). A clip's sound: `off` = silent, `keep` = its sound under the narration, `under_voice` = ducked 18 dB
+    under the voice. **A file without the rights tick, and every "Make it look like this" file, never goes into the
+    video**: look at it, match it, never paste it.
+  - **match_look**: open the reference (`refs/`) and restyle what it covers (the box and range, or the whole video
+    when `scope` is whole) toward it: palette, texture, light, how full the frame is; within the channel's Look.
+  - **voice_line**: redo ONLY that line (`tools/eleven_tts.py run` with that line's job: a direction tag for a new
+    delivery, the word spelled the way it should sound for a pronunciation, `<break time="0.4s" />` for a pause); the
+    other lines, the mix and the picture stay (remix the voice stem only).
+  - **text**: change only that text, with the exact words given; the shot is drawn again, nothing else.
+  - **timing**: hold or speed up that shot; the shots after it move, the voice never does.
+  - **sfx / music**: the Sound section (an SFX-only round, or a music cue's redo), never new pictures.
+  - **cut**: leave that range out (the voice too, when it covers whole lines; say what was cut).
+  - **add_moment / change_shot / character / chart_data / fact**: as their words say; a fact goes back to the script.
+  - **scope whole**: the change holds for every shot it applies to, not only the comment's time.
+  - **remember**: already a Guide rule (the Hub added it): follow it now and in every later video.
+  - **pending** screenshots: ask the person's computer (`bin/hub agent_job_create kind=screenshot
+    input='{"url": "<link>"}'`, then `agent_job_get` every 5 s, up to 3 minutes; its `output.url` is the picture), else
+    leave that file out and say so in the stage note.
+- **Show me the changed shots first** (the note says so): after the build, shoot a still of every CHANGED shot
+  (after) next to its still from the round before (before: the previous round's `shot-<id>.jpg` from
+  `tools/share_stills.py`, when there is one) and save them: `bin/hub stills_check_save episode_id=<id>
+  shots=@work/stills_check.json` (`[{id, at_s, end_s, why, before_url, after_url}]`, the stills uploaded first with
+  `upload_url kind=frame`), BEFORE the hand-off. The card then waits at Render ("Check the changed shots") until the
+  person says Render; their "Fix this" notes come back as a note listing the shots to fix: fix only those, save the
+  stills again, hand off again.
 - **Claude's kept notes.** A comment with `from_claude: true` is one of your
   QC notes that a person kept and sent (marked "(Claude)"). Treat it exactly
   like the person's own comment: it is their request now. Apply it and
@@ -1622,6 +1654,13 @@ A legacy card (no final plan) works as before: see the end of this section.
     transition the plan names, no jump), run `plan-vs-shots` once more on
     every chapter's `shots-*.json` together, then the SFX (below), then
     **Finish Animation** (below).
+- **The craft gate (4 Dec 2026)**: `tools/handoff.py finish` hands off only when `work/<ep>/build/` holds the art
+  brief (`brief.json`), the set design (`sets.json`) and `shots.json` with a still of every shot in `build/stills/`,
+  and they pass `tools/art_brief.py`, `tools/set_design.py` and `tools/shot_check.py --stills` (no empty frame:
+  `tools/frame_check.py`, no overlapping, tiny or cut-off text: each shot's `texts` with their boxes and px). Else exit 3
+  with what to do (never a failed stage). The build folder's JSON is packed with the source, so a later round has it;
+  shoot the stills again in every round (they are cheap), then fix what the checks name. QC also measures empty frames
+  in the render (`empty_frames` gate).
 - **A review round** redoes only the chapters and shots its comments point
   at (by time → scene → chapter). First unpack the newest `Animation
   source:` tar into `work/` (the composition, every `shots-*.json`,

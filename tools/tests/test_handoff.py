@@ -95,6 +95,7 @@ class Work:
             write(os.path.join(self.stems, "sfx.wav"), b"RIFF" + b"\0" * 10)
 
     def finish(self, fake, **kw):
+        kw.setdefault("craft", False)   # the craft gate has its own tests (CraftGate)
         return handoff.finish(EPISODE, "run-1", "Animation round 2: S3 and S7 redone.", self.src,
                               [os.path.join(self.src, "shots-*.json")], self.cues, self.sfx_dir, self.stems,
                               hub_fn=fake.hub, put_fn=fake.put, head_fn=fake.head, **kw)
@@ -311,3 +312,64 @@ class Resume(unittest.TestCase):
         n = {"body": "Animation source: https://x/a.tar.gz (round 0)", "created_at": "2026-12-02T03:00:00+00:00"}
         self.assertFalse(handoff.resume(self.ep([n]), "r", "x", hub_fn=lambda t, a: None,
                                         head_fn=lambda u: None)["resumable"])
+
+
+class CraftGate(unittest.TestCase):
+    """4 Dec 2026: brief, set design and the shot check (stills) before every hand-off that draws pictures."""
+
+    def test_nothing_built_is_fix_first_and_sends_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = FakeHub()
+            res = Work(d).finish(fake, craft=True)
+            self.assertTrue(res["fix_first"])
+            self.assertIn("brief.json is missing", res["message"])
+            self.assertIn("sets.json is missing", res["message"])
+            self.assertEqual(fake.finishes(), [])
+
+    def test_a_passed_gate_logs_its_steps_and_packs_the_build(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = Work(d)
+            build = os.path.join(d, "build")
+            os.makedirs(os.path.join(build, "stills"))
+            for n in ("brief.json", "sets.json", "shots.json"):
+                with open(os.path.join(build, n), "w") as f:
+                    json.dump({"scenes": [], "sets": [], "shots": []}, f)
+            write(os.path.join(build, "stills", "s1.png"), b"x")
+            ok = {"ok": True, "problems": []}
+            fake = FakeHub()
+            with mock.patch("art_brief.check", return_value=ok), mock.patch("set_design.check", return_value=ok), \
+                    mock.patch("shot_check.check", return_value=ok):
+                res = w.finish(fake, craft=True)
+            self.assertTrue(res["ok"], res)
+            steps = [a["step"] for t, a in fake.calls if t == "log_step"]
+            self.assertEqual(steps, ["set_design", "shot_check", "stills_review", "empty_frames", "text_check"])
+            self.assertIn("sets.json", " ".join(os.path.basename(f) for f in res and handoff.build_files(build)))
+
+    def test_an_empty_still_stops_the_hand_off(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = Work(d)
+            build = os.path.join(d, "build")
+            os.makedirs(os.path.join(build, "stills"))
+            write(os.path.join(build, "stills", "s1.png"), b"x")
+            for n in ("brief.json", "sets.json", "shots.json"):
+                with open(os.path.join(build, n), "w") as f:
+                    json.dump({}, f)
+            ok = {"ok": True, "problems": []}
+            bad = {"ok": False, "problems": ["S3a: the frame is empty (only its background, or a line of text on it): put the shot's subject on screen"]}
+            fake = FakeHub()
+            with mock.patch("art_brief.check", return_value=ok), mock.patch("set_design.check", return_value=ok), \
+                    mock.patch("shot_check.check", return_value=bad):
+                res = w.finish(fake, craft=True)
+            self.assertTrue(res["fix_first"])
+            self.assertIn("the frame is empty", res["message"])
+            self.assertEqual(fake.finishes(), [])
+
+    def test_sfx_only_and_legacy_skip_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = FakeHub()
+            res = Work(d).finish(fake, craft=True, sfx_only=True)
+            self.assertTrue(res["ok"], res)
+
+
+if __name__ == "__main__":
+    unittest.main()

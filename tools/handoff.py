@@ -17,6 +17,10 @@ few shots could finish without them, and Render found only the older source.)
    sound, or the saved ElevenLabs original — with the same cut and curved
    fades. Never a new ElevenLabs sound. A cue that cannot be rebuilt is
    named (fix_first, exit 3: nothing is sent, the stage is not failed).
+0b. (4 Dec 2026) The craft gate: build/brief.json (tools/art_brief.py), build/sets.json (tools/set_design.py) and
+   build/shots.json with a still of every shot in build/stills (tools/shot_check.py --stills: no empty frame, no
+   overlapping, tiny or cut text) must be there and pass. Else fix_first (exit 3). Passed: the steps go to the video
+   page's flow rail (log_step), and the build folder's JSON is packed with the source for the next round.
 1. Collect every output of this round and check it exists here: the
    composition source (no node_modules, build or out), every shots-*.json,
    the mixer's cue list (work/sfx_cues.json), every processed SFX it points
@@ -212,6 +216,63 @@ def build(parts, slug, rnd):
     return out
 
 
+# ---------------------------------------------------------------- the craft gate (4 Dec 2026)
+
+def build_dir_of(source, build=None):
+    """The build folder next to the source (work/<ep>/kit -> work/<ep>/build), or the one given."""
+    if build:
+        return build
+    return os.path.join(os.path.dirname(os.path.abspath(source).rstrip(os.sep)), "build") if source else None
+
+
+def craft_gate(build):
+    """Set design, the art brief, the shot check (with the stills: empty frames, text) must have run before a hand-off.
+    -> {"ok", "problems", "summary"}. A Bezos video went out with no brief, no sets and no stills review: dark, empty
+    frames. Every one of these is the run's own work, so a problem is fix_first (exit 3), never a failed stage."""
+    import art_brief, set_design, shot_check
+    probs, summary = [], {}
+
+    def load(name):
+        path = os.path.join(build, name) if build else None
+        if not path or not os.path.isfile(path):
+            probs.append(f"{name} is missing in {build or 'the build folder'}")
+            return None
+        try:
+            with open(path) as fh:
+                return json.load(fh)
+        except ValueError:
+            probs.append(f"{name} is not readable JSON")
+            return None
+    brief, sets, shots = load("brief.json"), load("sets.json"), load("shots.json")
+    if brief is not None:
+        r = art_brief.check(brief)
+        probs += [f"brief: {x}" for x in r.get("problems") or []]
+    if sets is not None:
+        r = set_design.check(sets)
+        probs += [f"set design: {x}" for x in r.get("problems") or []]
+        summary["sets"] = len(sets.get("sets") or [])
+    if shots is not None:
+        stills = os.path.join(build, str(shots.get("stills_dir") or "stills"))
+        if not os.path.isdir(stills) or not any(f.lower().endswith((".png", ".jpg", ".jpeg")) for f in os.listdir(stills)):
+            probs.append(f"no stills in {stills}: shoot one still of every shot (tools/stills_review.py shoot) and look at them")
+            r = shot_check.check(shots)
+        else:
+            r = shot_check.check(shots, stills)
+            summary["stills"] = len([f for f in os.listdir(stills) if f.lower().endswith((".png", ".jpg", ".jpeg"))])
+        probs += [f"shots: {x}" for x in r.get("problems") or []]
+        summary["shots"] = len(shots.get("shots") or [])
+        summary["empty"] = sum(1 for x in r.get("problems") or [] if "the frame is empty" in x)
+        summary["text"] = sum(1 for x in r.get("problems") or [] if "overlap" in x or "px tall" in x or "cut by the edge" in x)
+    return {"ok": not probs, "problems": probs, "summary": summary}
+
+
+def build_files(build):
+    """The build folder's JSON (brief, sets, shots, layouts): packed with the source, so a later round has them."""
+    if not build or not os.path.isdir(build):
+        return []
+    return [os.path.join(build, f) for f in sorted(os.listdir(build)) if f.endswith(".json")]
+
+
 # ---------------------------------------------------------------- the hand-off
 
 def note_for(arts, rnd, sfx_only=False):
@@ -260,7 +321,7 @@ def restore_sfx(sfx_cues, episode, sfx_dir=None, restore_fn=None):
 
 
 def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=None, stems=None,
-           sfx_only=False, legacy=False, hub_fn=None, put_fn=None, head_fn=None, restore_fn=None):
+           sfx_only=False, legacy=False, hub_fn=None, put_fn=None, head_fn=None, restore_fn=None, build_dir=None, craft=True):
     """The whole hand-off. -> {"ok", "message", "note", "artifacts"}; always ends with ONE finish_stage."""
     hub_fn, put_fn, head_fn = hub_fn or hub, put_fn or put, head_fn or head
     card = episode.get("card") or {}
@@ -296,6 +357,27 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
                           "--project <dir>), then run handoff.py finish again. If this run cannot fix it, fail the stage "
                           "with this message (bin/hub finish_stage ok=false, with a retry suggestion)."}
 
+    # 4 Dec 2026: set design, the brief and the shot check (stills, empty frames, text) before every hand-off that
+    # draws pictures (an SFX-only round and a legacy card without a plan are left out)
+    bdir = build_dir_of(source, build_dir)
+    if craft and source and not sfx_only and not legacy:
+        g = craft_gate(bdir)
+        if not g["ok"]:
+            return {"ok": False, "fix_first": True,
+                    "message": "Not handed off yet: " + "; ".join(g["problems"][:12]),
+                    "do": "Do the set design (build/sets.json: tools/set_design.py check), the art brief (build/brief.json: "
+                          "tools/art_brief.py check), shoot a still of every shot into build/stills and write build/shots.json "
+                          "(tools/shot_check.py build/shots.json --stills build/stills: no empty frame, no overlapping or tiny "
+                          "text), fix what they name, then run handoff.py finish again. If this run cannot, fail the stage "
+                          "with this message (bin/hub finish_stage ok=false, with a retry suggestion)."}
+        sm = g["summary"]
+        for step, details in (("set_design", {"sets": sm.get("sets")}), ("shot_check", {"shots": sm.get("shots"), "ok": True}),
+                              ("stills_review", {"stills": sm.get("stills")}), ("empty_frames", {"ok": True}), ("text_check", {"ok": True})):
+            try:
+                hub_fn("log_step", {"episode_id": card.get("id") or episode.get("episode_id"), "step": step, "details": details})
+            except Exception:  # noqa: BLE001 - the flow rail's lines never stop a hand-off
+                pass
+
     # 4 Dec 2026: an output this run can make now never fails the stage (a card showed "Build failed" for a
     # missing fill.json after the run had made it and handed off: a failed stage takes no finish_stage ok=true).
     # Nothing is sent to the Hub: make it, then run finish again (exit 3).
@@ -309,6 +391,7 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
                          + ". The stage did not finish; redo that cue's sound in Animation, then Retry.")
     try:
         parts = collect(source, shots, sfx_cues, sfx_dir, stems, legacy)
+        parts["shots"] = sorted(set(parts["shots"]) | set(build_files(bdir) if not sfx_only else []))
     except Missing as e:
         return fix_first(f"Not handed off yet: missing before the upload: {e}.",
                          "Make what is missing now (the SFX report fill.json: tools/sfx.py fill; the cue list or a "
@@ -445,6 +528,7 @@ def main(argv=None):
     f.add_argument("--stems")
     f.add_argument("--sfx-only", action="store_true")
     f.add_argument("--legacy", action="store_true", help="a card with no final plan (no shots files)")
+    f.add_argument("--build", help="the build folder (brief.json, sets.json, shots.json, stills/); default: next to --source")
     r = sub.add_parser("resume", help="finish a stage whose outputs an earlier run of it already uploaded")
     r.add_argument("--episode", required=True)
     r.add_argument("--run", required=True)
@@ -459,7 +543,7 @@ def main(argv=None):
     with open(a.episode) as fh:
         ep = json.load(fh)
     ep = ep.get("result", ep)
-    res = finish(ep, a.run, a.note, a.source, a.shots, a.sfx_cues, a.sfx_dir, a.stems, a.sfx_only, a.legacy)
+    res = finish(ep, a.run, a.note, a.source, a.shots, a.sfx_cues, a.sfx_dir, a.stems, a.sfx_only, a.legacy, build_dir=a.build)
     print(json.dumps(res, indent=1, ensure_ascii=False))
     return 0 if res["ok"] else 3 if res.get("fix_first") else 4
 

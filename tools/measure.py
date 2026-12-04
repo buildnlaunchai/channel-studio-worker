@@ -1479,6 +1479,12 @@ def measure_render(path, plan, args):
              "a dark strip at the frame's edge: " + ", ".join(f"{side} {fmt_t(a)}–{fmt_t(b)}" for a, b, side in strips[:10])
              + " (draw the background bigger: overscan, or keep the camera inside it)" if strips
              else "no dark strip at the frame's edges")
+    # 4 Dec 2026: no empty frame (only its background, or one line of text) for more than 1 s
+    import frame_check
+    empty = frame_check.check_video(path)
+    rep.gate("empty_frames", not empty,
+             "empty frames at " + ", ".join(f"{fmt_t(e['start_s'])}–{fmt_t(e['end_s'])}" for e in empty[:10])
+             + " (put the shot's subject on screen there)" if empty else "no empty frame")
     black = end_black(small, 10.0)
     if getattr(args, "short", False):
         rep.measures["end_black_s"] = round(black, 2)

@@ -143,3 +143,34 @@ test('Whisper cannot time the line → the voice still goes, with estimated word
   assert.equal(done.output.words_estimated, true);
   assert.deepEqual(done.output.words.map((w) => w.word), ['Hi', 'there']);
 });
+
+test('056: a screenshot job: only a public page, a fresh profile, the PNG uploaded', async () => {
+  const { publicUrl, findChrome } = await import('../lib/compute.mjs');
+  assert.equal(publicUrl('http://192.168.1.10/admin'), null);
+  assert.equal(publicUrl('https://localhost:3000/'), null);
+  assert.equal(publicUrl('file:///etc/passwd'), null);
+  assert.equal(publicUrl('https://user:pw@example.com/'), null);
+  assert.equal(publicUrl('https://example.com/news'), 'https://example.com/news');
+  assert.equal(findChrome({}, 'darwin', (p) => p.includes('Google Chrome')), '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+  assert.equal(findChrome({}, 'linux', () => false), null);
+
+  const { writeFileSync } = await import('node:fs');
+  const hub = fakeHub({ job_id: '22222222-2222-3333-4444-555555555555', kind: 'screenshot', input: { url: 'https://example.com/news' } });
+  const ups = [];
+  let args = null;
+  const c = createCompute({ hub, root: '/tmp/x', chrome: '/usr/bin/google-chrome', deps: {
+    upload: async (up, bytes) => ups.push([up.key, bytes.length]),
+    shoot: async (bin, a) => { args = a; const out = a.find((x) => x.startsWith('--screenshot=')).slice(13); writeFileSync(out, Buffer.alloc(500)); return { code: 0 }; },
+  } });
+  assert.ok(c.kinds().includes('screenshot'));
+  assert.deepEqual(await c.runOnce(), { kind: 'screenshot', ok: true });
+  assert.ok(args.includes('--headless=new') && args.some((x) => x.startsWith('--user-data-dir=')));
+  assert.equal(args.at(-1), 'https://example.com/news');
+  assert.equal(ups.length, 1);
+  const done = hub.calls.find(([t]) => t === 'agent_job_done')[1];
+  assert.equal(done.output.url, 'https://pub.example/ytch/x/cache/a.wav');
+
+  const bad = fakeHub({ job_id: '33333333-2222-3333-4444-555555555555', kind: 'screenshot', input: { url: 'http://10.0.0.1/' } });
+  const c2 = createCompute({ hub: bad, root: '/tmp/x', chrome: '/usr/bin/google-chrome', deps: { shoot: async () => ({ code: 0 }) } });
+  assert.deepEqual(await c2.runOnce(), { kind: 'screenshot', ok: false });
+});

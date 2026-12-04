@@ -62,6 +62,8 @@ TOOLS = {
     "has_work": "   (Snowy Studio: {work, jobs, cards}; also a heartbeat)",
     "render_place": "episode_id   (Snowy Studio: where the next chunk renders, computer or cloud)",
     "agent_job_cancel": "job_id",
+    "agent_job_create": "kind=tts|transcribe|clap_text|clap_audio|render|screenshot input={…}  (work on the person's computer; screenshot: input={\"url\": \"https://…\"})",
+    "agent_job_get": "job_id  (status queued|claimed|done|failed|cancelled; output when done)",
     "channel_music": "channel_id   (Snowy Studio: the channel's own music, for Settings › Music = library)",
     "set_cast_needs": "episode_id people=[{name, kind: cast|repertory|new, cast_key?, role?, scenes?}]  (Snowy Studio: who is on screen)",
     "quick_cast_add": "episode_id people=[{key, name, role, age?, look, personality?, speech_style?}]  (Snowy Studio: a Quick Start story's people)",
@@ -133,6 +135,9 @@ TOOLS = {
     "character_style_save": "style_id claim_id spec={summary, traits, palette, svg} sheet_url  (the drawn style sheet)",
     "character_style_fail": "style_id claim_id error  (a plain reason)",
     "character_style_get": "channel_id  (the channel's accepted Character style, or null: Claude designs from the story)",
+    # 056 (4 Dec 2026): the new Review page
+    "stills_check_save": "episode_id shots=[{id, at_s, end_s, why, before_url, after_url}] [note]  (the changed shots before the render: the card waits at Render for the person)",
+    "log_step": "episode_id step=set_design|shot_check|stills_review|empty_frames|text_check [details={…}]  (a line on the video page's flow rail; handoff.py does it)",
     "reference_claim": "reference_id [session_url=https://…]  (answers reference.claim_id: send it with reference_progress and reference_save_analysis)",
     "reference_progress": "reference_id claim_id step=downloading|measuring_cuts|sampling_frames|measuring_hook|measuring_sound|writing_analysis percent=0-100 [detail=…]  (stop: true → delete your copies, save nothing, finish; best: tools/progress.py)",
     "reference_save_analysis": "reference_id status=analyzed|failed claim_id [analysis={…}] [summary=…] [error=…]  (best: @file.json)",
@@ -233,6 +238,8 @@ WRITE_TOOLS = {
     "repertory_ideas_add", "repertory_demand", "repertory_usage",
     # 052 (character_style_progress is safe to repeat; character_style_get is a read)
     "character_style_claim", "character_style_save", "character_style_fail",
+    # 056
+    "stills_check_save", "log_step", "agent_job_create",
 }
 RETRY_WAITS_S = [2, 4, 8, 15, 30, 60]
 RETRY_HTTP = {502, 503, 504}

@@ -73,6 +73,8 @@ SAFETY_GATES = {
     "render.frozen": f"no frozen frame of {FROZEN_MIN_S:g} s or more",
     # 4 Dec 2026: a cloud render of a 2.5D Depth video repeated one piece of the picture over the whole frame
     "render.tiled": "no frame drawn as a repeated grid (tools/tile_check.py)",
+    # 4 Dec 2026: no empty frame (only a background, or one line of text on it) for more than 1 s
+    "render.empty_frames": "no stretch of over 1 s where the frame is empty (tools/frame_check.py)",
     "sfx.no_silent_cue": "every planned SFX cue has its sound",
     "render.text_on_word": f"on-screen text within {TEXT_TOL_S:g} s of its word (when subtitles are on)",
     "audio.speech_present": "every planned spoken line is heard in the final mix (contract 24)",
@@ -641,7 +643,7 @@ def silent_cues(planned, filled):
     return [str(c.get("id") or c.get("cue")) for c in planned or [] if str(c.get("id") or c.get("cue")) not in have]
 
 
-def gate_results(audio_report, flashes, frozen, silent, text_off, subtitles, speech=None, narration=False, audio=True, tiled=None):
+def gate_results(audio_report, flashes, frozen, silent, text_off, subtitles, speech=None, narration=False, audio=True, tiled=None, empty=None):
     """→ {gates: [{name, ok, detail}], passed, failed, skipped} for the safety gates only.
     speech: tools/speech.py check's answer (None = not measured) when narration is planned.
     tiled: tools/tile_check.py check_video's answer ([{t, repeat}]; None = not measured: the gate is skipped)."""
@@ -668,6 +670,10 @@ def gate_results(audio_report, flashes, frozen, silent, text_off, subtitles, spe
                       "detail": (f"{len(tiled)} sampled frames drawn as a repeated grid, e.g. at "
                                  + ", ".join(f"{t['t']:.1f} s" for t in tiled[:8])
                                  + ": render those chunks again with one browser tab") if tiled else "no frame drawn as a repeated grid"})
+    if empty is not None:
+        gates.append({"name": "render.empty_frames", "ok": not empty,
+                      "detail": ("empty frames at " + ", ".join(f"{e['start_s']:.1f}–{e['end_s']:.1f} s" for e in empty[:10])
+                                 + ": put the shot's subject on screen there, then render again") if empty else "no empty frame"})
     gates.append({"name": "sfx.no_silent_cue", "ok": not silent,
                   "detail": "silent: " + ", ".join(silent) if silent else "every planned SFX cue has its sound"})
     if subtitles:
@@ -712,7 +718,9 @@ def run_qc(video, snap, audio_report, recipe=None, words_path=None, cues=None, n
             speech_res = {"speech_present": False, "lines": 0, "lines_voiced": 0, "problems": [str(e)]}
     import tile_check
     tiled = tile_check.check_video(video)
-    return gate_results(audio_report, flashes, frozen, silent, text_off, subs, speech=speech_res, narration=planned, audio=audio, tiled=tiled)
+    import frame_check
+    empty = frame_check.check_video(video)
+    return gate_results(audio_report, flashes, frozen, silent, text_off, subs, speech=speech_res, narration=planned, audio=audio, tiled=tiled, empty=empty)
 
 
 # ───────────────────────────────────────────────────────── CLI

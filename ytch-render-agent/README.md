@@ -98,7 +98,7 @@ node bin/agent.mjs status
 
 ## Updates
 
-From 1.3.0 the agent updates itself. At every start, and every 6 hours between jobs, it asks the Hub for the
+From 1.3.0 the agent updates itself. 1.4.0 (4 Dec 2026) also takes a web page's screenshot for a review comment's link, with the Chrome (or Edge) on the computer, in a fresh empty profile. At every start, and every 6 hours between jobs, it asks the Hub for the
 newest agent. A newer one is downloaded (https only), checked against the Hub's SHA-256, written over the agent's own
 files, and the background service starts it again. Nothing changes when the check fails, while a job renders, in a
 git checkout (update it with `git pull`), or with `YTCH_AGENT_NO_UPDATE=1`. An agent older than 1.3.0 cannot do
