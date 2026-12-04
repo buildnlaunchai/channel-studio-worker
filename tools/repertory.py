@@ -7,6 +7,8 @@ character) that any channel may use for SUPPORTING roles, when its Guide switch 
                                        # bin/hub repertory: the switch, the restyle and the Repertory characters (their files)
     python3 tools/repertory.py plan $W/plan.json --cast $W/characters.json --repertory $W/repertory.json [--out $W/who.json]
                                        # who plays every person of every scene (and the alternatives), "Claude draws them"
+    python3 tools/repertory.py people $W/cast-needs.json --cast $W/characters.json --repertory $W/repertory.json --out $W/cast-needs.ready.json
+                                       # 4 Dec 2026: the who-is-on-screen list with the Repertory applied (save THAT one)
     python3 tools/repertory.py channel $W/repertory.json --cast $W/characters.json --out <kit>/public/built
                                        # the Repertory characters in this channel's outline and colors (as the Extras)
 
@@ -18,7 +20,11 @@ WHO PLAYS A PERSON a scene needs (the Hub shows the same: _shared/hubRepertory.t
       also match are listed as `alternatives`;
   (c) 3 Dec 2026: no role match -> the NEAREST Repertory character (its gender, age and look words against the person's;
       `nearest: true`). Never the nearest member of the channel's own cast: a cast member plays only themselves;
-  (d) nobody near at all: Claude draws the person in code (`appearance: "new"`).
+  (d) 4 Dec 2026: nobody near by words, but an everyday person (a shareholder, a customer, a neighbour: EVERYDAY) ->
+      the least used Repertory character of the same age group (and gender, when given): `fallback: true`;
+  (e) nobody at all (a role that needs its own outfit or body, an astronaut, a knight, a dog): Claude draws the person
+      in code (`appearance: "new"`). A plan's "new" person is cast by these rules too (`plan` exits 1 and lists them
+      under `use_repertory`); only a `reason` keeps them "new" (e.g. "a real person, drawn as an original figure").
 A person's choice wins: `plays: "<character id>"` on the plan's person, from a note line of Review script and plan
 ("Plays for S3 · the doctor: Dana (character id …)"). Crowds and Extras are unchanged.
 
@@ -52,6 +58,20 @@ SYNONYMS = {"cop": "police", "officer": "police", "policeman": "police", "police
             "programmer": "hacker", "coder": "hacker", "lady": "woman", "gentleman": "man", "guy": "man", "old": "elder", "elderly": "elder",
             "senior": "elder", "teenager": "teen", "teenage": "teen", "pupil": "student", "schoolboy": "boy", "schoolgirl": "girl"}
 ROLE_W, TAG_W, DESC_W = 3, 1, 1
+# 4 Dec 2026: an everyday person (a shareholder, a customer, a neighbour) needs no costume, so when nothing in the
+# Repertory is near by its words, any Repertory character of the same age group (and gender, when given) can play
+# them. A role that needs its own outfit or body (an astronaut, a knight, a dog) never falls back: Claude draws it.
+EVERYDAY = {"shareholder", "investor", "stockholder", "customer", "client", "shopper", "buyer", "consumer", "user",
+            "viewer", "voter", "citizen", "resident", "neighbor", "neighbour", "person", "people", "man", "woman",
+            "worker", "employee", "staff", "owner", "homeowner", "renter", "tenant", "taxpayer", "saver", "parent",
+            "father", "mother", "dad", "mom", "friend", "passenger", "commuter", "tourist", "traveler", "traveller",
+            "businessman", "businesswoman", "businessperson", "entrepreneur", "founder", "member", "fan", "audience",
+            "public", "spectator", "onlooker", "bystander", "stranger", "local", "villager", "townsperson", "guest",
+            "visitor", "caller", "applicant", "candidate", "colleague", "coworker", "partner", "spouse", "husband",
+            "wife", "boyfriend", "girlfriend", "adult", "young", "elder", "teen", "child", "boy", "girl", "everyday",
+            "ordinary", "average", "typical", "regular", "random", "generic", "original", "figure", "stylized",
+            "stylised", "simple", "anonymous", "unnamed", "small", "retail", "amazon", "company", "investor"}
+CHILD_WORDS = {"child", "boy", "girl", "teen", "infant", "minor"}
 
 
 class RepertoryError(ValueError):
@@ -102,7 +122,7 @@ def usage_of(r, plan_ref=None):
     return len(uses), max((str(u.get("at") or "") for u in uses), default="")
 
 
-def resolve(person, rep, cast_keys=(), scene_text="", exclude=(), plan_ref=None):
+def resolve(person, rep, cast_keys=(), scene_text="", exclude=(), plan_ref=None, fallback=False):
     """Who plays one person: {"as": "cast"|"repertory"|"new", …} (the order above). `rep` = bin/hub repertory.
     hub batch v45: matches with the same score go to the one this channel used least often, then least recently (the
     plan being made left out: `plan_ref`), then by name and id; `exclude` = characters already playing someone else in
@@ -127,7 +147,7 @@ def resolve(person, rep, cast_keys=(), scene_text="", exclude=(), plan_ref=None)
         free = [x for x in scored if x[4] not in exclude]
         if scored and not free:
             who = f"{role[:1].upper()}{role[1:]}"
-            near = nearest(person, rep, scene_text, exclude, plan_ref)
+            near = nearest(person, rep, scene_text, exclude, plan_ref, fallback)
             if near:
                 return near
             return {"as": "new", "text": f"{who}: Claude draws them in code", "same_face": True,
@@ -152,7 +172,7 @@ def resolve(person, rep, cast_keys=(), scene_text="", exclude=(), plan_ref=None)
             return out
     who = f"{role[:1].upper()}{role[1:]}" if role else "This person"
     if rep.get("supporting_repertory") and role:
-        near = nearest(person, rep, scene_text, exclude, plan_ref)
+        near = nearest(person, rep, scene_text, exclude, plan_ref, fallback)
         if near:
             return near
     return {"as": "new", "text": f"{who}: Claude draws them in code"}
@@ -167,8 +187,46 @@ def near_score(r, words):
     return TAG_W * len(words & tags) + DESC_W * len(words & desc - tags), sorted(words & (tags | desc))
 
 
-def nearest(person, rep, scene_text="", exclude=(), plan_ref=None):
-    """3 Dec 2026: no Repertory role matches -> the Repertory character nearest to the person (never a cast member)."""
+def _fallback(person, rep, exclude=(), plan_ref=None):
+    """4 Dec 2026: nothing near by its words, and the person is an everyday person (EVERYDAY) -> the least used
+    Repertory character of the same age group (a child only plays a child) and, when the person's words give one,
+    the same gender. None for a role that needs its own outfit or body."""
+    role_words = words_of(" ".join(str(person.get(k) or "") for k in ("role", "name")))
+    if not role_words or not role_words <= EVERYDAY:
+        return None
+    words = role_words | words_of(" ".join(str(person.get(k) or "") for k in ("look", "description", "gender", "age")))
+    child = bool(words & CHILD_WORDS)
+    gender = {"man"} if words & {"man", "boy", "father", "dad", "husband", "boyfriend", "businessman"} else \
+        {"woman"} if words & {"woman", "girl", "mother", "mom", "wife", "girlfriend", "businesswoman"} else set()
+    picks = []
+    for r in rep.get("repertory") or []:
+        cid = str(r.get("character_id"))
+        if cid in set(exclude or ()):
+            continue
+        tags = set().union(*[words_of(x) for x in (r.get("tags") or [])]) if r.get("tags") else set()
+        tags |= set().union(*[words_of(x) for x in (r.get("roles") or [])]) if r.get("roles") else set()
+        if bool(tags & CHILD_WORDS) != child:
+            continue
+        if gender and gender == {"man"} and tags & {"woman", "girl"}:
+            continue
+        if gender and gender == {"woman"} and tags & {"man", "boy"}:
+            continue
+        n, last = usage_of(r, plan_ref)
+        picks.append((n, last, str(r.get("name") or ""), cid, r))
+    if not picks:
+        return None
+    picks.sort(key=lambda x: x[:4])
+    n, last, name, cid, r = picks[0]
+    return {"as": "repertory", "character_id": cid, "name": r.get("name"), "score": 0,
+            "why": ["an everyday person: the least used Repertory character of the same age group"],
+            "nearest": True, "fallback": True, "picked": False,
+            "alternatives": [{"character_id": x[3], "name": x[4].get("name"), "score": 0} for x in picks[1:6]]}
+
+
+def nearest(person, rep, scene_text="", exclude=(), plan_ref=None, fallback=False):
+    """3 Dec 2026: no Repertory role matches -> the Repertory character nearest to the person (never a cast member).
+    `fallback` (4 Dec 2026, who_plays and `people`): nothing near by its words -> an everyday person still gets one
+    (`_fallback`)."""
     # the person's own words only (never the scene's: a hospital scene does not make a stranger a doctor)
     words = words_of(" ".join(str(person.get(k) or "") for k in ("role", "name", "look", "description", "gender", "age")))
     scored = []
@@ -180,7 +238,7 @@ def nearest(person, rep, scene_text="", exclude=(), plan_ref=None):
             n, last = usage_of(r, plan_ref)
             scored.append((-s, n, last, str(r.get("name") or ""), str(r.get("character_id")), r, why))
     if not scored:
-        return None
+        return _fallback(person, rep, exclude, plan_ref) if fallback else None
     scored.sort(key=lambda x: x[:5])
     best = scored[0]
     return {"as": "repertory", "character_id": best[4], "name": best[5].get("name"), "score": -best[0], "why": best[6],
@@ -225,8 +283,13 @@ def who_plays(plan, cast, rep, plan_ref=None):
             key = p.get("cast") or (by_name.get(str(name).strip().lower()) if p.get("appearance") is None else None)
             if key in by_key:
                 slots.append({"scene": sid, "name": p.get("name") or by_key[key]["name"], "as": "cast", "key": key})
-            elif p.get("appearance") == "repertory":
-                slot = {"scene": sid, "name": name, "_p": p, "_text": text, "_ident": _ident(p, name)}
+            elif p.get("appearance") == "repertory" or (p.get("appearance") == "new" and (rep or {}).get("supporting_repertory")
+                                                        and not (p.get("reason") or p.get("new_reason"))
+                                                        and p.get("importance") != "main"):
+                # 4 Dec 2026: "new" is only for someone the Repertory cannot play (or with a `reason`, e.g. a real
+                # person drawn as an original figure): with the switch on, a "new" person is cast like a supporting role
+                slot = {"scene": sid, "name": name, "_p": p, "_text": text, "_ident": _ident(p, name),
+                        "_was_new": p.get("appearance") == "new"}
                 slots.append(slot)
                 rep_people.append(slot)
             else:
@@ -239,7 +302,7 @@ def who_plays(plan, cast, rep, plan_ref=None):
             slot["_res"] = dict(plays_of[ident])
             continue
         taken = {cid for cid, who in ident_of.items() if who != ident}
-        r = resolve(slot["_p"], rep, by_key, slot["_text"], exclude=taken, plan_ref=plan_ref)
+        r = resolve(slot["_p"], rep, by_key, slot["_text"], exclude=taken, plan_ref=plan_ref, fallback=True)
         if r.get("warning"):
             warnings.append(f"{slot['scene']}: {r['warning']}")
         if r["as"] == "repertory":
@@ -252,12 +315,64 @@ def who_plays(plan, cast, rep, plan_ref=None):
             out.append(slot)
             continue
         r, p, sid, name = slot["_res"], slot["_p"], slot["scene"], slot["name"]
+        if slot.get("_was_new"):
+            if r["as"] == "new":
+                out.append({"scene": sid, "name": name, "as": "new"})
+                continue
+            warnings.append(f"{sid}: {name} was appearance new, but the Repertory's {r['name']} can play them: "
+                            f"set appearance repertory (or give a reason why Claude must draw them)")
+            out.append({**{k: v for k, v in r.items() if k not in ("name", "warning")}, "scene": sid, "name": name,
+                        "played_by": r["name"], "was_new": True})
+            continue
         if r["as"] == "new":
             needs.append({"scene": sid, "role": p.get("role") or name, "text": r["text"], **({"same_face": True} if r.get("same_face") else {})})
             out.append({"scene": sid, "name": name, "as": "missing", "text": r["text"]})
         else:
             out.append({**{k: v for k, v in r.items() if k not in ("name", "warning")}, "scene": sid, "name": name, "played_by": r["name"]})
-    return {"people": out, "needs_new": needs, "warnings": sorted(set(warnings))}
+    promote = [x for x in out if x.get("was_new")]
+    return {"people": out, "needs_new": needs, "warnings": sorted(set(warnings)), "use_repertory": promote}
+
+
+def people(needs, cast, rep, plan_ref=None):
+    """4 Dec 2026: the "who is on screen" list (bin/hub set_cast_needs: [{name, kind, cast_key?, role?, scenes}]) with
+    the Repertory applied: every person marked `new` (no `reason`) or `repertory` is cast by the rules above (role
+    match, else the nearest, else an everyday person's fallback); only someone nobody in the Repertory can play stays
+    `new`. -> {"people": the list to save (each Repertory one with `character_id` and `played_by`), "changed",
+    "warnings"}. The switch off (or Only Claude) -> the list as it was."""
+    items = needs.get("people") if isinstance(needs, dict) else needs
+    if not isinstance(items, list):
+        raise RepertoryError("the who-is-on-screen list is a JSON list (or {\"people\": [...]})")
+    keys = {c.get("key") for c in (cast or {}).get("characters") or []}
+    out, changed, taken = [], [], {}
+    on = bool((rep or {}).get("supporting_repertory"))
+    for p in items:
+        if not isinstance(p, dict):
+            raise RepertoryError("every person is an object")
+        kind = p.get("kind")
+        if not on or kind == "cast" or (kind == "new" and (p.get("reason") or p.get("new_reason") or p.get("importance") == "main")) \
+                or kind not in ("new", "repertory"):
+            out.append(p)
+            continue
+        ident = _ident(p, p.get("name"))
+        person = {"name": p.get("name"), "role": p.get("role") or p.get("name"), "look": p.get("look"),
+                  "plays": p.get("character_id") or p.get("plays")}
+        excl = {cid for cid, who in taken.items() if who != ident}
+        r = resolve(person, rep, keys, "", exclude=excl, plan_ref=plan_ref, fallback=True)
+        if r["as"] == "repertory":
+            taken[r["character_id"]] = ident
+            q = {**p, "kind": "repertory", "character_id": r["character_id"], "played_by": r["name"]}
+            if r.get("nearest"):
+                q["nearest"] = True
+            if kind != "repertory" or p.get("character_id") != r["character_id"]:
+                changed.append(f"{p.get('name')}: played by the Repertory's {r['name']}"
+                               + (" (nearest)" if r.get("nearest") else ""))
+            out.append(q)
+        else:
+            q = {**p, "kind": "new"}
+            if kind != "new":
+                changed.append(f"{p.get('name')}: nobody in the Repertory can play them: Claude draws them")
+            out.append(q)
+    return {"people": out, "changed": changed, "warnings": []}
 
 
 # ---------------------------------------------------------------- the channel's style (outline and colors), as the Extras
@@ -368,6 +483,12 @@ def main(argv=None):
     p.add_argument("--repertory", required=True)
     p.add_argument("--out")
     p.add_argument("--episode", help="ERP v45: this plan's episode id (its own Repertory use is left out of the variety counts)")
+    pe = sub.add_parser("people", help="4 Dec 2026: the who-is-on-screen list with the Repertory applied (before set_cast_needs)")
+    pe.add_argument("needs")
+    pe.add_argument("--cast", required=True)
+    pe.add_argument("--repertory", required=True)
+    pe.add_argument("--out", required=True)
+    pe.add_argument("--episode")
     c = sub.add_parser("channel")
     c.add_argument("repertory")
     c.add_argument("--cast", required=True)
@@ -378,6 +499,22 @@ def main(argv=None):
         with open(a.out, "w", encoding="utf-8") as fh:
             json.dump(ans, fh, indent=1)
         print(json.dumps({"supporting_repertory": ans.get("supporting_repertory"), "repertory": len(ans.get("repertory") or [])}))
+        return 0
+    if a.cmd == "people":
+        with open(a.needs, encoding="utf-8") as fh:
+            needs = json.load(fh)
+        with open(a.cast, encoding="utf-8") as fh:
+            cast = json.load(fh)
+        with open(a.repertory, encoding="utf-8") as fh:
+            rep = json.load(fh)
+        res = people(needs, cast, rep, plan_ref=f"episode:{a.episode}" if a.episode else None)
+        with open(a.out, "w", encoding="utf-8") as fh:
+            json.dump(res["people"], fh, indent=1)
+        for line in res["changed"]:
+            print(line)
+        n_rep = sum(1 for x in res["people"] if x.get("kind") == "repertory")
+        n_new = sum(1 for x in res["people"] if x.get("kind") == "new")
+        print(json.dumps({"people": len(res["people"]), "repertory": n_rep, "new": n_new, "changed": len(res["changed"])}))
         return 0
     with open(a.cast if a.cmd == "channel" else a.plan, encoding="utf-8") as fh:
         first = json.load(fh)
@@ -398,7 +535,8 @@ def main(argv=None):
             print(f"Claude draws: {x['scene']}: {x['text']}")
         for w in res.get("warnings") or []:
             print(f"warning: {w}")
-        return 0
+        # 4 Dec 2026: a person the plan marked "new" whom the Repertory can play: fix the plan (exit 1)
+        return 1 if res.get("use_repertory") else 0
     with open(a.repertory, encoding="utf-8") as fh:
         rep = json.load(fh)
     if rep.get("repertory_restyle") == "original":

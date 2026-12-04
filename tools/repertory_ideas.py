@@ -470,7 +470,7 @@ def demand_and_usage(who, plan=None, rep=None):
                 add(p.get("role") or p.get("name"), p.get("look"))
     usage, used = [], set()
     for x in (who or {}).get("people") or []:
-        if x.get("as") == "repertory" and x.get("character_id") not in used:
+        if x.get("as") == "repertory" and not x.get("was_new") and x.get("character_id") not in used:
             used.add(x["character_id"])
             usage.append({"character_id": x["character_id"], "role": str(x.get("name") or "")[:60]})
     return demand, usage
