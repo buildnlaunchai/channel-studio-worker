@@ -600,7 +600,16 @@ Contract 19 (§3.10) — help text to change (`finish_stage` is already in
 ```
 
 `tools/handoff.py` (Animation's hand-off) fails the stage itself, so it
-sends a suggestion too (§3.10).
+sends a suggestion too (§3.10). Since 4 Dec 2026 only for an upload that did
+not reach the Hub: an output missing here exits 3 (`fix_first`) with nothing
+sent, and the run makes it and runs the hand-off again. A failed stage takes
+no `finish_stage ok=true` ("This episode is not being worked on (status
+failed)"), so a run that fails and then hands off leaves the card failed.
+Its "Already built?" check (`handoff.py resume`) reads the card's
+`stage_entered_at` (Hub 054: when the card came to its stage; claims,
+failures and Retry do not move it), so after a Retry the upload of the
+failed run is found and only the hand-off finishes (a reference build saves
+its recipe again first: `finish_stage` wants it saved since the claim).
 
 Contract 20 (§3.11) — help text to change:
 
