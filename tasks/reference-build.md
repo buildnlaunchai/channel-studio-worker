@@ -330,7 +330,8 @@ python3 tools/reference.py qc work/render.mp4 --episode work/episode.json --audi
 
 Only these are hard gates: loudness −14 LUFS (± 1) and true peak ≤ −1
 dBTP; photosensitivity (≤ 3 flashes in any second); no frozen frame of 4 s
-or more; no silent planned SFX cue; text on its word within 0.3 s when the
+or more; no frame drawn as a repeated grid (`render.tiled`, 4 Dec 2026: a
+tiled render is fixed by rendering those chunks again, never by re-mixing); no silent planned SFX cue; text on its word within 0.3 s when the
 Guide turns subtitles on; and (contract 24) **speech present**: every
 spoken line's voice is in the final mix (`audio.speech_present`). Every other gate (question and promise times,
 beat gaps, labels, energy, plan adherence) is skipped. A failed safety gate
