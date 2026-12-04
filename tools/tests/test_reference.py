@@ -199,13 +199,13 @@ class Voices(unittest.TestCase):
 class SafetyGates(unittest.TestCase):
     def test_only_the_safety_gates(self):
         self.assertEqual(ref.safety_gate_names(True), ["audio.loudness", "audio.true_peak", "render.photosensitivity",
-                                                       "render.frozen", "sfx.no_silent_cue", "render.text_on_word",
+                                                       "render.frozen", "render.tiled", "sfx.no_silent_cue", "render.text_on_word",
                                                        "audio.speech_present"])
         self.assertNotIn("render.text_on_word", ref.safety_gate_names(False))
         # contract 24: no narration (No voice) → no speech gate; no audio at all → no loudness gates.
         self.assertNotIn("audio.speech_present", ref.safety_gate_names(False, narration=False))
         self.assertEqual(ref.safety_gate_names(False, narration=False, audio=False),
-                         ["render.photosensitivity", "render.frozen", "sfx.no_silent_cue"])
+                         ["render.photosensitivity", "render.frozen", "render.tiled", "sfx.no_silent_cue"])
         for skipped in ("script.question", "script.promise", "plan.labels", "plan.energy", "render.pops", "plan-vs-shots.scenes"):
             self.assertNotIn(skipped, ref.SAFETY_GATES)
 
@@ -215,13 +215,18 @@ class SafetyGates(unittest.TestCase):
         res = ref.gate_results(audio, flashes=[], frozen=[(10.0, 15.0)], silent=["S3"], text_off=[], subtitles=False)
         self.assertEqual(res["failed"], ["audio.true_peak", "render.frozen", "sfx.no_silent_cue"])
         self.assertEqual(res["passed"], ["audio.loudness", "render.photosensitivity"])
-        self.assertEqual(res["skipped"], ["render.text_on_word", "audio.speech_present"])
+        self.assertEqual(res["skipped"], ["render.tiled", "render.text_on_word", "audio.speech_present"])
         self.assertEqual(res["speech"], {"narration": "none", "speech_present": False, "lines": 0, "lines_voiced": 0})
         self.assertFalse(res["ok"])
         res = ref.gate_results(audio, [], [], [], ['"SAVE" at 0:12 (+0.60 s from "save")'], subtitles=True)
         self.assertIn("render.text_on_word", res["failed"])
         self.assertNotIn("sfx_density", " ".join(g["name"] for g in res["gates"]))
         self.assertIn("audio.loudness", ref.gate_results({}, [], [], [], [], False)["failed"])   # not measured = not passed
+        # 4 Dec 2026: a tiled render fails QC with the times; a clean one passes
+        bad = ref.gate_results(audio, [], [], [], [], False, tiled=[{"t": 31.9, "repeat": "41% x 35% of the frame"}])
+        self.assertIn("render.tiled", bad["failed"])
+        self.assertIn("31.9 s", next(g["detail"] for g in bad["gates"] if g["name"] == "render.tiled"))
+        self.assertIn("render.tiled", ref.gate_results(audio, [], [], [], [], False, tiled=[])["passed"])
 
     def test_frozen_four_seconds_or_more_outside_holds(self):
         fps = 6.0
@@ -338,7 +343,7 @@ class QcOnARender(unittest.TestCase):
             res = ref.run_qc(both, {**SNAP, "style": {"Subtitles": "no"}, "rules": []}, audio, recipe=None)
             self.assertIn("render.frozen", res["failed"])
             self.assertIn("render.photosensitivity", res["passed"])
-            self.assertEqual(res["skipped"], ["render.text_on_word", "audio.speech_present"])
+            self.assertEqual(res["skipped"], ["render.tiled", "render.text_on_word", "audio.speech_present"])
 
 
 class SpeechGate(unittest.TestCase):
