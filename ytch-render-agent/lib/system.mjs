@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 
 const out = (cmd, args, timeout = 8000) => {
   try {

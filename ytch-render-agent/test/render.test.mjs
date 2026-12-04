@@ -131,11 +131,93 @@ test('glitchRuns finds frames that flash a wrong picture, not cuts', async () =>
   assert.deepEqual(runs, [{ start: 3, frames: 2 }, { start: 12, frames: 1 }]);
 });
 
-test('a 2.5D Depth bundle renders with at most 3 tabs', async () => {
-  const { concurrencyFor } = await import('../lib/render.mjs');
-  assert.equal(concurrencyFor({ depth: true }, 10), 3);
+// 4 Dec 2026: several tabs of one browser drew a 2.5D Depth scene as a repeated grid; one tab per browser never did
+test('a 2.5D Depth bundle renders with one tab per browser, in up to 4 browsers', async () => {
+  const { concurrencyFor, browsersFor, splitFrames } = await import('../lib/render.mjs');
+  assert.equal(concurrencyFor({ depth: true }, 10), 1);
   assert.equal(concurrencyFor({}, 10), 10);
-  assert.equal(concurrencyFor({ depth: true }, 2), 2);
+  assert.equal(browsersFor({ depth: true, frames: [0, 1399] }, 10), 4);
+  assert.equal(browsersFor({ depth: true, frames: [0, 1399] }, 2), 2);
+  assert.equal(browsersFor({ depth: true, frames: [0, 29] }, 8), 2, 'at least 15 frames each');
+  assert.equal(browsersFor({ depth: true, frames: [0, 9] }, 8), 1);
+  assert.equal(browsersFor({ frames: [0, 1399] }, 10), 1);
+  assert.deepEqual(splitFrames([100, 109], 3), [[100, 103], [104, 106], [107, 109]]);
+  assert.deepEqual(splitFrames([0, 1], 4), [[0, 0], [1, 1]]);
+});
+
+test('a 2.5D Depth bundle: one render per browser on its run of frames, then the parts joined without encoding', async () => {
+  const { renderPlan } = await import('../lib/render.mjs');
+  const spec = { schema: 'ytch.render/1', composition: 'Main', fps: 30, frames: [1400, 2799], width: 1920, height: 1080, depth: true };
+  const p = renderPlan({ spec, bundleDir: '/b', workDir: '/w', out: '/o.mp4', platform: 'linux', cli: CLI, node: 'node', browserExecutable: '/c', cpus: 8 });
+  const s = p.steps[0];
+  assert.equal(s.kind, 'remotion-parts');
+  assert.deepEqual(s.parts.map((x) => x.frames), [[1400, 1749], [1750, 2099], [2100, 2449], [2450, 2799]]);
+  for (const [i, part] of s.parts.entries()) {
+    assert.ok(part.args.includes(`--frames=${part.frames[0]}-${part.frames[1]}`));
+    assert.ok(part.args.includes('--concurrency=1') && part.args.includes('--gl=swangle') && part.args.includes('--browser-executable=/c'));
+    assert.equal(part.video, `/w/parts/part_0${i}.mp4`);
+    assert.ok(part.args.includes(part.video));
+  }
+  assert.deepEqual(s.join.args.slice(-6), ['-i', '/w/parts/parts.txt', '-map', '0:v:0', '-c', 'copy', '/w/video.mp4'].slice(-6));
+  assert.equal(p.video, '/w/video.mp4');
+  assert.equal(p.steps[1].kind, 'mux');
+  // one browser (a retry with cpus: 1): the plain single render as before
+  const one = renderPlan({ spec, bundleDir: '/b', workDir: '/w', out: '/o.mp4', platform: 'linux', cli: CLI, node: 'node', browserExecutable: '/c', cpus: 1 });
+  assert.equal(one.steps[0].kind, 'remotion');
+  assert.ok(one.steps[0].args.includes('--frames=1400-2799') && one.steps[0].args.includes('/w/video.mp4'));
+});
+
+test('renderBundle runs the parts at once, joins them, then muxes', async () => {
+  const { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { renderBundle } = await import('../lib/render.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'parts-'));
+  mkdirSync(join(dir, 'bundle'));
+  writeFileSync(join(dir, 'bundle', 'render.json'), JSON.stringify({ ...SPEC, frames: [0, 59], depth: true, audio: null }));
+  const seen = [];
+  let running = 0, most = 0;
+  const runFn = async (cmd, args, { onLine } = {}) => {
+    seen.push(args);
+    if (args[1] === 'render') {
+      running++; most = Math.max(most, running);
+      await new Promise((r) => setTimeout(r, 20));
+      onLine?.('Rendered 10/30');
+      writeFileSync(args[4], 'part');
+      running--;
+      return { code: 0, tail: '' };
+    }
+    writeFileSync(args.at(-1), 'mp4');        // ffmpeg: join, tile check, mux
+    return { code: 0, tail: '' };
+  };
+  const progress = [];
+  const r = await renderBundle({ bundleDir: join(dir, 'bundle'), out: join(dir, 'out.mp4'), workDir: dir, cli: CLI, platform: 'linux', cpus: 2, runFn, onProgress: (p) => progress.push(p) });
+  assert.equal(most, 2, 'two browsers at once');
+  const renders = seen.filter((a) => a[1] === 'render');
+  assert.deepEqual(renders.map((a) => a.find((x) => x.startsWith('--frames='))), ['--frames=0-29', '--frames=30-59']);
+  const joinArgs = seen.find((a) => a.includes('concat'));
+  assert.ok(joinArgs, 'the parts are joined');
+  assert.equal(readFileSync(join(dir, 'parts', 'parts.txt'), 'utf8'), `file '${join(dir, 'parts', 'part_00.mp4')}'\nfile '${join(dir, 'parts', 'part_01.mp4')}'\n`);
+  assert.ok(existsSync(join(dir, 'out.mp4')));
+  assert.ok(progress.some((p) => /2 browsers/.test(p.detail || '')));
+  assert.equal(r.out, join(dir, 'out.mp4'));
+});
+
+// 4 Dec 2026: the grid repeats a 780 × 380 piece of the picture (not a third of it): any period is found
+test('tiledFrames finds a grid of any period, not a smooth picture or a row of icons', async () => {
+  const { tiledFrames } = await import('../lib/render.mjs');
+  const W = 160, H = 90;
+  let seed = 11; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % 256; };
+  const frames = new Uint8Array(W * H * 3);
+  const tile = Array.from({ length: 65 * 32 }, rnd);                 // a 780 × 380 piece at 1080p, at 160 × 90
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) frames[y * W + x] = tile[(y % 32) * 65 + (x % 65)];
+  // frame 1: a real picture: a soft gradient with a row of 12 icons (a repeated design, but not the whole frame)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const icon = y > 40 && y < 50 && x > 20 && x < 140 && (x - 20) % 10 < 4;
+    frames[W * H + y * W + x] = icon ? 230 : Math.round(20 + 60 * (x / W) + 40 * Math.sin(y / 15));
+  }
+  // frame 2 stays black: flat frames never count
+  assert.deepEqual(tiledFrames(frames, W, H), [0]);
 });
 
 // 3 Dec 2026: frames drawn as a repeated grid (cloud 2.5D renders)
@@ -154,8 +236,8 @@ test('tiledFrames finds a 3 × 3 grid and leaves a normal frame alone', async ()
 test('a 2.5D Depth bundle renders with swangle in the cloud; glName overrides', async () => {
   const { renderPlan } = await import('../lib/render.mjs');
   const spec = { schema: 'ytch.render/1', composition: 'Main', fps: 30, frames: [0, 29], width: 1920, height: 1080, depth: true };
-  const a = renderPlan({ spec, bundleDir: '/b', workDir: '/w', out: '/o.mp4', platform: 'linux', cli: '/r/node_modules/@remotion/cli/dist/index.js', browserExecutable: '/c' }).steps[0].args;
-  assert.ok(a.includes('--gl=swangle') && a.includes('--concurrency=3'));
+  const a = renderPlan({ spec, bundleDir: '/b', workDir: '/w', out: '/o.mp4', platform: 'linux', cli: '/r/node_modules/@remotion/cli/dist/index.js', browserExecutable: '/c' }).steps[0].parts[0].args;
+  assert.ok(a.includes('--gl=swangle') && a.includes('--concurrency=1'));
   const b = renderPlan({ spec, bundleDir: '/b', workDir: '/w', out: '/o.mp4', platform: 'linux', cli: '/r/node_modules/@remotion/cli/dist/index.js', browserExecutable: '/c', glName: 'swiftshader', cpus: 1 }).steps[0].args;
   assert.ok(b.includes('--gl=swiftshader') && b.includes('--concurrency=1'));
 });
