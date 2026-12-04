@@ -94,6 +94,29 @@ class Chunk(unittest.TestCase):
                          computer_fn=lambda *a: False, here_fn=lambda *a: done_here.append(a))
             self.assertEqual((r["where"], r["moved"], len(done_here)), ("cloud", True, 1))
 
+    def test_a_tiled_chunk_from_the_computer_renders_here(self):
+        """4 Dec 2026: a render agent older than 1.2.0 draws a Depth video in several tabs of one browser and the frames
+        come out as a repeated grid. The chunk renders again here; the video stays on the computer."""
+        with tempfile.TemporaryDirectory() as d:
+            bj = bundle_json(d)
+            calls, done_here = [], []
+            r = cr.chunk(bj, "e1", [0, 1499], os.path.join(d, "c.mp4"),
+                         hub_fn=lambda t, a: calls.append(t) or {"place": "computer"}, computer_fn=lambda *a: True,
+                         here_fn=lambda *a: done_here.append(a),
+                         check_fn=lambda p: [{"t": 0.5, "repeat": "41% x 35% of the frame"}, {"t": 0.75, "repeat": "41% x 35% of the frame"}])
+            self.assertEqual((r["where"], r["moved"], r["tiled_on_computer"], len(done_here)), ("cloud", False, 2, 1))
+            self.assertEqual(calls, ["render_place"])          # no move: the next chunk asks the computer again
+
+    def test_a_clean_chunk_from_the_computer_stays(self):
+        with tempfile.TemporaryDirectory() as d:
+            bj = bundle_json(d)
+            r = cr.chunk(bj, "e1", [0, 1499], os.path.join(d, "c.mp4"), hub_fn=lambda t, a: {"place": "computer"},
+                         computer_fn=lambda *a: True, here_fn=lambda *a: self.fail("not here"), check_fn=lambda p: [])
+            self.assertEqual((r["where"], "tiled_on_computer" in r), ("computer", False))
+
+    def test_nothing_to_look_at_is_not_tiled(self):
+        self.assertEqual(cr.tiled_frames("/nonexistent/c.mp4"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
