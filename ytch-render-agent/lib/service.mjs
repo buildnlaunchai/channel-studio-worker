@@ -47,7 +47,7 @@ export function plist({ node, script, dir }) {
   <key>ProgramArguments</key>
   <array><string>${xml(node)}</string><string>${xml(script)}</string><string>start</string></array>
   <key>EnvironmentVariables</key>
-  <dict><key>YTCH_AGENT_HOME</key><string>${xml(dir)}</string><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <dict><key>YTCH_AGENT_HOME</key><string>${xml(dir)}</string><key>YTCH_AGENT_SERVICE</key><string>1</string><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ProcessType</key><string>Interactive</string>
@@ -67,6 +67,7 @@ export function windowsScript({ node, script, dir }) {
     '# ytch-render-agent: started at logon by the Windows task "ytch-render-agent" (install-service). Made by the agent; do not edit.',
     `$env:YTCH_AGENT_HOME = ${psq(dir)}`,
     `$env:YTCH_AGENT_LOG = ${psq(log)}`,
+    '$env:YTCH_AGENT_SERVICE = "1"',
     'while ($true) {',
     `  & ${psq(node)} ${psq(script)} start`,
     '  if ($LASTEXITCODE -eq 4) {',

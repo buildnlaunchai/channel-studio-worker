@@ -51,6 +51,8 @@ export function createAgent({
   heartbeatMs = 5000, pollMs = 3000, progressGapMs = 2000,
   deps = {}, now = () => Date.now(), setIntervalFn = setInterval, clearIntervalFn = clearInterval, log = () => {},
   onBeat = () => {}, compute = null,
+  // 1.3.0: (latest from agent_hello) → 'restart' when a newer agent is on disk and the service should start it.
+  updater = null, updateEveryMs = 6 * 3600 * 1000,
 }) {
   const d = {
     download: deps.download ?? ((url, file, o) => dl(url, file, o)),
@@ -188,18 +190,34 @@ export function createAgent({
     return runJob(c.job);
   }
 
-  /** Forever (until signal): hello, then claim / render / wait. A 401 ends the loop with a clear error. */
+  /** 1.3.0: a newer agent from the Hub → 'restart' (only between jobs; a failed update never stops the agent). */
+  async function maybeUpdate(latest) {
+    if (!updater || !latest) return null;
+    try { return (await updater(latest)) === 'restart' ? 'restart' : null; } catch (e) { log(`update check failed: ${e?.message || e}`); return null; }
+  }
+
+  /**
+   * Forever (until signal): hello, then claim / render / wait. A 401 ends the loop with a clear error.
+   * → hello, with restart: true when a newer agent was put on disk (the service starts it again).
+   */
   async function loop(signal) {
     const hello = await hub.call('agent_hello', { info });
     if (hello?.poll_s) pollMs = Math.max(1000, hello.poll_s * 1000);
     if (hello?.heartbeat_s) heartbeatMs = Math.min(heartbeatMs, hello.heartbeat_s * 1000 / 2);
     log(`connected as "${hello?.name ?? '?'}"; waiting for render jobs`);
     noteGpu(hello?.use_gpu);
+    if ((await maybeUpdate(hello?.latest)) === 'restart') return { ...hello, restart: true };
+    let checked = now();
     let backoff = pollMs;
     while (!signal?.aborted) {
       try {
         const r = await runOnce();
         backoff = pollMs;
+        if (!r && updater && now() - checked >= updateEveryMs) {          // idle: ask the Hub for a newer agent
+          checked = now();
+          const again = await hub.call('agent_hello', { info });
+          if ((await maybeUpdate(again?.latest)) === 'restart') return { ...hello, restart: true };
+        }
         if (!r) await d.sleep(pollMs, signal);
       } catch (e) {
         if (e instanceof HubError && e.status === 401) throw e;
