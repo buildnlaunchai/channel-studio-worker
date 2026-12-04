@@ -176,7 +176,31 @@ export async function renderChunk({ bundleDir, out, signal, onProgress = async (
   return out;
 }
 
-export function createCompute({ hub, root, ffmpeg = null, log = () => {}, deps = {} }) {
+/** 056 (4 Dec 2026): a browser on this computer that can take a page's screenshot (Chrome, Chromium or Edge). */
+export function findChrome(env = process.env, platform = process.platform, exists = existsSync) {
+  const local = env.LOCALAPPDATA || '';
+  const list = platform === 'darwin'
+    ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
+       '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']
+    : platform === 'win32'
+      ? ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+         `${local}\\Google\\Chrome\\Application\\chrome.exe`, 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe']
+      : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  return list.find((p) => p && exists(p)) ?? null;
+}
+
+/** Only public web pages: http(s), never this computer, its network or an address with a user name in it. */
+export function publicUrl(u) {
+  let x;
+  try { x = new URL(String(u)); } catch { return null; }
+  if (!/^https?:$/.test(x.protocol) || x.username || x.password) return null;
+  const h = x.hostname.toLowerCase();
+  if (!h || h === 'localhost' || /\.(local|localhost|internal)$/.test(h) || h.startsWith('[')
+      || /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || /^\d+$/.test(h)) return null;
+  return x.toString();
+}
+
+export function createCompute({ hub, root, ffmpeg = null, chrome = null, log = () => {}, deps = {} }) {
   const d = {
     loadLibs: deps.loadLibs ?? ((o) => loadLibs(o)),
     upload: deps.upload ?? null,
@@ -185,7 +209,8 @@ export function createCompute({ hub, root, ffmpeg = null, log = () => {}, deps =
     fetchFn: deps.fetchFn ?? fetch,
   };
   let libs = null, tts = null, asr = null, clap = null;
-  const kinds = () => (ffmpeg ? ['render', 'tts', 'transcribe', 'clap_text', 'clap_audio'] : ['render', 'tts', 'clap_text']);
+  const kinds = () => [...(ffmpeg ? ['render', 'tts', 'transcribe', 'clap_text', 'clap_audio'] : ['render', 'tts', 'clap_text']),
+    ...(chrome ? ['screenshot'] : [])];
 
   async function lib(signal) { return (libs ??= await d.loadLibs({ root, log, signal })); }
   async function whisper(signal) {
@@ -316,7 +341,34 @@ export function createCompute({ hub, root, ffmpeg = null, log = () => {}, deps =
     }
   }
 
-  const DO = { tts: doTts, transcribe: doTranscribe, clap_text: doClapText, clap_audio: doClapAudio, render: doRender };
+  // 056: a web page's screenshot for a review comment's link (a fresh, empty browser profile, deleted after).
+  async function doScreenshot(job, signal) {
+    const url = publicUrl(job.input?.url);
+    if (!url) throw new Error('screenshot: only a public web page (https://…)');
+    if (!chrome) throw new Error('screenshot: no Chrome on this computer');
+    const w = Math.min(2560, Math.max(640, Number(job.input?.width) || 1920));
+    const h = Math.min(1600, Math.max(360, Number(job.input?.height) || 1080));
+    const work = mkdtempSync(join(tmpdir(), 'cs-shot-'));
+    const out = join(work, 'shot.png');
+    try {
+      const r = await (deps.shoot ?? run)(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio',
+        '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--user-data-dir=${join(work, 'profile')}`,
+        `--window-size=${w},${h}`, '--virtual-time-budget=8000', `--screenshot=${out}`, url], { signal });
+      if (!existsSync(out) || statSync(out).size < 200) throw new Error(`screenshot: the page did not open (exit ${r?.code})`);
+      const up = await hub.call('agent_job_upload_url', { job_id: job.job_id, file_name: `screenshot-${job.job_id}.png` });
+      const bytes = readFileSync(out);
+      if (d.upload) await d.upload(up, bytes);
+      else {
+        const res = await d.fetchFn(up.signedUrl, { method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: bytes, signal });
+        if (!res.ok) throw new Error(`upload refused: HTTP ${res.status}`);
+      }
+      return { key: up.key, url: up.publicUrl, width: w, height: h, page: url };
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }
+
+  const DO = { tts: doTts, transcribe: doTranscribe, clap_text: doClapText, clap_audio: doClapAudio, render: doRender, screenshot: doScreenshot };
 
   async function runOnce(signal) {
     const job = await hub.call('agent_job_claim', { kinds: kinds() });

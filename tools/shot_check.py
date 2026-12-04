@@ -20,7 +20,11 @@ It refuses:
   - a shot with no people longer than 3 s that is not establishing, insert or title;
   - two people in a shot where someone speaks, both facing the camera, or turned away from each other;
   - a prop over a head or face that nobody holds (it floats);
-  - with --stills: a washed-out or black still before the last shot.
+  - with --stills: a washed-out or black still before the last shot;
+  - with --stills: an EMPTY still (4 Dec 2026, tools/frame_check.py: nothing but the background, e.g. one short line
+    of text on a dark gradient), on any shot (a title or an end card has its words and design on it too);
+  - on-screen text (4 Dec 2026, a shot's "texts": [{"text", "box": [x, y, w, h], "px": <cap height at 1080p>}]):
+    two texts that overlap, text smaller than 24 px at 1080p (unreadable on a phone), text cut by the frame's edge.
 """
 import argparse
 import json
@@ -38,6 +42,7 @@ EMPTY_MAX_S = 3.0
 NO_PEOPLE_KINDS = ("establishing", "insert", "title")
 HEAD_SHARE = 0.25
 BRIGHT, DARK = 0.9, 0.04
+MIN_TEXT_PX = 24
 
 
 def _box(b):
@@ -111,6 +116,23 @@ def check(doc, stills_dir=None):
                 if _overlap(pb, head) > 0.3 * pb[2] * pb[3]:
                     probs.append(f"{sid}: the {pr.get('what') or 'prop'} floats over {p.get('name')}'s head: put it in a "
                                  f"hand (hold move) or on something")
+    for s in shots:
+        texts = [t for t in s.get("texts") or [] if isinstance(t, dict) and _box(t.get("box"))]
+        for t in texts:
+            b = _box(t["box"])
+            name = str(t.get("text") or "text")[:40]
+            if b[0] < -0.001 or b[1] < -0.001 or b[0] + b[2] > 1.001 or b[1] + b[3] > 1.001:
+                probs.append(f"{s.get('id') or '?'}: “{name}” is cut by the edge of the frame: keep it inside (with a margin)")
+            px = t.get("px")
+            if isinstance(px, (int, float)) and 0 < px < MIN_TEXT_PX:
+                probs.append(f"{s.get('id') or '?'}: “{name}” is {round(px)} px tall at 1080p: at least {MIN_TEXT_PX} px, or it "
+                             f"cannot be read on a phone")
+        for i, a in enumerate(texts):
+            for b in texts[i + 1:]:
+                ba, bb = _box(a["box"]), _box(b["box"])
+                if _overlap(ba, bb) > 0.1 * min(ba[2] * ba[3], bb[2] * bb[3]):
+                    probs.append(f"{s.get('id') or '?'}: “{str(a.get('text'))[:30]}” and “{str(b.get('text'))[:30]}” overlap: move "
+                                 f"one, or show them one after the other")
     mains = [p for s in shots for p in s.get("people") or [] if isinstance(p, dict) and p.get("main")]
     if mains and tallest < MAIN_TALL:
         probs.append(f"the main person is never taller than {round(tallest * 100)}% of the frame: give the key moments a "
@@ -132,6 +154,13 @@ def check(doc, stills_dir=None):
                 probs.append(f"{s.get('id')}: the frame is washed out (a white haze or a dip to white over the picture)")
             elif mean < DARK:
                 probs.append(f"{s.get('id')}: the frame is black mid-video")
+        import frame_check
+        for s in shots:
+            f = s.get("still")
+            path = os.path.join(stills_dir, f) if f else None
+            if path and os.path.isfile(path) and frame_check.is_empty(png_io.read_rgba(path)[..., :3]):
+                probs.append(f"{s.get('id')}: the frame is empty (only its background, or a line of text on it): put the "
+                             f"shot's subject on screen: the chart, the document, the people, the place")
     return {"ok": not probs, "problems": probs,
             "summary": {"shots": len(shots), "sizes": sorted(x for x in sizes if x), "with_people": with_people,
                         "main_tallest": round(tallest, 3)}}

@@ -354,6 +354,13 @@ then `finish_stage ok=false` with a suggestion (`retry`, or `send_back` to
 
 ## Send back, feedback, failures
 
+A feedback round from the new Review page (4 Dec 2026): run `python3 tools/review_media.py prep work/episode.json
+--out <kit>/public/review --json work/review.json` and follow each comment's kind and files exactly as
+`tasks/production-worker.md` › Revision rounds says (Use this / Make it look like this, voice line, text, timing, cut,
+scope, remember, pending screenshots, and "Show me the changed shots first" → `bin/hub stills_check_save` before the
+hand-off). The hand-off's craft gate (brief, sets, shots with stills: no empty frame, no bad text) applies to every
+Build, the first one included; QC's `render.empty_frames` gate checks the render.
+
 A reference video's suggestion targets are `script`, `voice`, `build` or
 `render` (`qc` only as a retry) — never `plan` or `animation`. Pictures and
 SFX are fixed in `build`, narration in `voice`, words in `script`. A

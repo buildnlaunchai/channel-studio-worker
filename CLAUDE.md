@@ -113,6 +113,19 @@ an establishing or insert shot; a washed-out or black frame mid-video; a prop th
 instead of sitting in a hand. Fix the shot (closer camera, turn them to each other, put the prop in the hand), shoot
 the stills again, then render.
 
+## Snowy Studio, 4 Dec 2026: no empty frames, the craft gate, the new Review page
+
+- **No empty frame, in any video or sample.** A frame with only its background (or one line of text on it) is never
+  shown: `tools/frame_check.py` (stills and video). `tools/shot_check.py --stills` refuses an empty still and bad
+  on-screen text (overlapping, smaller than 24 px at 1080p, cut by the edge: give each shot's `texts` their boxes and
+  px in `shots.json`); QC has the `empty_frames` / `render.empty_frames` gate.
+- **The craft gate**: `tools/handoff.py finish` hands off only with `build/brief.json`, `build/sets.json` and
+  `build/shots.json` + `build/stills/` passing their checks (exit 3 = do it now, never a failed stage). A graphics video
+  has sets too: its backgrounds (a paper desk, a wall of clippings, a map table: what the Guide's Look asks).
+- **Review comments** carry a kind, a scope, Remember, and files ("Use this" with the rights tick, "Make it look like
+  this" = reference only): `tools/review_media.py prep`, then `tasks/production-worker.md` › Revision rounds. "Show me
+  the changed shots first" → `bin/hub stills_check_save` before the hand-off.
+
 ## What decides a video
 
 - **Channel DNA** = who the channel is (audience, tone, length, hook and
