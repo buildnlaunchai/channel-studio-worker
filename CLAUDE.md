@@ -848,7 +848,9 @@ bin/hub finish_run run_id=$RUN result="..." episodes_touched='["<id>"]'
   then every output of the round (source, shots, SFX cue list and processed
   SFX, stems) uploaded with `episode_id`, one `Animation source:` note, each
   file checked on the Hub, then `finish_stage` (or the stage fails with a
-  plain message naming what is missing).
+  plain message naming what did not reach the Hub). Something missing here
+  never fails the stage: exit 3 (`fix_first`), nothing sent; make it
+  (`fill.json`: `tools/sfx.py fill`) and run finish again (4 Dec 2026).
 - `tools/sfx.py` — the SFX order for every planned cue (`fill`: the type's
   own ElevenLabs sound → a close ElevenLabs library sound → made with
   ElevenLabs; retried once, then the stage fails; never silence; every

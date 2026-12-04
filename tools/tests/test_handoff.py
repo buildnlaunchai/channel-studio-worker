@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -66,7 +67,7 @@ def write(path, data):
 
 
 class Work:
-    def __init__(self, d, cues=True, processed=True, stems=True):
+    def __init__(self, d, cues=True, processed=True, stems=True, fill=True):
         self.d = d
         self.src = os.path.join(d, "ep")
         os.makedirs(os.path.join(self.src, "src"))
@@ -85,8 +86,9 @@ class Work:
         if cues:
             with open(self.cues, "w") as f:
                 json.dump([{"file": snd, "at_s": 10.0, "cue": "the receipt flies off"}], f)
-            with open(os.path.join(self.sfx_dir, "fill.json"), "w") as f:
-                json.dump({"needs": []}, f)
+            if fill:
+                with open(os.path.join(self.sfx_dir, "fill.json"), "w") as f:
+                    json.dump({"needs": []}, f)
         self.stems = os.path.join(d, "stems")
         if stems:
             os.makedirs(self.stems)
@@ -170,30 +172,52 @@ class Handoff(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertEqual([t for t, _ in fake.calls].count("add_note"), 2)
 
-    def test_an_output_missing_here_fails_the_stage_before_any_upload(self):
-        for kw, word in (({"cues": False}, "SFX cue list"), ({"processed": False}, "processed SFX")):
+    def test_an_output_missing_here_is_made_first_and_the_stage_is_not_failed(self):
+        # 4 Dec 2026: a missing fill.json failed the stage; the run made it and handed off a minute later, but the
+        # card stayed "Build failed". Now nothing is sent: the run makes it and runs finish again (exit 3).
+        for kw, word in (({"cues": False}, "SFX cue list"), ({"processed": False}, "processed SFX"),
+                         ({"fill": False}, "SFX report (fill.json)")):
             with tempfile.TemporaryDirectory() as d:
                 fake = FakeHub()
                 res = Work(d, **kw).finish(fake)
             self.assertFalse(res["ok"])
-            self.assertNotIn("upload_url", [t for t, _ in fake.calls])
-            self.assertIn(word, fake.finishes()[0]["note"])
-            self.assertFalse(fake.finishes()[0]["ok"])
-            s = fake.finishes()[0]["suggestion"]
-            self.assertEqual(s["action"], "retry")
-            self.assertTrue(s["note"].startswith("Retry Animation: make "), s["note"])   # what the next run must make again
-            self.assertIn(word, s["note"])
+            self.assertTrue(res["fix_first"])
+            self.assertEqual(fake.calls, [])                                  # nothing uploaded, the stage not failed
+            self.assertIn(word, res["message"])
+            self.assertIn("run handoff.py finish again", res["do"])
+            self.assertIn("finish_stage ok=false", res["do"])                # only a run that cannot make it fails it
 
-    def test_no_shots_fails_a_plan_card(self):
+    def test_finish_again_after_making_it_hands_off(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = Work(d, fill=False)
+            fake = FakeHub()
+            self.assertTrue(w.finish(fake)["fix_first"])
+            write(os.path.join(w.sfx_dir, "fill.json"), json.dumps({"needs": []}))
+            res = w.finish(fake)
+        self.assertTrue(res["ok"])
+        self.assertEqual([f["ok"] for f in fake.finishes()], [True])          # one finish_stage, and it is ok
+
+    def test_the_exit_code_of_fix_first_is_3(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = Work(d, fill=False)
+            ep = os.path.join(d, "episode.json")
+            write(ep, json.dumps(EPISODE))
+            with mock.patch.object(handoff, "hub", FakeHub().hub), mock.patch("sys.stdout", new_callable=io.StringIO):
+                code = handoff.main(["finish", "--episode", ep, "--run", "run-1", "--note", "x", "--source", w.src,
+                                     "--shots", os.path.join(w.src, "shots-*.json"), "--sfx-cues", w.cues,
+                                     "--sfx-dir", w.sfx_dir])
+        self.assertEqual(code, 3)
+
+    def test_no_shots_on_a_plan_card_is_made_first(self):
         with tempfile.TemporaryDirectory() as d:
             w = Work(d)
             for c in ("C1", "C2"):
                 os.remove(os.path.join(w.src, f"shots-{c}.json"))
             fake = FakeHub()
             res = w.finish(fake)
-        self.assertFalse(res["ok"])
-        self.assertIn("shots files", fake.finishes()[0]["note"])
-        self.assertIn("shots files", fake.finishes()[0]["suggestion"]["note"])
+        self.assertTrue(res["fix_first"])
+        self.assertIn("shots files", res["message"])
+        self.assertEqual(fake.finishes(), [])
 
     def test_an_sfx_only_round_says_so_in_the_note(self):
         with tempfile.TemporaryDirectory() as d:
@@ -226,8 +250,44 @@ if __name__ == "__main__":
 
 
 class Resume(unittest.TestCase):
-    def ep(self, notes, began="2026-12-02T02:18:50+00:00", rnd=0):
-        return {"card": {"id": "e1", "stage_changed_at": began, "review_round": rnd}, "notes": notes}
+    def ep(self, notes, began="2026-12-02T02:18:50+00:00", rnd=0, **card):
+        return {"card": {"id": "e1", "stage_changed_at": began, "review_round": rnd, **card}, "notes": notes}
+
+    def test_after_a_retry_the_upload_of_the_failed_run_is_found(self):
+        # 4 Dec 2026: the build failed at 01:02, the run uploaded at 01:03; the Retry's claim moved stage_changed_at to
+        # 07:00. stage_entered_at (Hub 054) is when the card came to the stage: 00:39.
+        n = {"body": "Animation source: https://x/a.tar.gz (round 0) · shots: https://x/s.tar.gz",
+             "created_at": "2026-12-04T01:03:57+00:00"}
+        calls = []
+        ep = self.ep([n], began="2026-12-04T07:00:00+00:00", stage_entered_at="2026-12-04T00:39:28+00:00")
+        r = handoff.resume(ep, "run2", "Build done.", hub_fn=lambda t, a: calls.append((t, a)), head_fn=lambda u: 100)
+        self.assertTrue(r["ok"])
+        self.assertEqual([t for t, _ in calls], ["finish_stage"])
+        # without stage_entered_at (before 054) it is built again, as before
+        ep = self.ep([n], began="2026-12-04T07:00:00+00:00")
+        self.assertFalse(handoff.resume(ep, "r", "x", hub_fn=lambda t, a: None, head_fn=lambda u: 100)["resumable"])
+
+    def test_a_source_from_before_the_card_came_to_the_stage_is_built_again(self):
+        n = {"body": "Animation source: https://x/a.tar.gz (round 0)", "created_at": "2026-12-04T01:03:57+00:00"}
+        ep = self.ep([n], began="2026-12-04T07:00:00+00:00", stage_entered_at="2026-12-04T05:00:00+00:00")
+        self.assertFalse(handoff.resume(ep, "r", "x", hub_fn=lambda t, a: None, head_fn=lambda u: 100)["resumable"])
+
+    def test_a_reference_build_saves_its_recipe_again_before_finishing(self):
+        n = {"body": "Animation source: https://x/a.tar.gz (round 0)", "created_at": "2026-12-04T01:03:57+00:00"}
+        recipe = {"shots": [{"id": "S1a"}]}
+        calls = []
+        ep = self.ep([n], began="2026-12-04T07:00:00+00:00", stage_entered_at="2026-12-04T00:39:28+00:00",
+                     mode="reference", stage="build", sample_state=None, recipe=recipe)
+        r = handoff.resume(ep, "run2", "Build done.", hub_fn=lambda t, a: calls.append((t, a)), head_fn=lambda u: 100)
+        self.assertTrue(r["ok"])
+        self.assertEqual([t for t, _ in calls], ["save_recipe", "finish_stage"])
+        self.assertEqual(calls[0][1], {"episode_id": "e1", "recipe": recipe})
+        # no recipe on the card: build it as usual, nothing sent
+        calls.clear()
+        ep["card"]["recipe"] = None
+        r = handoff.resume(ep, "run2", "x", hub_fn=lambda t, a: calls.append((t, a)), head_fn=lambda u: 100)
+        self.assertFalse(r["resumable"])
+        self.assertEqual(calls, [])
 
     def test_finishes_with_the_uploaded_source(self):
         n = {"body": "Animation source: https://x/a.tar.gz (round 0) · shots: https://x/s.tar.gz",

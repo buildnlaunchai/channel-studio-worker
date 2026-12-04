@@ -15,13 +15,18 @@ few shots could finish without them, and Render found only the older source.)
    machine (sfx.py restore): the copy `sfx.py keep` stored on the Hub (size
    and sha256 checked), else rebuilt from its source sound — the library
    sound, or the saved ElevenLabs original — with the same cut and curved
-   fades. Never a new ElevenLabs sound. A cue that cannot be rebuilt fails
-   the stage with a plain message naming it.
+   fades. Never a new ElevenLabs sound. A cue that cannot be rebuilt is
+   named (fix_first, exit 3: nothing is sent, the stage is not failed).
 1. Collect every output of this round and check it exists here: the
    composition source (no node_modules, build or out), every shots-*.json,
    the mixer's cue list (work/sfx_cues.json), every processed SFX it points
    at (work/sfx/processed/), work/sfx/fill.json, and the stems when there
-   are any. A missing one -> finish_stage ok=false, nothing uploaded.
+   are any. A missing one -> fix_first (exit 3): nothing uploaded, the stage
+   NOT failed. The run makes what it names (e.g. `tools/sfx.py fill` for
+   fill.json) and runs finish again; only a run that cannot make it fails the
+   stage with that message. (4 Dec 2026: a build failed here for a missing
+   fill.json, the run made it and handed off a minute later, but the card
+   stayed "Build failed": a failed stage takes no finish_stage ok=true.)
 2. Pack and upload each part (upload_url with episode_id, so the Hub files
    it under this card in Library › Files):
      <episode>-animation-r<round>.tar.gz  kind=animation_source  (source + shots + cues + processed SFX + fill.json:
@@ -43,7 +48,17 @@ few shots could finish without them, and Render found only the older source.)
    so the Hub's Retry or send back dialog opens ready to send. All there ->
    finish_stage ok=true with the stage note and the list of outputs.
 
-Exit 0 = finished ok; 4 = the stage was failed (the message is printed).
+Exit 0 = finished ok; 3 = fix first: nothing was sent, the stage is still the
+run's (fix what "do" names, then run finish again); 4 = the stage was failed
+(the message is printed).
+
+    python3 tools/handoff.py resume --episode work/episode.json --run $RUN --note "<what was made>"
+
+"Already built?": an earlier run of this stage (since the card came to it,
+`stage_entered_at`, so also before a Retry) already uploaded this round's
+Animation source -> every file is checked on the Hub, a reference build's
+recipe is saved again for this run, then ONE finish_stage ok=true (exit 0).
+Exit 5 = build as usual.
 """
 import argparse
 import datetime
@@ -261,6 +276,11 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
                                 "suggestion": suggestion})
         return {"ok": False, "message": msg, "suggestion": suggestion}
 
+    def fix_first(msg, do, fail_note):
+        return {"ok": False, "fix_first": True, "message": msg,
+                "do": do + " If this run cannot make it, fail the stage with this message (bin/hub finish_stage "
+                      "ok=false note=\"" + fail_note + "\" with a retry suggestion that names it)."}
+
     # Look: 2.5D Depth (contract 29): a channel with the switch ON hands off only a source built on the depth stage
     # (OFF, or an SFX-only round: nothing is checked, nothing changes)
     if source and not sfx_only and os.path.isdir(source):
@@ -276,17 +296,25 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
                           "--project <dir>), then run handoff.py finish again. If this run cannot fix it, fail the stage "
                           "with this message (bin/hub finish_stage ok=false, with a retry suggestion)."}
 
+    # 4 Dec 2026: an output this run can make now never fails the stage (a card showed "Build failed" for a
+    # missing fill.json after the run had made it and handed off: a failed stage takes no finish_stage ok=true).
+    # Nothing is sent to the Hub: make it, then run finish again (exit 3).
     restored, failed = restore_sfx(sfx_cues, episode, sfx_dir, restore_fn)
     if failed:
-        return fail("Animation outputs missing before the upload: " + "; ".join(failed)
-                    + ". The stage did not finish; redo that cue's sound in Animation, then Retry.",
-                    "Retry Animation: make these sound effects again (they could not be restored "
-                    "from the Hub or rebuilt from their source sounds): " + "; ".join(failed) + ".")
+        return fix_first("Not handed off yet: these sound effects could not be restored from the Hub or rebuilt "
+                         "from their source sounds: " + "; ".join(failed) + ".",
+                         "Make these sound effects again now (tools/sfx.py fill for those cues), then run "
+                         "handoff.py finish again.",
+                         "Animation outputs missing before the upload: " + "; ".join(failed)
+                         + ". The stage did not finish; redo that cue's sound in Animation, then Retry.")
     try:
         parts = collect(source, shots, sfx_cues, sfx_dir, stems, legacy)
     except Missing as e:
-        return fail(f"Animation outputs missing before the upload: {e}. The stage did not finish; Retry redoes it.",
-                    f"Retry Animation: make again what was missing before the upload: {e}.")
+        return fix_first(f"Not handed off yet: missing before the upload: {e}.",
+                         "Make what is missing now (the SFX report fill.json: tools/sfx.py fill; the cue list or a "
+                         "processed SFX: tools/sfx.py fill for that cue; shots-*.json or the source: write them), "
+                         "then run handoff.py finish again.",
+                         f"Animation outputs missing before the upload: {e}. The stage did not finish; Retry redoes it.")
     arts = build(parts, slug, rnd)
     problems = []
     for a in arts:
@@ -349,11 +377,14 @@ def _when(v):
 
 
 def finished_source(episode):
-    """The Animation source note this stage already made: of this card's round and written after the stage began
-    (stage_changed_at), so a stage that failed only at the hand-off (or whose run stopped after the upload) is not
-    built again. -> {"note", "urls"} or None."""
+    """The Animation source note this stage already made: of this card's round and written after the card came to
+    this stage (stage_entered_at; before Hub 054, stage_changed_at), so a stage that failed only at the hand-off (or
+    whose run stopped after the upload) is not built again, also after a Retry. -> {"note", "urls"} or None."""
     card = episode.get("card") or {}
-    began = _when(card.get("stage_changed_at") or episode.get("stage_changed_at"))
+    # stage_entered_at (Hub 054): when the card came to this stage; stage_changed_at also moves with the claim of
+    # every run (and with a Retry), so with only that an upload of an earlier run is never found again
+    began = _when(card.get("stage_entered_at") or episode.get("stage_entered_at")
+                  or card.get("stage_changed_at") or episode.get("stage_changed_at"))
     rnd = episode_round(episode)
     best = None
     for n in episode.get("notes") or []:
@@ -384,6 +415,16 @@ def resume(episode, run_id, note, hub_fn=None, head_fn=None):
     if gone:
         return {"ok": False, "resumable": False, "message": "The earlier Animation source is not all on the Hub ("
                 + ", ".join(gone) + "): build it as usual."}
+    # A reference build: finish_stage wants the recipe saved since this run's claim. It is the one the earlier run
+    # saved and built the uploaded source from, so it is saved again as it is.
+    if card.get("mode") == "reference" and card.get("stage") == "build" and card.get("sample_state") != "pending":
+        recipe = card.get("recipe")
+        if not isinstance(recipe, dict) or not recipe.get("shots"):
+            return {"ok": False, "resumable": False, "message": "The card has no saved recipe: build it as usual."}
+        try:
+            hub_fn("save_recipe", {"episode_id": eid, "recipe": recipe})
+        except RuntimeError as e:
+            return {"ok": False, "resumable": False, "message": f"The recipe could not be saved again ({e}): build it as usual."}
     final = (f"{note} The outputs were already uploaded by the earlier run (round {episode_round(episode)}, "
              f"{len(done['urls'])} files checked on the Hub); only the hand-off finished now.")
     hub_fn("finish_stage", {"episode_id": eid, "run_id": run_id, "ok": True, "note": final[:2000]})
