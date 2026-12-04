@@ -1683,7 +1683,12 @@ A legacy card (no final plan) works as before: see the end of this section.
   framing, text, acting) and with `GUIDE.md` (palette, line, characters,
   labels). Redo every shot that fails, check again, and count the redos.
   Upload the sheet (`kind=frame`) and put its URL and `redos: <n>` in the
-  chapter note.
+  chapter note. **Share the middle still of each shot** (4 Dec 2026: the
+  video page's Overview › Visuals › Shots shows them as they are made): keep
+  them as `still-<frame>.png` in one folder (as `tools/stills_review.py shoot`
+  names them) and run `python3 tools/share_stills.py --episode
+  work/episode.json --stills <folder> --plan <the plan file>`. A still that
+  does not go up is a warning only.
 - **Sound effects** (see "Sound" below): the plan's `sfx[]` cues only (key
   actions, reveals, transitions), filled by `tools/sfx.py fill` once the
   timing is known, **only with ElevenLabs sounds**: the sound type's own
@@ -1947,7 +1952,10 @@ bin/hub finish_stage episode_id=<id> run_id=$RUN ok=true note="QC: 13/14 checks 
 
 The card goes to **Review** and waits for a person. If the fix re-render
 itself fails, `finish_stage ok=false` with what failed and a suggestion
-("4. Finish › Failing a stage").
+("4. Finish › Failing a stage"). **Save the report first, also when QC
+fails** (4 Dec 2026): `save_qc_report` with every check (`ok: false` on the
+failing ones), then `finish_stage ok=false`. The video page's Overview shows
+the checklist from the report; without it a person sees only the note.
 
 ## Shorts
 
