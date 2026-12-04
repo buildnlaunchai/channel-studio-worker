@@ -796,9 +796,10 @@ def fetch_character(ch, out_root, key, name, log=print):
     base, murl = (ch.get("files_base") or ""), (ch.get("manifest_url") or "")
     if base and murl:
         def get(rel):
-            with urllib.request.urlopen(base + "/".join(urllib.parse.quote(x) for x in rel.split("/")), timeout=120) as r:
+            with open_url(base + "/".join(urllib.parse.quote(x) for x in rel.split("/")), timeout=120) as r:
                 return r.read()
-        with urllib.request.urlopen(murl, timeout=120) as r:
+        from fetch_url import open_url  # a browser-like User-Agent: Cloudflare refuses urllib's own with 403
+        with open_url(murl, timeout=120) as r:
             m = json.loads(r.read())
         lid = m["library"]
         cid = next(iter(m["parts"]["character"]))
