@@ -33,7 +33,12 @@ the "Only Claude" channels; every other channel is "Cast + Repertory + Claude"):
    a. the channel's own cast character who IS that person (`cast:` in the plan; a person's link in Studio ›
       Characters wins: a linked character plays that cast member);
    b. else the Repertory character whose roles match (`appearance: "repertory"`; `tools/repertory.py`);
-   c. else the NEAREST Repertory character (its gender, age and look against the person's: `nearest: true`);
+   c. else the NEAREST Repertory character (its gender, age and look against the person's: `nearest: true`); an
+      everyday person (a shareholder, a customer, a neighbour) with nothing near gets the least used Repertory
+      character of their age group (4 Dec 2026, `fallback: true`). **Never mark someone `new` when the Repertory can
+      play them**: run `tools/repertory.py plan` (exit 1 lists them) and, for the who-is-on-screen list,
+      `tools/repertory.py people` (save its output). Only a costume or animal role, a main character or a person with
+      a `reason` (a real public figure drawn as an original figure) skips the Repertory;
    d. else, when the channel makes **side characters with OpenAI** (4 Dec 2026: `bin/hub openai_status
       channel_id=<id> episode_id=<id>` answers `side_characters: "openai"` and `side_characters_left` > 0), make
       them as character packs: list them in `work/<ep>/side.json` (`[{name, role, look}]`, the look in the Guide's

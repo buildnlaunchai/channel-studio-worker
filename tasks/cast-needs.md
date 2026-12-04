@@ -11,4 +11,7 @@ save the answer. Change nothing else: not the script, not the stage, not the cas
    `kind`: `cast` when a cast member plays them (with its `cast_key`), `repertory` when the plan casts a Repertory
    character, else `new` (nobody has a character for them yet). `scenes`: how many scenes they appear in. A
    voice-only narrator is left out; a crowd or a passer-by too.
-4. `bin/hub set_cast_needs episode_id=<id> people=@$W/cast-needs.json` (a JSON list). One line: "N characters, M new: …".
+4. Repertory first (4 Dec 2026), unless the channel is Only Claude: `python3 tools/repertory.py fetch <channel_id> --out
+   $W/repertory.json` and `python3 tools/repertory.py people $W/cast-needs.json --cast $W/characters.json --repertory
+   $W/repertory.json --out $W/cast-needs.ready.json` (a `new` person the Repertory can play becomes `repertory`).
+5. `bin/hub set_cast_needs episode_id=<id> people=@$W/cast-needs.ready.json` (a JSON list). One line: "N characters, M new: …".

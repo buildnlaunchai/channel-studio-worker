@@ -163,6 +163,15 @@ Everything below still applies; the note decides these four things (it wins over
   scenes}` — `kind` is `cast` (a channel cast member, with its `cast_key`), `repertory` (a Repertory
   character plays them) or `new` (nobody has a character for them yet); `scenes` = in how many scenes.
   A voice-only narrator is left out. The video panel and the card show it: "3 characters · 2 new".
+  **Repertory first (4 Dec 2026)**, unless the channel is Only Claude: `python3 tools/repertory.py fetch <channel_id>
+  --out $W/repertory.json`, then `python3 tools/repertory.py people $W/cast-needs.json --cast $W/characters.json
+  --repertory $W/repertory.json --out $W/cast-needs.ready.json --episode $EP` and save **that** file. It casts every
+  `new` person the Repertory can play (role match, else the nearest, else an everyday person such as a shareholder,
+  a customer or a neighbour gets the least used Repertory adult or child): `kind: repertory` with `character_id` and
+  `played_by`. Only a role that needs its own outfit or body (an astronaut, a knight, an animal), a main character
+  (`importance: "main"`) or a person with a `reason` stays `new` (a real public figure: `"reason": "a real person,
+  drawn as an original figure"`). Build draws each `repertory` person with `repertoryActor(repertory,
+  character_id, moves)` in every scene they are in; never draw them in code instead.
 - `finish_stage ok=true` → **Script ready**. It **always** waits for a
   person, also when the channel auto-approves scripts: they read the script
   with its scene plan, may add their own voice-over, then approve or ask for

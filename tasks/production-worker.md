@@ -570,7 +570,11 @@ or stop a sample, a reference video or a stage because a linked character's name
 Guide; at most say in the summary or stage note which character plays whom.
 - **New characters in a script** (3 Dec 2026): someone the story needs who is not in the cast is never a reason to
   stop. After the plan is saved, save who is on screen: `bin/hub set_cast_needs episode_id=<id> people=@<file>` (one
-  `{name, kind: cast|repertory|new, cast_key?, role?, scenes}` per person; a voice-only narrator left out). Mark the
+  `{name, kind: cast|repertory|new, cast_key?, role?, scenes}` per person; a voice-only narrator left out), the file
+  from `python3 tools/repertory.py people … --out <file>` (4 Dec 2026: it casts every `new` person the Repertory can
+  play). `tools/repertory.py plan` exits 1 when the plan marks someone `new` whom the Repertory can play (its
+  `use_repertory`): set them `appearance: "repertory"` and run it again; only a costume or animal role, a main
+  character or a person with a `reason` stays `new`. Mark the
   person `{name, acting, appearance: "repertory", role, look?}` (the Repertory or its nearest character plays them)
   or `{name, acting, appearance: "new", role, look?}` (you draw them in code in this video, in the Guide's style,
   matching the cast's drawing; `tools/characters.py people` lists them under `drawn_by_claude`). Nothing is built,
