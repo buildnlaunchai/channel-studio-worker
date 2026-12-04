@@ -249,8 +249,9 @@ Everything below still applies; the note decides these four things (it wins over
 
 **Already built?** First, before anything else in this stage: `python3 tools/handoff.py resume --episode
 work/episode.json --run $RUN --note "<what was made>"`. Exit 0 = an earlier run of this stage already uploaded this
-round's Animation source after the stage began (it failed or stopped only at the hand-off): the stage is finished,
-build nothing. Exit 5 = build as below.
+round's Animation source after the card came to this stage (`stage_entered_at`; it failed or stopped only at the
+hand-off, also before a Retry): the recipe is saved again, the stage is finished, build nothing. Exit 5 = build as
+below.
 
 **Sample first** (`sample.state == "pending"`, the channel's "Make a 30 s
 sample first"): build only the hook and what follows it, 18–32 s
@@ -299,7 +300,12 @@ whole video in one run:
    --source $W/project --shots "$W/shots-*.json" --sfx-cues work/sfx_cues.json
    --sfx-dir work/sfx --stems work/stems --note "<the stage note>"`. It
    uploads every output, checks them on the Hub and calls `finish_stage`
-   (→ render), or fails the stage with its own suggestion.
+   (→ render), or fails the stage with its own suggestion when an upload
+   did not reach the Hub. **Exit 3 (`fix_first`)**: something is missing
+   here (e.g. `work/sfx/fill.json`: run `tools/sfx.py fill`); nothing was
+   sent and the stage is still yours: make it and run finish again. Only
+   if this run cannot make it, fail the stage with that message (4 Dec
+   2026: failing first and handing off after left the card "Build failed").
 
 ## Render
 
