@@ -9,9 +9,11 @@
 //   Windows: --gl=angle, all cores; with an NVIDIA GPU and an ffmpeg that has
 //            h264_nvenc: a JPEG image sequence, then ffmpeg h264_nvenc + AAC;
 //            otherwise Remotion's H.264 (--crf) and the audio muxed.
-//   Linux:   --gl=swiftshader (as the kits' config; --gl=swangle for a WebGL bundle), Chrome
+//   Linux:   --gl=swiftshader (as the kits' config; --gl=swangle for a WebGL or 2.5D Depth bundle), Chrome
 //            at /usr/bin/google-chrome when it is there, --crf.
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+//   2.5D Depth (spec.depth), everywhere: one tab per browser, up to 4 browsers at once on runs of frames, the parts
+//            joined without encoding again (4 Dec 2026: several tabs of one browser drew a repeated grid).
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathFor, round, run } from './util.mjs';
 
@@ -70,10 +72,30 @@ export function outSize(spec) {
 
 export const frameCount = (spec) => spec.frames[1] - spec.frames[0] + 1;
 
-/** Browser tabs at once. A 2.5D Depth bundle (spec.depth: a real CSS 3D space) draws huge composited layers; many
- *  tabs at once run the GPU out of tile memory and some frames come out with wrong tiles (a quarter of the picture
- *  repeated), so it renders with at most 3. */
-export const concurrencyFor = (spec, cpus) => Math.max(1, spec.depth ? Math.min(cpus, 3) : cpus);
+/** Browser tabs at once, in one browser. 4 Dec 2026: a 2.5D Depth bundle (spec.depth: a real CSS 3D space) renders
+ *  with ONE tab per browser. Two or more tabs of one browser drawing a 3D space come out with the same piece of the
+ *  picture (780 × 380 px at 1080p) repeated over the whole frame, in every GL mode (swangle, swiftshader, angle,
+ *  default) and with any GPU memory flag; one tab never does. Speed comes from several browsers instead
+ *  (browsersFor). */
+export const concurrencyFor = (spec, cpus) => Math.max(1, spec.depth ? 1 : cpus);
+
+/** Separate browsers (Remotion processes) at once, each on its own run of frames: a 2.5D Depth bundle gets up to 4
+ *  (one tab each, see concurrencyFor), never fewer than 15 frames each; everything else one browser. */
+export const browsersFor = (spec, cpus) => (spec.depth ? Math.max(1, Math.min(cpus, 4, Math.floor(frameCount(spec) / 15))) : 1);
+
+/** [first, last] split into n runs of frames, in order, as even as can be. */
+export function splitFrames([first, last], n) {
+  const total = last - first + 1;
+  const k = Math.max(1, Math.min(n, total));
+  const out = [];
+  let a = first;
+  for (let i = 0; i < k; i++) {
+    const len = Math.floor(total / k) + (i < total % k ? 1 : 0);
+    out.push([a, a + len - 1]);
+    a += len;
+  }
+  return out;
+}
 
 /**
  * Frames that flash a wrong picture: a run of 1–4 frames that differs a lot from the frame before it and the frame
@@ -112,26 +134,35 @@ function corr(a, b) {
 }
 
 /**
- * 3 Dec 2026: frames drawn as a repeated grid (cloud renders of 2.5D Depth scenes came out as the same picture
- * 3 × 3 or 2 × 2, for whole chunks: not a short glitch, so glitchRuns never saw it). A frame is tiled when it matches
- * itself shifted by a third (or a half) of its width AND of its height. gray: w×h 8-bit frames (w, h divisible by 6).
- * → the frame numbers that are tiled (0-based).
+ * Frames drawn as a repeated grid (3 Dec 2026: cloud renders of 2.5D Depth scenes). 4 Dec 2026: the repeat is a
+ * piece of the picture (780 × 380 px at 1080p, not a third or a half of the frame), so a frame is tiled when SOME
+ * horizontal shift between 1/8 and 6/10 of its width AND some vertical shift between 1/8 and 6/10 of its height give
+ * almost the same picture. The error of a shift is measured against the frame's own contrast: a tiled frame scores
+ * about 0.01 across and 0.2 down, a real frame 0.6 or more (thresholds 0.2 and 0.4). Flat frames (a fade, black)
+ * never count. gray: w×h 8-bit frames → the frame numbers that are tiled (0-based).
  */
-export function tiledFrames(gray, w, h, { thresh = 0.92 } = {}) {
+export function tiledFrames(gray, w, h, { across = 0.2, down = 0.4 } = {}) {
   const n = Math.floor(gray.length / (w * h));
   const out = [];
+  const best = (g, contrast, axis) => {
+    const [lo, hi] = axis === 'x' ? [Math.max(2, Math.floor(w / 8)), Math.floor(w * 0.6)] : [Math.max(2, Math.floor(h / 8)), Math.floor(h * 0.6)];
+    let min = Infinity;
+    for (let d = lo; d < hi; d++) {
+      let s = 0, c = 0;
+      if (axis === 'x') { for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w - d; x++) { s += Math.abs(g[r + x] - g[r + x + d]); c++; } } }
+      else { for (let y = 0; y < h - d; y++) { const r = y * w, r2 = (y + d) * w; for (let x = 0; x < w; x++) { s += Math.abs(g[r + x] - g[r2 + x]); c++; } } }
+      const e = s / c / contrast;
+      if (e < min) min = e;
+      if (axis === 'x' ? min < across * 0.25 : min < down * 0.25) break;   // clearly tiled: no need to look further
+    }
+    return min;
+  };
   for (let f = 0; f < n; f++) {
     const g = gray.subarray(f * w * h, (f + 1) * w * h);
     let mean = 0; for (let i = 0; i < g.length; i++) mean += g[i]; mean /= g.length;
-    let v = 0; for (let i = 0; i < g.length; i++) v += (g[i] - mean) ** 2;
-    if (Math.sqrt(v / g.length) < 4) continue;              // a flat frame (black, a fade) repeats trivially
-    for (const k of [3, 2]) {
-      const sx = w / k, sy = h / k;
-      const a = [], b = [], c = [], d = [];
-      for (let y = 0; y < h; y++) for (let x = 0; x < w - sx; x++) { a.push(g[y * w + x]); b.push(g[y * w + x + sx]); }
-      for (let y = 0; y < h - sy; y++) for (let x = 0; x < w; x++) { c.push(g[y * w + x]); d.push(g[(y + sy) * w + x]); }
-      if (corr(a, b) > thresh && corr(c, d) > thresh) { out.push(f); break; }
-    }
+    let dev = 0; for (let i = 0; i < g.length; i++) dev += Math.abs(g[i] - mean); dev /= g.length;
+    if (dev < 2) continue;                                   // a flat frame (black, a fade) repeats trivially
+    if (best(g, dev, 'x') < across && best(g, dev, 'y') < down) out.push(f);
   }
   return out;
 }
@@ -143,7 +174,7 @@ export function tiledFrames(gray, w, h, { thresh = 0.92 } = {}) {
  */
 export function renderPlan({
   spec, bundleDir, workDir, out, platform = process.platform, cpus = 4, nvenc = false, ffmpeg = 'ffmpeg',
-  cli, node = process.execPath, browserExecutable, hardware = true, gl = true, glName = null,
+  cli, node = process.execPath, browserExecutable, hardware = true, gl = true, glName = null, browsers = null,
 }) {
   // Windows paths on Windows (and in the tests that check the Windows commands on a Mac).
   const { join, resolve } = pathFor(platform);
@@ -159,8 +190,13 @@ export function renderPlan({
   const framesDir = join(workDir, 'frames');
 
   const cwd = remotionRoot(cli, platform);
-  const base = [cli, 'render', site, spec.composition, useNvenc ? framesDir : video, `--config=${join(workDir, CONFIG_NAME)}`,
-    `--frames=${spec.frames[0]}-${spec.frames[1]}`, `--concurrency=${concurrencyFor(spec, cpus)}`, '--muted', '--overwrite', '--log=info'];
+  // 4 Dec 2026: a 2.5D Depth bundle renders in several browsers (one tab each) on runs of frames, joined after
+  const runs = splitFrames(spec.frames, browsers ?? browsersFor(spec, cpus));
+  const partsDir = join(workDir, 'parts');
+  const partVideo = (i) => (runs.length > 1 ? join(partsDir, `part_${String(i).padStart(2, '0')}.mp4`) : video);
+  const baseFor = (fr, i) => [cli, 'render', site, spec.composition, useNvenc ? framesDir : partVideo(i), `--config=${join(workDir, CONFIG_NAME)}`,
+    `--frames=${fr[0]}-${fr[1]}`, `--concurrency=${concurrencyFor(spec, cpus)}`, '--muted', '--overwrite', '--log=info'];
+  const base = baseFor(spec.frames, 0);
   if (size.scale !== 1) base.push(`--scale=${size.scale}`);
   if (spec.props && Object.keys(spec.props).length) base.push(`--props=${join(workDir, 'props.json')}`);
 
@@ -175,13 +211,23 @@ export function renderPlan({
   } else {
     // WebGL (a three.js bundle, spec.webgl): SwiftShader through ANGLE renders it in software, the same
     // picture as a GPU, only slower; plain swiftshader cannot create a three.js context.
-    // 3 Dec 2026: a 2.5D Depth bundle starts on swangle too (SwiftShader alone drew some depth scenes as a 3 × 3 grid);
-    // renderBundle checks every frame for a grid and renders again another way when it finds one.
+    // 3 Dec 2026: a 2.5D Depth bundle starts on swangle too; 4 Dec 2026: and with one tab per browser (the grid came
+    // from several tabs of one browser, see concurrencyFor). renderBundle still checks the frames for a grid and
+    // renders again another way when it finds one.
     flags = [...(gl ? [`--gl=${glName || (spec.webgl || spec.depth ? 'swangle' : 'swiftshader')}`] : []), '--codec=h264', `--crf=${crf}`];
     const chrome = browserExecutable ?? (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : null);
     if (chrome) flags.push(`--browser-executable=${chrome}`);
   }
-  const steps = [{ phase: 'rendering', kind: 'remotion', cmd: node, args: [...base, ...flags], cwd }];
+  const extra = base.slice(base.indexOf('--log=info') + 1);   // --scale, --props
+  const steps = runs.length > 1
+    ? [{
+      phase: 'rendering', kind: 'remotion-parts', cmd: node, cwd,
+      parts: runs.map((fr, i) => ({ frames: fr, video: useNvenc ? null : partVideo(i), args: [...baseFor(fr, i), ...extra, ...flags] })),
+      // the parts are one encoder's settings: joined without encoding again (the frames stay exactly as drawn)
+      join: useNvenc ? null : { list: join(partsDir, 'parts.txt'), args: [cli, 'ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0',
+        '-i', join(partsDir, 'parts.txt'), '-map', '0:v:0', '-c', 'copy', video] },
+    }]
+    : [{ phase: 'rendering', kind: 'remotion', cmd: node, args: [...base, ...flags], cwd }];
 
   if (useNvenc) {
     // The ffmpeg arguments need the padded frame file names: built after the render (nvencArgs).
@@ -246,8 +292,30 @@ export async function renderBundle({
   const attempt = async (opts) => {
     const plan = renderPlan({ spec, bundleDir, workDir, out, platform, cpus, nvenc, ffmpeg, cli, ...opts });
     const t0 = now();
-    const r = await runFn(plan.steps[0].cmd, plan.steps[0].args, {
-      cwd: plan.steps[0].cwd, signal, platform,
+    const step = plan.steps[0];
+    if (step.kind === 'remotion-parts') {
+      // 4 Dec 2026: several browsers at once (one tab each), each on its own run of frames; progress is their sum
+      mkdirSync(join(workDir, 'parts'), { recursive: true });
+      const done = step.parts.map(() => 0);
+      const results = await Promise.all(step.parts.map((part, i) => runFn(step.cmd, part.args, {
+        cwd: step.cwd, signal, platform,
+        onLine: (line) => {
+          const p = parseProgress(line);
+          if (!p) return;
+          const n = part.frames[1] - part.frames[0] + 1;
+          done[i] = p.phase === 'rendering' ? Math.min(n, p.done) * 0.95 : n * (0.95 + 0.05 * Math.min(1, p.done / (p.total || n)));
+          const sum = done.reduce((a, b) => a + b, 0);
+          report('rendering', sum / total, `frame ${Math.round(sum)} of ${total} (${step.parts.length} browsers)`);
+        },
+      })));
+      const bad = results.find((x) => x.code !== 0);
+      if (bad || !step.join) return { plan, r: bad ?? results[0], render_s: (now() - t0) / 1000 };
+      writeFileSync(step.join.list, step.parts.map((p) => `file '${p.video.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
+      const j = await runFn(step.cmd, step.join.args, { cwd: step.cwd, signal, platform });
+      return { plan, r: j.code !== 0 ? { ...j, tail: `joining the parts failed: ${j.tail}` } : j, render_s: (now() - t0) / 1000 };
+    }
+    const r = await runFn(step.cmd, step.args, {
+      cwd: step.cwd, signal, platform,
       onLine: (line) => {
         const p = parseProgress(line);
         if (p && p.phase === 'rendering') report('rendering', p.done / (p.total || total), `frame ${p.done} of ${p.total || total}`);
@@ -288,11 +356,13 @@ export async function renderBundle({
     first = again;
     bad = b2;
   }
-  // 3 Dec 2026: frames drawn as a repeated grid → render again another way; a tiled video is never shipped
+  // 3 Dec 2026: frames drawn as a repeated grid → render again another way; a tiled video is never shipped.
+  // 4 Dec 2026: 10 frames a second, 160 × 90 (a grid shows in runs of a second or two; 2 a second missed some).
+  const TILE_FPS = 10;
   const tiles = async (p) => {
     if (p.steps[1].kind === 'nvenc' || !existsSync(p.video)) return [];
-    const W = 72, H = 42, file = join(workDir, 'tiles.gray');
-    const g = await runFn(p.steps[1].cmd, [cli, 'ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-i', p.video, '-vf', `fps=2,scale=${W}:${H},format=gray`, '-f', 'rawvideo', file],
+    const W = 160, H = 90, file = join(workDir, 'tiles.gray');
+    const g = await runFn(p.steps[1].cmd, [cli, 'ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-i', p.video, '-vf', `fps=${TILE_FPS},scale=${W}:${H}:flags=area,format=gray`, '-f', 'rawvideo', file],
       { cwd: p.steps[1].cwd, signal, platform });
     if (g.code !== 0 || !existsSync(file)) return [];
     return tiledFrames(readFileSync(file), W, H);
@@ -303,7 +373,7 @@ export async function renderBundle({
     : [{ cpus: 1 }, { cpus: 1, hardware: false, gl: false }];
   for (const opts of ways) {
     if (!tiled.length) break;
-    const note = `${tiled.length} frame(s) drawn as a repeated grid (first at ${(tiled[0] / 2).toFixed(1)} s): rendered again (${opts.gl === false ? 'default GL' : opts.glName || 'GPU'}, one tab)`;
+    const note = `${tiled.length} frame(s) drawn as a repeated grid (first at ${(tiled[0] / TILE_FPS).toFixed(1)} s): rendered again (${opts.gl === false ? 'default GL' : opts.glName || 'GPU'}, one tab)`;
     log(note);
     fallback = fallback ? `${fallback}; ${note}` : note;
     report('rendering', 0, 'rendering again: some frames came out as a grid');
@@ -312,7 +382,7 @@ export async function renderBundle({
     first = again;
     tiled = await tiles(again.plan);
   }
-  if (tiled.length) throw new Error(`Some frames came out as a repeated grid (first at ${(tiled[0] / 2).toFixed(1)} s) however it was rendered; the video was not saved. Render it on your computer (Render on › My computer), then try again.`);
+  if (tiled.length) throw new Error(`Some frames came out as a repeated grid (first at ${(tiled[0] / TILE_FPS).toFixed(1)} s) however it was rendered; the video was not saved. Render it on your computer (Render on › My computer), then try again.`);
   const { plan } = first;
 
   report('encoding', 0, plan.audio ? 'adding the audio' : 'finishing the file');
@@ -329,7 +399,9 @@ export async function renderBundle({
     out, seconds: round(plan.seconds, 3), width: plan.size.width, height: plan.size.height, frames: total,
     timings: { render_s: round(first.render_s, 2), encode_s: round((now() - t1) / 1000, 2) },
     hardware: plan.hardware && !fallback, nvenc: plan.nvenc, fallback,
-    command: [step.kind === 'nvenc' ? 'remotion render (jpeg sequence) + ffmpeg h264_nvenc' : 'remotion render', ...plan.steps[0].args.slice(2)].join(' '),
+    command: plan.steps[0].parts
+      ? `${plan.steps[0].parts.length} browsers, one tab each: ${plan.steps[0].parts.map((x) => ['remotion render', ...x.args.slice(2)].join(' ')).join(' ; ')}`
+      : [step.kind === 'nvenc' ? 'remotion render (jpeg sequence) + ffmpeg h264_nvenc' : 'remotion render', ...plan.steps[0].args.slice(2)].join(' '),
   };
 }
 
