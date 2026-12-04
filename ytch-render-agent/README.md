@@ -96,6 +96,14 @@ node bin/agent.mjs status
 
 `install-service --dry-run` prints what it would write and run without doing it. To remove a computer for good: `uninstall-service` on it, then **Remove** in the Hub (its token stops working at once).
 
+## Updates
+
+From 1.3.0 the agent updates itself. At every start, and every 6 hours between jobs, it asks the Hub for the
+newest agent. A newer one is downloaded (https only), checked against the Hub's SHA-256, written over the agent's own
+files, and the background service starts it again. Nothing changes when the check fails, while a job renders, in a
+git checkout (update it with `git pull`), or with `YTCH_AGENT_NO_UPDATE=1`. An agent older than 1.3.0 cannot do
+this: the Hub shows a popup with the one line that reinstalls it (the token and settings stay).
+
 ## Common errors
 
 | Message | What to do |

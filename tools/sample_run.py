@@ -63,8 +63,14 @@ def py(tool, *args):
     return [sys.executable, os.path.join(HERE, tool), *[str(a) for a in args]]
 
 
+def _tiled_frames(path):
+    """The computer's sample drawn as a repeated grid (tools/tile_check.py via chunk_render); [] when it cannot tell."""
+    import chunk_render
+    return chunk_render.tiled_frames(path)
+
+
 class Runner:
-    """Runs the tools; `run` and `hub` are swappable for tests."""
+    """Runs the tools; `run`, `hub` and `tiled_fn` are swappable for tests."""
 
     def __init__(self, sample, root=None, run=None, hub=None, log=None):
         self.sample = sample
@@ -72,6 +78,7 @@ class Runner:
         self.run_fn = run or (lambda cmd, **kw: subprocess.run(cmd, cwd=REPO, **kw))
         self.hub_fn = hub or _hub
         self.log = log or (lambda m: print(m, file=sys.stderr))
+        self.tiled_fn = _tiled_frames
 
     # ---- state
     def path(self, *p):
@@ -442,17 +449,24 @@ class Runner:
             if w.returncode == STOP:
                 raise Exit(STOP, "rendering: stopped.")
             if w.returncode == 0:
-                st["where"], st["output_key"] = "agent", (_load(self.path("wait.json")) or {}).get("output_key")
-                self.save_state(st)
-                return {"where": "agent", "mp4": self.path("sample.mp4")}
-            if w.returncode == 11:
+                bad = self.tiled_fn(self.path("sample.mp4"))
+                if not bad:
+                    st["where"], st["output_key"] = "agent", (_load(self.path("wait.json")) or {}).get("output_key")
+                    self.save_state(st)
+                    return {"where": "agent", "mp4": self.path("sample.mp4")}
+                # 4 Dec 2026: a render agent older than 1.2.0 draws a 2.5D Depth sample in several tabs of one browser
+                # and the frames come out as a repeated grid. This renderer (one tab per browser) renders it again.
+                st["tiled_on_computer"] = len(bad)
+                self.log(f"the computer's sample came out tiled ({len(bad)} checked frames, first at {bad[0]['t']} s); "
+                         "rendering the same bundle in the cloud. Update the render agent on the computer.")
+            elif w.returncode == 11:
                 ans = _load(self.path("wait.json")) or {}
                 if not _upload_failure(ans):
                     raise self._computer_failed(ans)
                 # 3 Dec 2026: the computer RENDERED the sample but could not upload it (storage answered 500):
                 # render the same bundle here instead of failing a sample that is otherwise done.
                 self.log("the computer rendered but could not upload; rendering the same bundle in the cloud")
-            if w.returncode not in (10, 11):
+            if w.returncode not in (0, 10, 11):
                 raise Exit(1, f"render_job wait failed (exit {w.returncode}): {(w.stdout or '')[-400:]}")
             moved = True
         for attempt in (1, 2):
