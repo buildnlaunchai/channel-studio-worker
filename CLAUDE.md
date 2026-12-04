@@ -639,7 +639,9 @@ surroundings) and the 2.5D camera moves the result; the Guide's Look decides how
   `render.tiled`. You never pass `--gl` or `--concurrency` yourself; `tools/tile_check.py video <file>` is the manual
   check (exit 1 = tiled). A person's computer may still run an agent older than 1.2.0: `chunk_render.py chunk` checks
   every chunk the computer sends back and renders a tiled one again here (`tiled_on_computer` in its answer; the
-  video stays on the computer). Tell the person to update the agent when you see it.
+  video stays on the computer); `sample_run.py render` does the same for a Studio sample. Tell the person to update
+  the agent when you see it. From 1.3.0 the agent updates itself from the Hub (`lib/update.mjs`); an older one gets
+  a popup in the Hub with the one line that reinstalls it.
 
 ## Hard rules
 
