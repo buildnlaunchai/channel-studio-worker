@@ -637,7 +637,9 @@ surroundings) and the 2.5D camera moves the result; the Guide's Look decides how
   repeated grid of ANY size (the Bezos video's piece was 780 x 380 px, which the old third/half check missed); when it
   finds one it renders again with one tab, and a file that stays tiled is never saved. Reference QC has the gate
   `render.tiled`. You never pass `--gl` or `--concurrency` yourself; `tools/tile_check.py video <file>` is the manual
-  check (exit 1 = tiled).
+  check (exit 1 = tiled). A person's computer may still run an agent older than 1.2.0: `chunk_render.py chunk` checks
+  every chunk the computer sends back and renders a tiled one again here (`tiled_on_computer` in its answer; the
+  video stays on the computer). Tell the person to update the agent when you see it.
 
 ## Hard rules
 
