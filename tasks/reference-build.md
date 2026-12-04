@@ -294,6 +294,11 @@ whole video in one run:
    **look at the stills** (`python3 tools/stills_review.py shoot …`, full
    size): judge each against `docs/ART_DIRECTION.md` › 2 and fix what is
    weak. Fix any big gap first and say what you compared in the stage note.
+   Then **share the stills** (4 Dec 2026: the video page's Overview › Visuals
+   › Shots shows each shot's still): `python3 tools/share_stills.py --episode
+   work/episode.json --stills $W/review/pass1 --recipe $W/build/recipe.json`
+   (the last pass's folder; one still per shot, a failed upload is only a
+   warning).
 4. **Finish through `tools/handoff.py finish`**, as Animation does today:
    write the recipe's shot list as `$W/shots-build.json`, then
    `python3 tools/handoff.py finish --episode work/episode.json --run $RUN
@@ -332,9 +337,10 @@ beat gaps, labels, energy, plan adherence) is skipped. A failed safety gate
 is a technical problem: fix it **once** (a new render, `log_asset
 kind=render`), measure again. Then save the QC report (`schema: "ytch.qc/1"`,
 one check per safety gate, `bin/hub save_qc_report`), and `finish_stage
-ok=true` → Review. Still failing after the one fix → `finish_stage ok=false`
-with a suggestion (`retry`, or `send_back` to `build` / `voice` with the exact
-fixes).
+ok=true` → Review. Still failing after the one fix → save the QC report anyway (every check,
+`ok: false` on the failing ones: the video page shows it as a checklist),
+then `finish_stage ok=false` with a suggestion (`retry`, or `send_back` to
+`build` / `voice` / `render` with the exact fixes).
 
 ## Send back, feedback, failures
 
