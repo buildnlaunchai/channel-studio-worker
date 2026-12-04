@@ -1398,8 +1398,8 @@ adds the `Music:` credit block from `log_music_use`.
 
 **Already built?** First, before anything else in this stage: `python3 tools/handoff.py resume --episode
 work/episode.json --run $RUN --note "<what was made>"`. Exit 0 = an earlier run of this stage already uploaded this
-round's Animation source after the stage began (it failed or stopped only at the hand-off): the stage is finished,
-build nothing. Exit 5 = build as below.
+round's Animation source after the card came to this stage (`stage_entered_at`; it failed or stopped only at the
+hand-off, also before a Retry): the stage is finished, build nothing. Exit 5 = build as below.
 
 **Set design first** (3 Dec 2026, `CLAUDE.md` › Snowy Studio, 3 Dec 2026): before any scene, list every set of this
 video from the final plan in `work/<ep>/build/sets.json` (its scenes, the framings it needs, 15+ specific objects over
@@ -1641,11 +1641,15 @@ A legacy card (no final plan) works as before: see the end of this section.
   another machine: the copy `keep` stored on the Hub (size and sha256
   checked), else rebuilt from its source sound (the library sound, or the
   saved ElevenLabs original) with the same trim, cut and curved fades —
-  never a new ElevenLabs sound. A cue that truly cannot be rebuilt fails the
-  stage with a plain message naming the cue. Then it checks that every
+  never a new ElevenLabs sound. Then it checks that every
   output is here (the composition source, every
   `shots-*.json`, the cue list, every processed SFX the cue list points at,
-  `fill.json`, the stems when there are any), packs them, uploads each part
+  `fill.json`, the stems when there are any). **Something missing here (or a
+  cue it cannot rebuild) never fails the stage** (4 Dec 2026): it exits 3
+  (`fix_first`), sends nothing, and names what to make (`fill.json`:
+  `tools/sfx.py fill`); make it and run finish again. Only when this run
+  cannot make it, fail the stage with its message (`finish_stage ok=false`
+  with a retry suggestion) — and then add no note after it. All there: it packs them, uploads each part
   with `episode_id` (the source tar `kind=animation_source`, which also
   holds the shots, the cue list and the processed SFX: the one file Render
   unpacks; the shots, the SFX, the stems and a manifest `kind=other`), adds
@@ -1653,8 +1657,8 @@ A legacy card (no final plan) works as before: see the end of this section.
   <url> · stems: <url> · manifest: <url>`, then checks each file answers on
   its public URL with the right size and the note is on the card
   (`get_episode`). A missing one is uploaded (or the note added) again and
-  checked again. Only then `finish_stage ok=true`. Still missing, or an
-  output missing here: it fails the stage with a plain message
+  checked again. Only then `finish_stage ok=true`. Still missing on the Hub
+  after two tries: it fails the stage with a plain message
   (`Animation outputs did not reach the Hub: … Retry uploads them again.`)
   and exits 4 — never a finished stage without its outputs. (`log_asset`
   takes only script, vo, music, render and thumbnail; `upload_url` with
@@ -2351,8 +2355,9 @@ without one from a contract 19 run).
 - **The failure note is the last note.** Add every other note (`Casting:`,
   `Animation source:` …) **before** `finish_stage ok=false`, never after it:
   the Hub reads the suggestion from the card's newest Claude note.
-- `tools/handoff.py finish` (Animation) fails the stage itself and sends
-  its own suggestion (a retry naming what did not reach the Hub).
+- `tools/handoff.py finish` (Animation) fails the stage itself only when an
+  upload did not reach the Hub, and sends its own suggestion (a retry naming
+  it). Exit 3 (`fix_first`) sent nothing: make what it names, run it again.
 - **One card failing never ends the run.** After a failed stage, if the run
   has used less than about 30 minutes, go back to "1. Claim" with the same
   `RUN` and do the next card's stage (the failed card is not handed out
