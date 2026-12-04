@@ -44,3 +44,48 @@ class ShareTest(unittest.TestCase):
             raise RuntimeError("Hub down")
         r.hub_fn = bad_hub
         self.assertIsNone(r.share("script", r.path("script.md"), "txt"))
+
+
+class TiledSampleTest(unittest.TestCase):
+    """4 Dec 2026: a render agent older than 1.2.0 draws a 2.5D Depth sample in several tabs of one browser; the frames
+    come out as a repeated grid. A tiled sample from the computer renders again in the cloud."""
+
+    def runner(self, tiled):
+        import json, tempfile, types
+        import sample_run
+        root = tempfile.mkdtemp()
+        cmds = []
+
+        def run(cmd, **kw):
+            cmds.append(cmd)
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+        r = sample_run.Runner("s1", root=root, run=run, hub=lambda t, a: {}, log=lambda m: None)
+        for d in ("review/pass1", "build", "stats"):
+            os.makedirs(r.path(d), exist_ok=True)
+        with open(r.path("review", "pass1", "pass1.md"), "w") as fh:
+            fh.write("- Weak: the hand is late\n")
+        for f in ("sets.json", "shots.json"):
+            with open(r.path("build", f), "w") as fh:
+                fh.write("{}")
+        with open(r.path("job.json"), "w") as fh:
+            json.dump({"job_id": "j1"}, fh)
+        r.save_state({"quality": "final", "reviews": [1], "channel": "ch1", "guide_version": 1, "claim": "c1", "silent": True})
+        r._depth = lambda project, st: None
+        r.window = lambda: (0, 89)
+        r.progress = lambda *a, **k: None
+        r.sh = lambda cmd, what=None: None
+        r.tiled_fn = lambda p: tiled
+        return r, cmds
+
+    def test_a_tiled_sample_from_the_computer_renders_in_the_cloud(self):
+        r, cmds = self.runner([{"t": 0.5, "repeat": "41% x 35% of the frame"}])
+        out = r.render("proj")
+        self.assertEqual((out["where"], out["moved"]), ("cloud", True))
+        self.assertTrue(any("render-here" in c for c in cmds))
+        self.assertEqual(r.state()["tiled_on_computer"], 1)
+
+    def test_a_clean_sample_from_the_computer_stays(self):
+        r, cmds = self.runner([])
+        out = r.render("proj")
+        self.assertEqual(out["where"], "agent")
+        self.assertFalse(any("render-here" in c for c in cmds))
