@@ -554,6 +554,9 @@ Applies to every standard video, reference video and Studio sample (it wins over
   react to each other, the story's events are drawn (story blocks, effects, your own components), and each chapter
   has its colour. **Storyboard before the render:** `python3 tools/stills_review.py shoot … --plan <plan.json>`
   gives one still of EVERY shot; check each against its line, the reference and the Guide, fix, then render.
+  **Share them** (4 Dec 2026: the video page's Overview › Visuals › Shots shows each shot's still as it is made):
+  `python3 tools/share_stills.py --episode work/episode.json --stills <the storyboard folder> --plan <plan.json>`
+  (`--recipe` for a reference build); a still that does not go up is only a warning.
 - **Look like the channel.** After each stills review, run `python3 tools/ref_review.py run --stills <the stills>
   --guide <claim or episode JSON> --out <dir>` (the sample's `review` step runs it for you): your stills under the
   Guide's style pictures and the reference frames, with measured gaps. Fill in `ref-notes.md` and fix what is off
