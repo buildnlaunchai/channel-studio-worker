@@ -71,6 +71,8 @@ SAFETY_GATES = {
     "audio.true_peak": "true peak ≤ −1 dBTP",
     "render.photosensitivity": "at most 3 flashes in any second",
     "render.frozen": f"no frozen frame of {FROZEN_MIN_S:g} s or more",
+    # 4 Dec 2026: a cloud render of a 2.5D Depth video repeated one piece of the picture over the whole frame
+    "render.tiled": "no frame drawn as a repeated grid (tools/tile_check.py)",
     "sfx.no_silent_cue": "every planned SFX cue has its sound",
     "render.text_on_word": f"on-screen text within {TEXT_TOL_S:g} s of its word (when subtitles are on)",
     "audio.speech_present": "every planned spoken line is heard in the final mix (contract 24)",
@@ -639,9 +641,10 @@ def silent_cues(planned, filled):
     return [str(c.get("id") or c.get("cue")) for c in planned or [] if str(c.get("id") or c.get("cue")) not in have]
 
 
-def gate_results(audio_report, flashes, frozen, silent, text_off, subtitles, speech=None, narration=False, audio=True):
+def gate_results(audio_report, flashes, frozen, silent, text_off, subtitles, speech=None, narration=False, audio=True, tiled=None):
     """→ {gates: [{name, ok, detail}], passed, failed, skipped} for the safety gates only.
-    speech: tools/speech.py check's answer (None = not measured) when narration is planned."""
+    speech: tools/speech.py check's answer (None = not measured) when narration is planned.
+    tiled: tools/tile_check.py check_video's answer ([{t, repeat}]; None = not measured: the gate is skipped)."""
     gates = []
     by_name = {g.get("name"): g for g in (audio_report or {}).get("gates") or []}
     for name in ("loudness", "true_peak") if audio else ():
@@ -660,6 +663,11 @@ def gate_results(audio_report, flashes, frozen, silent, text_off, subtitles, spe
                   "detail": "; ".join(flashes[:20]) if flashes else "at most 3 flashes in any second"})
     gates.append({"name": "render.frozen", "ok": not frozen,
                   "detail": "; ".join(f"{a:.1f}–{b:.1f} s frozen" for a, b in frozen) if frozen else f"no frozen frame of {FROZEN_MIN_S:g} s or more"})
+    if tiled is not None:
+        gates.append({"name": "render.tiled", "ok": not tiled,
+                      "detail": (f"{len(tiled)} sampled frames drawn as a repeated grid, e.g. at "
+                                 + ", ".join(f"{t['t']:.1f} s" for t in tiled[:8])
+                                 + ": render those chunks again with one browser tab") if tiled else "no frame drawn as a repeated grid"})
     gates.append({"name": "sfx.no_silent_cue", "ok": not silent,
                   "detail": "silent: " + ", ".join(silent) if silent else "every planned SFX cue has its sound"})
     if subtitles:
@@ -702,7 +710,9 @@ def run_qc(video, snap, audio_report, recipe=None, words_path=None, cues=None, n
             speech_res = speech.check(video, vo_stem, words_path)
         except (ValueError, OSError, KeyError) as e:
             speech_res = {"speech_present": False, "lines": 0, "lines_voiced": 0, "problems": [str(e)]}
-    return gate_results(audio_report, flashes, frozen, silent, text_off, subs, speech=speech_res, narration=planned, audio=audio)
+    import tile_check
+    tiled = tile_check.check_video(video)
+    return gate_results(audio_report, flashes, frozen, silent, text_off, subs, speech=speech_res, narration=planned, audio=audio, tiled=tiled)
 
 
 # ───────────────────────────────────────────────────────── CLI
