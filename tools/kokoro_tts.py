@@ -174,8 +174,8 @@ def speak_on_computer(job, wait_s=600, poll_s=2):
         time.sleep(poll_s)
     with tempfile.TemporaryDirectory() as d:
         wav = os.path.join(d, "line.wav")
-        with urllib.request.urlopen(out["url"], timeout=120) as r, open(wav, "wb") as f:
-            f.write(r.read())
+        from fetch_url import download_to  # a browser-like User-Agent: Cloudflare refuses urllib's own with 403
+        download_to(out["url"], wav, timeout=120)
         mp3 = os.path.join(d, "line.mp3")
         subprocess.run([_ffmpeg(), "-y", "-loglevel", "error", "-i", wav, "-ar", "44100", "-b:a", "192k", mp3], check=True)
         data = open(mp3, "rb").read()

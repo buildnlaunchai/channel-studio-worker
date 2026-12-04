@@ -29,7 +29,6 @@ import sys
 import tarfile
 import tempfile
 import time
-import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -37,6 +36,7 @@ sys.path.insert(0, HERE)
 
 import asset_cache  # noqa: E402
 import render_job as rj  # noqa: E402
+from fetch_url import download_to  # noqa: E402
 
 GONE_AFTER_S = 90          # no sign of the computer this long during a chunk → the cloud takes it
 POLL_S = 5
@@ -100,14 +100,8 @@ def make_bundle(project, composition, frames, out_json, episode_id, fps=30, qual
 
 
 def download(url, path):
-    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
-    with urllib.request.urlopen(url, timeout=600) as r, open(path + ".part", "wb") as f:
-        while True:
-            b = r.read(1 << 20)
-            if not b:
-                break
-            f.write(b)
-    os.replace(path + ".part", path)
+    # 5 Dec 2026: with a browser-like User-Agent, retries and curl last (Cloudflare answered urllib's own with 403)
+    download_to(url, path, timeout=600)
 
 
 def on_computer(bundle_url, frames, out, hub_fn=None, sleep_fn=time.sleep, clock=time.monotonic, download_fn=None, log=print):

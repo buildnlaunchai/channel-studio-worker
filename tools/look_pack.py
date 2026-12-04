@@ -214,13 +214,9 @@ def unpack(tgz, kit):
 
 
 def download(url, path):
-    with urllib.request.urlopen(url, timeout=300) as r, open(path, "wb") as f:
-        while True:
-            b = r.read(1 << 20)
-            if not b:
-                break
-            f.write(b)
-    return path
+    # 5 Dec 2026: a browser-like User-Agent, retries, curl last (Cloudflare refuses urllib's own with 403)
+    from fetch_url import download_to
+    return download_to(url, path, timeout=300)
 
 
 def put_file(url, path, content_type):
