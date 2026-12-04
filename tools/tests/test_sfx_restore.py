@@ -200,11 +200,11 @@ class AcrossRuns(unittest.TestCase):
             m.save([cue(m, 4, source="elevenlabs", sound_id=None, cue="The receipt flies off")])
             res = m.finish(fake, store.restore_fn())
         self.assertFalse(res["ok"])
-        f = fake.finishes()
-        self.assertEqual(len(f), 1)
-        self.assertFalse(f[0]["ok"])
-        self.assertIn('the processed SFX for "The receipt flies off" at 0:40', f[0]["note"])
-        self.assertIn("cannot be rebuilt: no source sound is recorded for it", f[0]["note"])
+        self.assertTrue(res["fix_first"])                                 # 4 Dec 2026: made first, the stage not failed
+        self.assertEqual(fake.finishes(), [])
+        self.assertIn('the processed SFX for "The receipt flies off" at 0:40', res["message"])
+        self.assertIn("cannot be rebuilt: no source sound is recorded for it", res["message"])
+        self.assertIn("tools/sfx.py fill", res["do"])
         self.assertNotIn("upload_url", [t for t, _ in fake.calls])          # nothing uploaded
 
     def test_a_stored_copy_that_does_not_match_is_not_used(self):
@@ -217,7 +217,8 @@ class AcrossRuns(unittest.TestCase):
                         processed_bytes=len(b"RIFF something else"), processed_sha256="0" * 64)])
             res = m.finish(fake, store.restore_fn())
         self.assertFalse(res["ok"])
-        self.assertIn("the stored copy on the Hub does not match", fake.finishes()[0]["note"])
+        self.assertIn("the stored copy on the Hub does not match", res["message"])
+        self.assertEqual(fake.finishes(), [])
 
     def test_the_cue_list_says_how_to_rebuild_each_cue(self):
         entries = [{"file": "work/sfx/processed/a.wav", "at_s": 1.0, "source": "reused", "length_s": 0.6, "max_s": 1.2,
