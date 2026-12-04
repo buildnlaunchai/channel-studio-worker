@@ -630,11 +630,14 @@ surroundings) and the 2.5D camera moves the result; the Guide's Look decides how
 - `mix`: you choose per scene (a painted or vector set for big places, code for simple ones), and say why.
 - The channel's picture mode (on / saved / off) and its monthly picture budget apply to every maker (`set_image` and
   `place_image` refuse when they do not allow it).
-- **Tiled frames** (cloud renders of depth scenes came out as a 3 x 3 grid): fixed in the renderer (3 Dec 2026).
-  Chunks of a 2.5D source are marked `depth` (few tabs, `--gl=swangle` in the cloud), and the renderer checks every
-  rendered file for a repeated grid; when it finds one it renders again with one tab (swangle, then swiftshader, then
-  the default GL), and a file that stays tiled is never saved (the render fails with a plain message). You never pass
-  `--gl` yourself; `tools/tile_check.py video <chunk>` stays as a manual check.
+- **Tiled frames** (cloud renders of depth scenes came out as one piece of the picture repeated over the frame).
+  The cause (found 4 Dec 2026): **several tabs of one browser** drawing a 3D space; one tab never does, in any GL
+  mode. So chunks of a 2.5D source are marked `depth` and the renderer draws them with **one tab per browser**, up to
+  4 browsers at once on runs of frames, joined without encoding again. It still checks every rendered file for a
+  repeated grid of ANY size (the Bezos video's piece was 780 x 380 px, which the old third/half check missed); when it
+  finds one it renders again with one tab, and a file that stays tiled is never saved. Reference QC has the gate
+  `render.tiled`. You never pass `--gl` or `--concurrency` yourself; `tools/tile_check.py video <file>` is the manual
+  check (exit 1 = tiled).
 
 ## Hard rules
 
