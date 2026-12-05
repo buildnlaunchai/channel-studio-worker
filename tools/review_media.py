@@ -14,8 +14,13 @@ The person's comments come in the round's feedback note ("Review round N feedbac
        Reference only (no rights tick, do not put it in the video): https://…/clip.mp4 (clip.mp4, video); use 0:42–0:50 of the clip; show as: TV frame; clip sound off
 
 `prep` downloads every file and makes what the build uses:
-  * "Use this" picture: cropped to the box; with "cut it out" its background removed (OpenCV GrabCut inside the crop,
-    a soft edge) -> c<N>-<i>.png with alpha, in the kit's public folder (staticFile('review/c3-1.png'));
+  * "Use this" picture: cropped to the box; with "cut it out" its background removed (tools/cutout.py: BiRefNet, else
+    OpenCV GrabCut; `cutout_by` says which) -> c<N>-<i>.png with alpha, in the kit's public folder
+    (staticFile('review/c3-1.png'));
+  * "the person placed it on the frame" (059): `place` {x, y, w, rot, flip} = centre and width in % of the frame,
+    degrees, flipped. It is the person's ROUGH LAYOUT: start the shot from it (where, how big, which way it leans)
+    and make it better in the Guide's look (light, shadow, depth, a little motion); never ignore it, never copy it
+    to the pixel when the frame is better a little off it;
   * "Use this" clip: the In-Out part, H.264, its sound kept, off, or marked for the voice to sit on top ->
     c<N>-<i>.mp4;
   * "Make it look like this" and files with no rights tick: downloaded to <out>/refs/ to LOOK at only. They never go
@@ -78,6 +83,11 @@ def _file(line):
     cl = re.search(r"use " + TS + "–" + TS + " of the clip", rest)
     if cl:
         f["clip"] = {"in_s": secs(cl.group(1)), "out_s": secs(cl.group(2))}
+    pl = re.search(r"placed it on the frame \([^)]*\): centre (-?\d+)% across, (-?\d+)% down, (\d+)% of the frame wide"
+                   r"(?:, turned (-?\d+)°)?(, flipped left to right)?", rest)
+    if pl:                                       # 059: the person's rough layout (keep the idea, make it better)
+        f["place"] = {"x": int(pl.group(1)), "y": int(pl.group(2)), "w": int(pl.group(3)),
+                      "rot": int(pl.group(4) or 0), "flip": bool(pl.group(5))}
     sa = re.search(r"show as: ([^;]+)", rest)
     if sa:
         f["show_as"] = sa.group(1).strip()
@@ -152,10 +162,9 @@ def download(url, path, get=None):
     return path
 
 
-def crop_cutout(src, dst, crop=None, cutout=False):
+def crop_cutout(src, dst, crop=None, cutout=False, sess=None):
     """A picture cropped to the box (percent), its background removed when asked -> an RGBA PNG."""
     import cv2
-    import numpy as np
     img = cv2.imread(src, cv2.IMREAD_UNCHANGED)
     if img is None:
         raise ValueError(f"{os.path.basename(src)} is not a picture")
@@ -169,19 +178,12 @@ def crop_cutout(src, dst, crop=None, cutout=False):
         y1, y2 = int(h * crop["y1"] / 100), int(h * crop["y2"] / 100)
         img = img[y1:max(y2, y1 + 2), x1:max(x2, x1 + 2)]
         h, w = img.shape[:2]
+    out = {"width": int(w), "height": int(h)}
     if cutout and w > 8 and h > 8:
-        bgr = img[..., :3].copy()
-        mask = np.zeros((h, w), np.uint8)
-        m = max(2, int(min(w, h) * 0.03))
-        rect = (m, m, w - 2 * m, h - 2 * m)
-        bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
-        cv2.grabCut(bgr, mask, rect, bgd, fgd, 5, cv2.GC_INIT_WITH_RECT)
-        fg = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
-        fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-        fg = cv2.GaussianBlur(fg, (5, 5), 0)                         # a soft edge, never a jagged one
-        img[..., 3] = np.minimum(img[..., 3], fg)
+        import cutout as co                                           # 5 Dec 2026: BiRefNet, else GrabCut
+        img, out["cutout_by"] = co.cut(img, sess)
     cv2.imwrite(dst, img)
-    return {"width": int(w), "height": int(h)}
+    return out
 
 
 def trim_clip(src, dst, clip=None, sound="off"):

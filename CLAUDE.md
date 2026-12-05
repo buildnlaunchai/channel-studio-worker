@@ -123,7 +123,11 @@ the stills again, then render.
   `build/shots.json` + `build/stills/` passing their checks (exit 3 = do it now, never a failed stage). A graphics video
   has sets too: its backgrounds (a paper desk, a wall of clippings, a map table: what the Guide's Look asks).
 - **Review comments** carry a kind, a scope, Remember, and files ("Use this" with the rights tick, "Make it look like
-  this" = reference only): `tools/review_media.py prep`, then `tasks/production-worker.md` › Revision rounds. "Show me
+  this" = reference only): `tools/review_media.py prep`, then `tasks/production-worker.md` › Revision rounds.
+  5 Dec 2026: a "Use this" picture may carry the person's **place** on the frame (`place` {x, y, w, rot, flip}: centre
+  and width in % of the frame, degrees, flipped): their rough layout. Start the shot from it (where, how big, which
+  way it leans) and make it better in the Guide's look; say in the stage note what you changed. Its cut-out is made by
+  `tools/cutout.py` (BiRefNet_lite, MIT; GrabCut when it cannot load; `cutout_by` says which). "Show me
   the changed shots first" → `bin/hub stills_check_save` before the hand-off.
 
 ## What decides a video
