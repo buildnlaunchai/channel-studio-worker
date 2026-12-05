@@ -20,6 +20,9 @@ python3 -m pip install $PIP_FLAGS imageio-ffmpeg opencv-python-headless numpy
 # pipeline/vo and pipeline/audio, kit audio scripts
 python3 -m pip install $PIP_FLAGS soundfile scipy fonttools pocketsphinx \
   || echo "WARN: some pipeline Python packages failed to install"
+# tools/cutout.py: BiRefNet_lite (MIT) on the CPU for the review's cut-outs; GrabCut when it cannot load
+python3 -m pip install $PIP_FLAGS onnxruntime "huggingface_hub[hf_xet]" \
+  || echo "WARN: onnxruntime failed to install; cut-outs use GrabCut"
 
 if [ "${1:-}" = "full" ] && [ ! -f /tmp/cs-setup-full ]; then
 # tools/sound_index.py: CLAP (laion/larger_clap_general, Apache-2.0) on CPU.
@@ -53,6 +56,11 @@ HF_HOME=/opt/hf-cache python3 - <<'PY' || echo "WARN: Whisper model download fai
 from faster_whisper import WhisperModel
 WhisperModel("small.en", device="cpu", compute_type="int8")
 print("Whisper model ready")
+PY
+echo "== BiRefNet_lite for cut-outs (about 220 MB, cached in /opt/hf-cache)"
+HF_HOME=/opt/hf-cache python3 - <<'PY' || echo "WARN: BiRefNet download failed; the first cut-out downloads it (or uses GrabCut)"
+from huggingface_hub import hf_hub_download
+print(hf_hub_download("onnx-community/BiRefNet_lite-ONNX", "onnx/model.onnx"))
 PY
 chmod -R a+rwX /opt/hf-cache 2>/dev/null || true
 touch /tmp/cs-setup-full

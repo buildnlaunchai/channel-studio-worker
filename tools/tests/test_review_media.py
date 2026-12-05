@@ -86,5 +86,44 @@ class Prep(unittest.TestCase):
                 self.assertAlmostEqual(dur, 2.0, delta=0.3)
 
 
+class PlaceAndCutout(unittest.TestCase):
+    def test_the_person_s_layout_is_read(self):
+        line = ("   Use this in the video (the person owns it or has permission): https://x.r2.dev/b.png (b.png, image); cut it out, "
+                "remove the background; show as: Cut-out on the scene; the person placed it on the frame (a rough layout: keep the "
+                "idea, make it better): centre 62% across, 58% down, 40% of the frame wide, turned -4°, flipped left to right")
+        f = rm._file(line)
+        self.assertEqual(f["place"], {"x": 62, "y": 58, "w": 40, "rot": -4, "flip": True})
+        self.assertEqual(f["show_as"], "Cut-out on the scene")
+        f = rm._file(line.replace(", turned -4°, flipped left to right", ""))
+        self.assertEqual(f["place"], {"x": 62, "y": 58, "w": 40, "rot": 0, "flip": False})
+
+    def test_birefnet_s_mask_is_the_alpha_and_grabcut_is_the_fallback(self):
+        import cv2
+        import cutout as co
+
+        class FakeSession:                              # BiRefNet's answer: logits, high in the middle
+            def get_inputs(self):
+                return [type("I", (), {"name": "input_image"})()]
+
+            def run(self, _names, feed):
+                x = feed["input_image"]
+                assert x.shape == (1, 3, 1024, 1024) and x.dtype == np.float32
+                m = np.full((1, 1, 1024, 1024), -8.0, np.float32)
+                m[..., 256:768, 256:768] = 8.0
+                return [m]
+        img = cv2.cvtColor(np.full((100, 200, 3), (240, 240, 240), np.uint8), cv2.COLOR_BGR2BGRA)
+        out, by = co.cut(img, FakeSession())
+        self.assertEqual(by, "birefnet")
+        self.assertLess(int(out[2, 2, 3]), 5)
+        self.assertGreater(int(out[50, 100, 3]), 250)
+        co._SESSION["s"] = None                         # no onnxruntime / model here: GrabCut
+        img2 = np.full((120, 160, 3), (200, 180, 160), np.uint8)
+        cv2.circle(img2, (80, 60), 35, (30, 60, 200), -1)
+        out2, by2 = co.cut(cv2.cvtColor(img2, cv2.COLOR_BGR2BGRA))
+        self.assertEqual(by2, "grabcut")
+        self.assertGreater(int(out2[60, 80, 3]), 200)
+        co._SESSION.clear()
+
+
 if __name__ == "__main__":
     unittest.main()
