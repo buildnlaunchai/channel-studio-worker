@@ -191,6 +191,11 @@ exactly as before**: everything else in this file is for standard cards.
   CSV), or the person's own file ("In the video" / "Reference only"). One comment may ask for several of these: do
   all of them. Cut this part comes with its start and end: remove exactly that span (picture, voice and sound), and
   join the two sides with a clean transition. Older comments with the old kinds mean the same as before.
+- **The person's mark, drawn for you** (6 Dec 2026): `tools/review_media.py prep` makes, for every comment marked
+  on the frame (a point or a box), the reviewed render's frame at that moment with the mark drawn on it
+  (`marked_frames` in its JSON: `<out>/marks/c<N>.png`). **Look at each one with Read before you change the shot**:
+  the thing under the point or inside the box is what the person means, not its neighbour. Say in the stage note
+  what you took it to be ("#4: the rocket on the right").
 - Review comments also come in `get_episode` → `review.comments`. The ones
   with `newest_round: true` are this round's. Each has a time or range, a
   category, the text, and maybe `annotation_url` (a PNG of the frame with the
