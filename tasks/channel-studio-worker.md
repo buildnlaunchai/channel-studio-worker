@@ -10,6 +10,12 @@ The Hub knows this worker by its token: a network secret on the environment adds
 
 1. `bin/hub worker_heartbeat note="run started"`. On 401 stop: the token is wrong or was replaced (Snowy Studio ›
    Get started › Make a new worker token). Say so in one line.
+   Then `python3 tools/models.py check --fetch` once (6 Dec 2026): which models this run can load. When `missing`
+   is not empty, send its `message` as one more `bin/hub worker_heartbeat note="<message>"` (the person sees it) and
+   carry on: the cut-out (ISNet, GitHub), depth (in the repo) and lip sync (GitHub) never need Hugging Face; a job
+   that needs CLAP or Whisper goes to the person's computer when it is online, else it fails with that same message.
+   Never fail a stage only because a model is missing when a fallback exists (GrabCut, ground-plane depth,
+   ElevenLabs without library search).
 2. **Queued jobs.** Loop: `bin/hub next_job`; `null` → step 3. Otherwise `python3 tools/routing.py "<the job's text>"`
    (no task → `bin/hub job_done job_id=<id>`, continue). Heavy tools: `bin/hub has_work` says
    `computer_online`. **Online** → voice and sound go to the person's computer (`tools/kokoro_tts.py` does it
