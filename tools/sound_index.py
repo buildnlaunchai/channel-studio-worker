@@ -143,9 +143,16 @@ def clap():
     if _model is None:
         import torch  # noqa: F401
         from transformers import ClapModel, ClapProcessor
+        src = MODEL_ID
+        try:                                          # 6 Dec 2026: the Hub's copy first (cloud runs cannot reach HF)
+            sys.path.insert(0, HERE)
+            import models
+            src = models.local("clap") or MODEL_ID
+        except Exception:  # noqa: BLE001
+            pass
         try:
-            proc = ClapProcessor.from_pretrained(MODEL_ID)
-            model = ClapModel.from_pretrained(MODEL_ID)
+            proc = ClapProcessor.from_pretrained(src)
+            model = ClapModel.from_pretrained(src)
         except Exception as e:  # noqa: BLE001 — Snowy Studio: no model here (network): CLAP is skipped
             raise ImportError(f"CLAP model not available here: {str(e)[:120]}")
         model.eval()

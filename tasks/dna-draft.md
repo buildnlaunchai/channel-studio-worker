@@ -55,11 +55,11 @@ Transcribe **locally** with faster-whisper (CPU; `setup.sh` pre-downloads
 
 ```bash
 python3 - <<'PY'
-import json, os
+import json, os, subprocess
 if os.path.isdir("/opt/hf-cache"):
     os.environ.setdefault("HF_HOME", "/opt/hf-cache")   # setup.sh pre-downloads the model here
 from faster_whisper import WhisperModel
-m = WhisperModel("small.en", device="cpu", compute_type="int8")
+m = WhisperModel(subprocess.run(["python3", "tools/models.py", "path", "whisper"], capture_output=True, text=True).stdout.strip() or "small.en", device="cpu", compute_type="int8")   # 6 Dec 2026: the Hub's copy first
 segs, info = m.transcribe("work/dna/audio.wav", vad_filter=True, word_timestamps=True)
 out = [{"start": s.start, "end": s.end, "text": s.text.strip(),
         "words": len(s.words or [])} for s in segs]
