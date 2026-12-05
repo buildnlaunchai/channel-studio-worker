@@ -14,7 +14,7 @@ The person's comments come in the round's feedback note ("Review round N feedbac
        Reference only (no rights tick, do not put it in the video): https://…/clip.mp4 (clip.mp4, video); use 0:42–0:50 of the clip; show as: TV frame; clip sound off
 
 `prep` downloads every file and makes what the build uses:
-  * "Use this" picture: cropped to the box; with "cut it out" its background removed (tools/cutout.py: BiRefNet, else
+  * "Use this" picture: cropped to the box; with "cut it out" its background removed (tools/cutout.py: ISNet, else
     OpenCV GrabCut; `cutout_by` says which) -> c<N>-<i>.png with alpha, in the kit's public folder
     (staticFile('review/c3-1.png'));
   * "the person placed it on the frame" (059): `place` {x, y, w, rot, flip} = centre and width in % of the frame,
@@ -180,7 +180,7 @@ def crop_cutout(src, dst, crop=None, cutout=False, sess=None):
         h, w = img.shape[:2]
     out = {"width": int(w), "height": int(h)}
     if cutout and w > 8 and h > 8:
-        import cutout as co                                           # 5 Dec 2026: BiRefNet, else GrabCut
+        import cutout as co                                           # 6 Dec 2026: ISNet, else GrabCut
         img, out["cutout_by"] = co.cut(img, sess)
     cv2.imwrite(dst, img)
     return out

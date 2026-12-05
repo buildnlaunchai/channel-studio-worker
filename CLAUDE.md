@@ -127,7 +127,7 @@ the stills again, then render.
   5 Dec 2026: a "Use this" picture may carry the person's **place** on the frame (`place` {x, y, w, rot, flip}: centre
   and width in % of the frame, degrees, flipped): their rough layout. Start the shot from it (where, how big, which
   way it leans) and make it better in the Guide's look; say in the stage note what you changed. Its cut-out is made by
-  `tools/cutout.py` (BiRefNet_lite, MIT; GrabCut when it cannot load; `cutout_by` says which). A **Paper collage** of a cut-out picture
+  `tools/cutout.py` (6 Dec 2026: ISNet from GitHub, Apache-2.0, as Hugging Face is refused in cloud runs; GrabCut when it cannot load; `cutout_by` says which). **"Make it black" on a cut-out** = fill the cut-out's own shape (its alpha) with black: a silhouette of the person, never the picture's rectangle or its old background, and the person's show-as (Paper collage: the torn rim round that silhouette) still applies. A **Paper collage** of a cut-out picture
   is cut along the person's own outline (a torn paper rim a few px wide round the cut-out, paper grain, tape, a soft
   shadow), never a paper rectangle with the old background on it; only a picture kept whole gets the torn rectangle.
   **A big round never fails** (5 Dec 2026): a full restyle or 40 shot changes is done in parts across runs

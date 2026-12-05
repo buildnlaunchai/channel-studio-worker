@@ -69,7 +69,12 @@ class Prep(unittest.TestCase):
                               .replace("Reference only (no rights tick, do not put it in the video): https://x.r2.dev/call.mp4",
                                        "Use this in the video (the person owns it or has permission): https://x.r2.dev/call.mp4"))
             out = os.path.join(d, "public", "review")
-            res = rm.prep(parsed, out, get=get)
+            import cutout as co
+            co._SESSION["s"] = None                     # the plumbing, with the GrabCut cut-out (the model is tested below)
+            try:
+                res = rm.prep(parsed, out, get=get)
+            finally:
+                co._SESSION.clear()
             png = os.path.join(out, "c1-1.png")
             self.assertTrue(os.path.exists(png))
             a = cv2.imread(png, cv2.IMREAD_UNCHANGED)
@@ -97,11 +102,11 @@ class PlaceAndCutout(unittest.TestCase):
         f = rm._file(line.replace(", turned -4°, flipped left to right", ""))
         self.assertEqual(f["place"], {"x": 62, "y": 58, "w": 40, "rot": 0, "flip": False})
 
-    def test_birefnet_s_mask_is_the_alpha_and_grabcut_is_the_fallback(self):
+    def test_the_model_s_mask_is_the_alpha_and_grabcut_is_the_fallback(self):
         import cv2
         import cutout as co
 
-        class FakeSession:                              # BiRefNet's answer: logits, high in the middle
+        class FakeSession:                              # the model's answer: logits, high in the middle
             def get_inputs(self):
                 return [type("I", (), {"name": "input_image"})()]
 
@@ -113,7 +118,7 @@ class PlaceAndCutout(unittest.TestCase):
                 return [m]
         img = cv2.cvtColor(np.full((100, 200, 3), (240, 240, 240), np.uint8), cv2.COLOR_BGR2BGRA)
         out, by = co.cut(img, FakeSession())
-        self.assertEqual(by, "birefnet")
+        self.assertEqual(by, "isnet")
         self.assertLess(int(out[2, 2, 3]), 5)
         self.assertGreater(int(out[50, 100, 3]), 250)
         co._SESSION["s"] = None                         # no onnxruntime / model here: GrabCut
