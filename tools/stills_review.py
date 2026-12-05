@@ -85,17 +85,47 @@ def shoot(project, composition, frames, out, entry=None, props=None, run=subproc
                 json.dump(props, fh)
             extra = [f"--props={pf}"]
         paths = []
+        text_problems = {}
         for f in frames:
             p = os.path.abspath(os.path.join(out, f"still-{f:05d}.png"))
             r = run(["npx", "remotion", "still", site, composition, p, f"--frame={f}", "--image-format=png", "--scale=1",
-                     "--log=error", *_gl(), *extra], cwd=project, capture_output=True, text=True)
+                     "--log=verbose", *_gl(), *extra], cwd=project, capture_output=True, text=True)
             if r.returncode != 0 or not os.path.exists(p):
                 raise SystemExit(f"still {f} failed: {(r.stderr or r.stdout or '')[-500:]}")
+            probs = text_scan((r.stdout or "") + "\n" + (r.stderr or ""))
+            if probs:
+                text_problems[os.path.basename(p)] = probs
             paths.append(p)
             log(f"still {f} -> {p}")
+        # 6 Dec 2026: what '@motion''s text guard saw in the browser (text out of its card or the frame)
+        with open(os.path.join(out, "text-problems.json"), "w") as fh:
+            json.dump(text_problems, fh, indent=1)
+        if text_problems:
+            log(f"text out of its box in {len(text_problems)} still(s): see {os.path.join(out, 'text-problems.json')}")
         return paths
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+TEXT_MARK = "[ytch-text] "
+
+
+def text_scan(output):
+    """The text guard's LAST report in a still's render log (the frame as it was shot) -> its problems."""
+    last = None
+    for line in (output or "").splitlines():
+        i = line.find(TEXT_MARK)
+        if i < 0:
+            continue
+        try:
+            d = json.loads(line[i + len(TEXT_MARK):].strip())
+        except ValueError:
+            continue
+        if d.get("kind") == "scan":
+            last = d.get("problems") or []
+        elif d.get("kind") == "too_long":
+            last = (last or []) + [{"kind": "too_long", "text": d.get("text"), "by": 0, "side": "", "box": d.get("box")}]
+    return last or []
 
 
 def _stills(folder):

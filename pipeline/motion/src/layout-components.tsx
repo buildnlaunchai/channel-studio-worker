@@ -6,6 +6,7 @@
 import React from 'react';
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
 import { type Box, type FitOpts, type FontKind, doorAt, endBlackAt, facadeSign, fitText } from './layout';
+import { Fit } from './fit';
 
 const FAMILY: Record<FontKind, string> = { mono: 'JetBrains Mono, ui-monospace, monospace', sans: 'Inter, Helvetica, Arial, sans-serif', serif: 'Fraunces, Georgia, serif', display: 'Fraunces, Georgia, serif' };
 
@@ -19,10 +20,15 @@ export const FitBox: React.FC<FitOpts & { text: string; w: number; h: number; co
         <div data-fit={fit.fits ? 'ok' : `overflow:${fit.overflow}`} style={{ position: 'relative', width: w, height: h, ...style }}>
             <div style={{ position: 'absolute', left: fit.inner.x, top: fit.inner.y, width: fit.inner.w, height: fit.inner.h, overflow: 'hidden',
                 display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: align === 'center' ? 'center' : 'flex-start' }}>
-                {fit.lines.map((l, i) => (
-                    <div key={i} style={{ fontFamily: fontFamily ?? FAMILY[o.font ?? 'sans'], fontWeight: weight, fontSize: fit.size, lineHeight: o.lineHeight ?? 1.18,
-                        letterSpacing: `${o.tracking ?? 0}em`, color, whiteSpace: 'pre' }}>{l}</div>
-                ))}
+                {/* 6 Dec 2026: the estimate above, then the browser's own measure (a heavy or condensed font) */}
+                <Fit w={fit.inner.w} h={fit.inner.h} pad={0} min={0.4} align={align === 'center' ? 'center' : 'left'}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: align === 'center' ? 'center' : 'flex-start' }}>
+                        {fit.lines.map((l, i) => (
+                            <div key={i} style={{ fontFamily: fontFamily ?? FAMILY[o.font ?? 'sans'], fontWeight: weight, fontSize: fit.size, lineHeight: o.lineHeight ?? 1.18,
+                                letterSpacing: `${o.tracking ?? 0}em`, color, whiteSpace: 'pre' }}>{l}</div>
+                        ))}
+                    </div>
+                </Fit>
             </div>
         </div>
     );

@@ -14,3 +14,5 @@ export * from './layout-components';
 export * from './space';
 export * from './life';
 export * from './story';
+export * from './fit';
+export * from './text-guard';   // 6 Dec 2026: reports text out of its box while rendering (read-only)

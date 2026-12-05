@@ -21,6 +21,8 @@ It refuses:
   - two people in a shot where someone speaks, both facing the camera, or turned away from each other;
   - a prop over a head or face that nobody holds (it floats);
   - with --stills: a washed-out or black still before the last shot;
+  - with --stills: text the browser drew out of its card, box or the frame (6 Dec 2026: text-problems.json, written
+    by tools/stills_review.py shoot from '@motion''s text guard);
   - with --stills: an EMPTY still (4 Dec 2026, tools/frame_check.py: nothing but the background, e.g. one short line
     of text on a dark gradient), on any shot (a title or an end card has its words and design on it too);
   - on-screen text (4 Dec 2026, a shot's "texts": [{"text", "box": [x, y, w, h], "px": <cap height at 1080p>}]):
@@ -161,6 +163,25 @@ def check(doc, stills_dir=None):
             if path and os.path.isfile(path) and frame_check.is_empty(png_io.read_rgba(path)[..., :3]):
                 probs.append(f"{s.get('id')}: the frame is empty (only its background, or a line of text on it): put the "
                              f"shot's subject on screen: the chart, the document, the people, the place")
+        # 6 Dec 2026: what the browser drew (tools/stills_review.py shoot -> text-problems.json): text out of its box
+        tp = os.path.join(stills_dir, "text-problems.json")
+        if os.path.isfile(tp):
+            try:
+                found = json.load(open(tp))
+            except ValueError:
+                found = {}
+            by_still = {s.get("still"): s.get("id") for s in shots if s.get("still")}
+            for still, items in sorted(found.items()):
+                for t in items or []:
+                    who = by_still.get(still) or still
+                    if t.get("kind") == "out_of_box":
+                        probs.append(f"{who}: “{t.get('text')}” runs {t.get('by')} px out of its card or box ({t.get('side')}): "
+                                     f"put it in <Fit> (or <FitBox>) with the box's inner size, or shorten it")
+                    elif t.get("kind") == "out_of_frame":
+                        probs.append(f"{who}: “{t.get('text')}” is cut by the frame's edge ({t.get('side')}, {t.get('by')} px): "
+                                     f"keep it inside the safe margin")
+                    elif t.get("kind") == "too_long":
+                        probs.append(f"{who}: “{t.get('text')}” is too long for its box even at half size: shorten the words")
     return {"ok": not probs, "problems": probs,
             "summary": {"shots": len(shots), "sizes": sorted(x for x in sizes if x), "with_people": with_people,
                         "main_tallest": round(tallest, 3)}}

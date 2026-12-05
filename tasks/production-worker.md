@@ -1484,7 +1484,9 @@ A legacy card (no final plan) works as before: see the end of this section.
   `<FacadeSign>`, `<Door>`, `<EndHold>` from `@motion`):
   - **Text always fits its box**: every word on paper, a sign, a label or a
     card goes through `<FitBox>` (wrapped on words, shrunk only as needed,
-    padded, never touching the edge) or a component built on `fitText`.
+    padded, never touching the edge) or `<Fit w h>` (6 Dec 2026: both
+    measure what the browser drew, so a heavy font cannot run out); the
+    stills' `text-problems.json` (the text guard) must be empty.
   - **A building's name sign** sits on the facade above the entrance
     (`<FacadeSign facade entrance>`), never at or under the ground.
   - **A walking shot tracks**: when someone walks across the frame (the
