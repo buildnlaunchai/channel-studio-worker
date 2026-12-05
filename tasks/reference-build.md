@@ -361,6 +361,26 @@ scope, remember, pending screenshots, and "Show me the changed shots first" → 
 hand-off). The hand-off's craft gate (brief, sets, shots with stills: no empty frame, no bad text) applies to every
 Build, the first one included; QC's `render.empty_frames` gate checks the render.
 
+**A big round is never a reason to fail, and neither is a kit missing from this repo** (5 Dec 2026: the Bezos
+video's round 2, a full restyle and about 40 shot changes, failed with "too large for one automatic run, and the
+channel's kit is not in the worker repo"). A person's feedback is the work; do all of it:
+
+- **Where the project comes from**, in this order: the previous round's `Animation source:` note (download it and
+  unpack it: that IS this video's project, kit and `src/this-video/` included); else `tools/look_pack.py pull` (the
+  channel's look pack); else the base kit ("A channel with no kit"). Never stop because `kits/<slug>/` is not in
+  the repo: reference channels and Snowy Studio channels keep their look in the Hub, not here.
+- **Work in parts across runs**, like Animation's chapters (`tasks/production-worker.md` › Work in the plan's
+  chapters): list the comments' changes, group them by scene (M parts; a full restyle is part 1: theme, palette,
+  sets, then the scenes in order), and do as many parts as fit in about 35 minutes. After each part keep the SFX
+  (`tools/sfx.py keep`), pack the project (no `node_modules`, `build/`, renders) as
+  `work/<ep>-build-partN.tar.gz`, upload it (`kind=animation_source`, `episode_id`) and add the note
+  `Build part N/M: <publicUrl> — <what this part changed>`. Time up with parts left: `bin/hub release_episode
+  episode_id=$EP run_id=$RUN note="Build: N of M parts done (round R)."`, `finish_run`, stop; the release fires
+  the next run, which downloads the newest `Build part N/M:` of this round and goes on from part N+1.
+- **Every part done:** the stills of every shot, the craft gate, then the hand-off as usual (`Animation source:`).
+- Fail only for what you truly cannot do (a service that is down after its retry, a file that cannot be read), with
+  the suggestion; never for the size of the work.
+
 A reference video's suggestion targets are `script`, `voice`, `build` or
 `render` (`qc` only as a retry) — never `plan` or `animation`. Pictures and
 SFX are fixed in `build`, narration in `voice`, words in `script`. A
