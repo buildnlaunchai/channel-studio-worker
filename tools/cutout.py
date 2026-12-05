@@ -27,6 +27,12 @@ def session():
         return _SESSION["s"]
     s = None
     try:
+        try:
+            import onnxruntime  # noqa: F401
+        except ImportError:                          # an environment set up before 5 Dec: install it once, quietly
+            import subprocess
+            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "onnxruntime",
+                            "huggingface_hub[hf_xet]"], capture_output=True, timeout=300)
         import onnxruntime as ort
         from huggingface_hub import hf_hub_download
         os.environ.setdefault("HF_HOME", "/opt/hf-cache" if os.path.isdir("/opt/hf-cache") else os.path.expanduser("~/.cache/huggingface"))
