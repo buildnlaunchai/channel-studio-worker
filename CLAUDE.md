@@ -119,6 +119,12 @@ the stills again, then render.
   shown: `tools/frame_check.py` (stills and video). `tools/shot_check.py --stills` refuses an empty still and bad
   on-screen text (overlapping, smaller than 24 px at 1080p, cut by the edge: give each shot's `texts` their boxes and
   px in `shots.json`); QC has the `empty_frames` / `render.empty_frames` gate.
+- **Text never leaves its box** (6 Dec 2026): every text on a card, plate, chip, label, sign, panel or box goes in
+  `<Fit w h>` (`'@motion'`: it MEASURES the drawn text after the fonts load and shrinks it to fit, with padding) or
+  `<FitBox>` (now measures too); never a raw text in a fixed-size box. `'@motion'`'s text guard reports, while
+  rendering, any text that runs out of its box or the frame; `tools/stills_review.py shoot` writes it to the stills'
+  `text-problems.json` and `tools/shot_check.py --stills` refuses those stills (so the craft gate does too): fix
+  the shot (Fit, a bigger box, fewer words) and shoot again. A person should never have to comment on it.
 - **The craft gate**: `tools/handoff.py finish` hands off only with `build/brief.json`, `build/sets.json` and
   `build/shots.json` + `build/stills/` passing their checks (exit 3 = do it now, never a failed stage). A graphics video
   has sets too: its backgrounds (a paper desk, a wall of clippings, a map table: what the Guide's Look asks).
