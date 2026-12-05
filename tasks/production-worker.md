@@ -184,6 +184,13 @@ exactly as before**: everything else in this file is for standard cards.
   `Followed note: keep the hook under two seconds.` If it asks for a change
   to finished work, do not redo it; say so in your stage note so a person can
   use Send back if they want it.
+- **Six kinds** (6 Dec 2026): a person picks Change this shot, Match this look, Sound effect, Music, Voice line or
+  Cut this part. **Change this shot carries everything else**: read its words and its files and treat each ask as
+  what it is: exact on-screen words (word for word), timing (hold longer, faster), a person (who, face, action), a
+  new moment, a fact or source (the script: fix the line, and the voice line with it), chart numbers (the data, a
+  CSV), or the person's own file ("In the video" / "Reference only"). One comment may ask for several of these: do
+  all of them. Cut this part comes with its start and end: remove exactly that span (picture, voice and sound), and
+  join the two sides with a clean transition. Older comments with the old kinds mean the same as before.
 - Review comments also come in `get_episode` → `review.comments`. The ones
   with `newest_round: true` are this round's. Each has a time or range, a
   category, the text, and maybe `annotation_url` (a PNG of the frame with the
