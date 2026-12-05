@@ -57,6 +57,8 @@ from faster_whisper import WhisperModel
 WhisperModel("small.en", device="cpu", compute_type="int8")
 print("Whisper model ready")
 PY
+echo "== CLAP and Whisper from the Hub's copies (no Hugging Face needed), cached in /opt/models"
+python3 tools/models.py check --fetch >/dev/null || echo "WARN: a model copy could not be downloaded; see tools/models.py check"
 echo "== ISNet for cut-outs (179 MB from GitHub, cached in /opt/models)"
 python3 tools/cutout.py --fetch || echo "WARN: ISNet download failed; the first cut-out downloads it (or uses GrabCut)"
 chmod -R a+rwX /opt/models 2>/dev/null || true

@@ -128,11 +128,11 @@ what:
   ```bash
   ffmpeg -v error -y -i work/craft/video.mp4 -vn -ac 1 -ar 16000 work/craft/audio.wav
   python3 - <<'PY'
-  import json, os
+  import json, os, subprocess
   if os.path.isdir("/opt/hf-cache"):
       os.environ.setdefault("HF_HOME", "/opt/hf-cache")
   from faster_whisper import WhisperModel
-  m = WhisperModel("small.en", device="cpu", compute_type="int8")
+  m = WhisperModel(subprocess.run(["python3", "tools/models.py", "path", "whisper"], capture_output=True, text=True).stdout.strip() or "small.en", device="cpu", compute_type="int8")   # 6 Dec 2026: the Hub's copy first
   segs, _ = m.transcribe("work/craft/audio.wav", vad_filter=True, word_timestamps=True)
   words = [{"text": w.word.strip(), "start": w.start, "end": w.end} for s in segs for w in (s.words or [])]
   json.dump(words, open("work/craft/words.json", "w"))
