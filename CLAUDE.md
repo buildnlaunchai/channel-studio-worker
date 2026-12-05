@@ -127,7 +127,9 @@ the stills again, then render.
   5 Dec 2026: a "Use this" picture may carry the person's **place** on the frame (`place` {x, y, w, rot, flip}: centre
   and width in % of the frame, degrees, flipped): their rough layout. Start the shot from it (where, how big, which
   way it leans) and make it better in the Guide's look; say in the stage note what you changed. Its cut-out is made by
-  `tools/cutout.py` (BiRefNet_lite, MIT; GrabCut when it cannot load; `cutout_by` says which). "Show me
+  `tools/cutout.py` (BiRefNet_lite, MIT; GrabCut when it cannot load; `cutout_by` says which). A **Paper collage** of a cut-out picture
+  is cut along the person's own outline (a torn paper rim a few px wide round the cut-out, paper grain, tape, a soft
+  shadow), never a paper rectangle with the old background on it; only a picture kept whole gets the torn rectangle. "Show me
   the changed shots first" → `bin/hub stills_check_save` before the hand-off.
 
 ## What decides a video
