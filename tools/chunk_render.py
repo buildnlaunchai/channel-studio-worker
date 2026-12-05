@@ -22,6 +22,7 @@ chunk — asks the Hub where this video renders (render_place):
   Prints {"where", "moved", "seconds", "out"}. Exit 0 · 1 failed.
 """
 import argparse
+import functools
 import json
 import os
 import subprocess
@@ -104,11 +105,16 @@ def download(url, path):
     download_to(url, path, timeout=600)
 
 
-def on_computer(bundle_url, frames, out, hub_fn=None, sleep_fn=time.sleep, clock=time.monotonic, download_fn=None, log=print):
-    """-> True (the computer made it) | False (it went away: render here)."""
+def on_computer(bundle_url, frames, out, hub_fn=None, sleep_fn=time.sleep, clock=time.monotonic, download_fn=None, log=print,
+                episode_id=None):
+    """-> True (the computer made it) | False (it went away: render here).
+    6 Dec 2026 (Hub 061): with episode_id the chunk goes to the video's own computer (the one the person works on)."""
     hub_fn, download_fn = hub_fn or hub, download_fn or download
+    inp = {"bundle_url": bundle_url, "frames": list(frames)}
+    if episode_id:
+        inp["episode_id"] = episode_id
     try:
-        job = hub_fn("agent_job_create", {"kind": "render", "input": {"bundle_url": bundle_url, "frames": list(frames)}})
+        job = hub_fn("agent_job_create", {"kind": "render", "input": inp})
     except RuntimeError as e:
         if "No computer is online" in str(e):
             return False
@@ -174,7 +180,7 @@ def chunk(bundle_json, episode_id, frames, out, hub_fn=None, computer_fn=None, h
     where, moved = place.get("place", "cloud"), bool(place.get("moved"))
     tiled = 0
     if where == "computer":
-        if (computer_fn or on_computer)(b["bundle_url"], frames, out):
+        if (computer_fn or functools.partial(on_computer, episode_id=episode_id))(b["bundle_url"], frames, out):
             bad = (check_fn or tiled_frames)(out)
             if not bad:
                 return {"where": "computer", "moved": moved, "seconds": round(clock() - t0, 1), "out": out}
