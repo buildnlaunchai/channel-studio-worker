@@ -10,7 +10,8 @@ The Hub knows this worker by its token: a network secret on the environment adds
 
 1. `bin/hub worker_heartbeat note="run started"`. On 401 stop: the token is wrong or was replaced (Snowy Studio ›
    Get started › Make a new worker token). Say so in one line.
-   Then `python3 tools/models.py check --fetch` once (6 Dec 2026): which models this run can load. When `missing`
+   Then `python3 tools/models.py check` once (6 Dec 2026, no `--fetch`: it only asks whether each model can be had;
+   a model is downloaded by the tool that needs it, on first use): which models this run can load. When `missing`
    is not empty, send its `message` as one more `bin/hub worker_heartbeat note="<message>"` (the person sees it) and
    carry on: the cut-out (ISNet, GitHub), depth (in the repo) and lip sync (GitHub) never need Hugging Face; a job
    that needs CLAP or Whisper goes to the person's computer when it is online, else it fails with that same message.

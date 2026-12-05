@@ -102,7 +102,7 @@ def _hf_cached(repo_dir):
 def check(fetch=False, reach=_reach):
     import cutout
     m = {}
-    m["cutout"] = bool(cutout.model_path(fetch=fetch))
+    m["cutout"] = bool(cutout.model_path(fetch=fetch)) or reach(cutout.MODEL_URL)   # fetched on first use
     m["depth"] = os.path.isfile(os.path.join(HERE, "models", "depth-anything-v2-small-q8.onnx"))
     try:
         import lipsync
