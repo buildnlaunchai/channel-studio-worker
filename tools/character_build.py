@@ -227,12 +227,16 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
             extras, xrep = ps.cut_extras(ps.read_sheet(extras_path))
         except (ps.SheetError, png_io.ImageError) as e:
             raise BuildError(f"Parts sheet B: {e}", "Make sheet B again with its prompt, in the same chat as the model sheet and sheet A.")
+        extras, k = ps.pack_fit(pieces, extras)       # drawn bigger or smaller all over: brought to sheet A's scale
+        if k != 1.0:
+            log(f"sheet B was drawn at {round(100 * k)} % of sheet A's scale: scaled to match")
+            xrep["scaled_from"] = k
         probs = ps.pack_check(pieces, extras)
         if probs:
             raise BuildError("Parts sheet B does not match sheet A: " + "; ".join(probs[:4]) + (" …" if len(probs) > 4 else ""),
                              "Make sheet B again in the same chat, with the model sheet and sheet A attached.")
         pieces.update(extras)
-        report["extras_sheet"] = {"parts": sorted(extras), "rows": xrep.get("rows")}
+        report["extras_sheet"] = {"parts": sorted(extras), "rows": xrep.get("rows"), "scaled_from": xrep.get("scaled_from", 1.0)}
         log(f"sheet B: {len(extras)} parts (back view, {sum(1 for p in extras if p.startswith('hand-'))} hands, seated thigh)")
     replaced = []
     for part in sorted(os.listdir(parts_dir)) if parts_dir and os.path.isdir(parts_dir) else []:

@@ -100,6 +100,31 @@ class Cut(unittest.TestCase):
         self.assertTrue(any("the size of" in p for p in probs), probs)
 
 
+    def test_a_sheet_b_drawn_bigger_all_over_is_scaled_back(self):
+        # Priya (5 Dec 2026): every part of sheet B 1.4-1.55 x sheet A's: one scale, so it is brought back and matches
+        b = ps.cut_extras(ps.read_sheet(stand_in_b(tempfile.mktemp(suffix=".png"))))[0]
+        big = {p: ps._resize(v, 1.5) for p, v in b.items()}
+        self.assertTrue(any("the size of" in p for p in ps.pack_check(sheet_a(), big)))
+        fit, k = ps.pack_fit(sheet_a(), big)
+        self.assertAlmostEqual(k, 1.5, delta=0.08)
+        self.assertEqual([p for p in ps.pack_check(sheet_a(), fit) if "the size of" in p], [])
+
+    def test_parts_at_different_scales_are_not_scaled(self):
+        b = ps.cut_extras(ps.read_sheet(stand_in_b(tempfile.mktemp(suffix=".png"))))[0]
+        mixed = dict(b, **{"head-back": ps._resize(b["head-back"], 2.0)})
+        self.assertEqual(ps.pack_fit(sheet_a(), mixed)[1], 1.0)
+        self.assertEqual(ps.pack_fit(sheet_a(), b)[1], 1.0)
+
+    def test_the_back_of_the_head_is_not_held_to_the_face_colors(self):
+        b = ps.cut_extras(ps.read_sheet(stand_in_b(tempfile.mktemp(suffix=".png"))))[0]
+        hb = np.array(b["head-back"], dtype=np.float64)
+        if hb.max() > 1:
+            hb = hb / 255.0
+        hb[..., :3] = np.where(hb[..., 3:4] > 0.5, [0.08, 0.06, 0.05], hb[..., :3])     # all hair
+        probs = ps.pack_check(sheet_a(), dict(b, **{"head-back": hb}))
+        self.assertFalse(any("head-back's colors" in p for p in probs), probs)
+
+
 class Build(unittest.TestCase):
     def test_a_rig_from_both_sheets_has_a_back_view_the_new_hands_and_a_seated_thigh(self):
         with tempfile.TemporaryDirectory() as d:
