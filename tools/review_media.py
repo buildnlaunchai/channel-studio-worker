@@ -27,7 +27,11 @@ The person's comments come in the round's feedback note ("Review round N feedbac
     into the video (the rights rule).
   * a link's screenshot still on its way: listed in `pending` (ask the person's computer: bin/hub agent_job_create
     kind=screenshot input='{"url": "…"}', poll agent_job_get; or leave it out and say so in the stage note).
-The JSON lists every comment with its kind, time, box, scope, words and the files made, so the build follows them.
+  * every comment marked on the frame (a point or a box, "only here"): the reviewed render's frame at that moment
+    with the person's mark drawn on it -> <out>/marks/c<N>.png (`marked_frame`; 6 Dec 2026). LOOK at each one
+    before changing the shot: it shows exactly which thing the person means.
+The JSON lists every comment with its kind, time, box or point, scope, words and the files made, so the build
+follows them.
 """
 import argparse
 import json
@@ -115,7 +119,7 @@ def parse(note):
         if h:
             cur = {"n": int(h.group(1)), "at_s": secs(h.group(2)), "end_s": secs(h.group(3)), "category": h.group(4),
                    "claude": "(Claude):" in line, "text": h.group(5).strip(), "kind": None, "scope": "here",
-                   "remember": False, "box": None, "files": [], "replies": []}
+                   "remember": False, "box": None, "point": None, "files": [], "replies": []}
             out["comments"].append(cur)
             continue
         if cur is None:
@@ -131,6 +135,10 @@ def parse(note):
             if b:
                 x1, x2, y1, y2 = (int(v) for v in b.groups())
                 cur["box"] = {"x1": x1, "x2": x2, "y1": y1, "y2": y2}
+        elif s.startswith("Marked on the frame:"):          # a point (6 Dec 2026: kept too)
+            b = re.search(r"(\d+)% across, (\d+)% down", s)
+            if b:
+                cur["point"] = {"x": int(b.group(1)), "y": int(b.group(2))}
         elif s.startswith("↳ reply:"):
             cur["replies"].append(s[len("↳ reply:"):].strip())
         elif s.startswith("Attachment: "):
@@ -197,6 +205,93 @@ def trim_clip(src, dst, clip=None, sound="off"):
     return {"sound": sound or "off"}
 
 
+def latest_render(episode):
+    """The newest render of this card that is still there (the version the person reviewed) -> url or None."""
+    best = None
+    for a in episode.get("assets") or []:
+        if (a.get("kind") or "") != "render" or a.get("deleted_at"):
+            continue
+        url = a.get("r2_url") or a.get("url") or a.get("public_url")
+        if url and (best is None or str(a.get("created_at") or "") > str(best[0])):
+            best = (a.get("created_at") or "", url)
+    return best[1] if best else None
+
+
+def grab_frame(src, at_s, dst):
+    """One frame of the render at `at_s` (ffmpeg reads the URL directly, only the bytes it needs)."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(0.0, at_s):.2f}", "-i", src, "-frames:v", "1", dst],
+                   check=True, capture_output=True, timeout=180)
+    return dst
+
+
+def draw_mark(frame_path, dst, box=None, point=None, label=""):
+    """The person's mark drawn on the frame the way they saw it: a box (dark outline + bright yellow, the rest a little
+    dimmed so it stands out) or a point (a ring and a cross), with the comment number."""
+    import cv2
+    import numpy as np
+    img = cv2.imread(frame_path)
+    if img is None:
+        raise ValueError("the frame could not be read")
+    h, w = img.shape[:2]
+    t = max(3, w // 320)
+    yellow, dark = (0, 214, 255), (20, 20, 20)
+    if box:
+        x1, x2 = sorted((int(box["x1"] * w / 100), int(box["x2"] * w / 100)))
+        y1, y2 = sorted((int(box["y1"] * h / 100), int(box["y2"] * h / 100)))
+        dim = (img * 0.55).astype(np.uint8)
+        dim[y1:y2, x1:x2] = img[y1:y2, x1:x2]
+        img = dim
+        cv2.rectangle(img, (x1, y1), (x2, y2), dark, t + 4)
+        cv2.rectangle(img, (x1, y1), (x2, y2), yellow, t)
+        at = (x1, max(0, y1 - 10))
+    elif point:
+        cx, cy = int(point["x"] * w / 100), int(point["y"] * h / 100)
+        r = max(18, w // 40)
+        for col, th in ((dark, t + 4), (yellow, t)):
+            cv2.circle(img, (cx, cy), r, col, th)
+            cv2.line(img, (cx - 2 * r, cy), (cx - r - 4, cy), col, th)
+            cv2.line(img, (cx + r + 4, cy), (cx + 2 * r, cy), col, th)
+            cv2.line(img, (cx, cy - 2 * r), (cx, cy - r - 4), col, th)
+            cv2.line(img, (cx, cy + r + 4), (cx, cy + 2 * r), col, th)
+        at = (max(0, cx - r), max(0, cy - r - 12))
+    else:
+        raise ValueError("no mark")
+    if label:
+        sc = max(0.8, w / 1600)
+        org = (at[0], max(int(30 * sc), at[1]))
+        cv2.putText(img, label, org, cv2.FONT_HERSHEY_SIMPLEX, sc, dark, int(6 * sc), cv2.LINE_AA)
+        cv2.putText(img, label, org, cv2.FONT_HERSHEY_SIMPLEX, sc, yellow, int(2 * sc), cv2.LINE_AA)
+    cv2.imwrite(dst, img)
+    return dst
+
+
+def marked_frames(parsed, render, out, grab=None):
+    """6 Dec 2026: for every comment the person marked on the frame (a point or a box), the frame of the reviewed
+    render at that moment with the mark drawn on it -> <out>/marks/c<N>.png and `marked_frame` on the comment. LOOK at
+    each one: it shows exactly which thing the person means. A frame that cannot be made is only a warning."""
+    grab = grab or grab_frame
+    warn = []
+    if not render:
+        return ["no render on the card: the marks stay as numbers only"]
+    folder = os.path.join(out, "marks")
+    os.makedirs(folder, exist_ok=True)
+    for c in parsed["comments"]:
+        if not (c.get("box") or c.get("point")) or c.get("scope") == "whole" or c.get("at_s") is None:
+            continue
+        raw = os.path.join(folder, f"c{c['n']}-raw.png")
+        dst = os.path.join(folder, f"c{c['n']}.png")
+        try:
+            grab(render, float(c["at_s"]) + 0.1, raw)
+            draw_mark(raw, dst, c.get("box"), c.get("point"), f"#{c['n']}")
+            c["marked_frame"] = dst
+        except Exception as e:  # noqa: BLE001 - a missing frame never stops the round
+            warn.append(f"comment {c['n']}: the marked frame could not be made ({str(e)[:80]})")
+        finally:
+            if os.path.exists(raw):
+                os.remove(raw)
+    return warn
+
+
 def prep(parsed, out, get=None):
     os.makedirs(out, exist_ok=True)
     refs = os.path.join(out, "refs")
@@ -252,10 +347,13 @@ def main(argv=None):
         print(json.dumps({"ok": True, "comments": [], "note": "no feedback note on this card"}))
         return 0
     res = prep(parse(note), a.out)
+    res["mark_warnings"] = marked_frames(res, latest_render(ep), a.out)
+    res["marked_frames"] = [c["marked_frame"] for c in res["comments"] if c.get("marked_frame")]
     if a.json:
         with open(a.json, "w") as fh:
             json.dump(res, fh, indent=1, ensure_ascii=False)
-    print(json.dumps({k: res[k] for k in ("ok", "made", "pending", "problems")} | {"comments": len(res["comments"])}, indent=1))
+    print(json.dumps({k: res[k] for k in ("ok", "made", "pending", "problems", "marked_frames", "mark_warnings")}
+                     | {"comments": len(res["comments"])}, indent=1))
     return 0 if res["ok"] else 1
 
 

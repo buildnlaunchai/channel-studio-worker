@@ -132,3 +132,41 @@ class PlaceAndCutout(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MarkedFrames(unittest.TestCase):
+    """6 Dec 2026: the person's point or box, drawn on the reviewed frame for Claude to look at."""
+
+    def test_point_and_box_are_parsed_and_drawn_on_the_frame(self):
+        import shutil
+        import cv2
+        note = ("Review round 3 feedback — back to Build.\n"
+                "1. [0:02] visual: this one\n   Marked on the frame: 80% across, 20% down\n   Kind: Change this shot · only here\n"
+                "2. [0:03-0:04] visual: these\n   Marked on the frame: area 10–40% across, 50–90% down\n   Kind: Change this shot · only here\n"
+                "3. [0:00] visual: everything\n   Marked on the frame: 50% across, 50% down\n   Kind: Match this look · whole video\n")
+        p = rm.parse(note)
+        self.assertEqual(p["comments"][0]["point"], {"x": 80, "y": 20})
+        self.assertEqual(p["comments"][1]["box"], {"x1": 10, "x2": 40, "y1": 50, "y2": 90})
+        if not shutil.which("ffmpeg"):
+            self.skipTest("no ffmpeg")
+        with tempfile.TemporaryDirectory() as d:
+            vid = os.path.join(d, "render.mp4")
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0x404040:size=320x180:rate=10", "-t", "6",
+                            "-pix_fmt", "yuv420p", vid], check=True)
+            warn = rm.marked_frames(p, vid, d)
+            self.assertEqual(warn, [])
+            self.assertTrue(os.path.isfile(p["comments"][0]["marked_frame"]))
+            self.assertNotIn("marked_frame", p["comments"][2])            # a whole-video comment has no spot
+            img = cv2.imread(p["comments"][1]["marked_frame"])
+            b, g, r = (int(v) for v in img[int(0.5 * 180), int(0.25 * 320)])  # the box's top edge: yellow
+            self.assertTrue(r > 200 and g > 180 and b < 80, (b, g, r))
+            outside = img[20, 300]                                        # dimmed outside the box
+            self.assertLess(int(outside[0]), 0x40)
+        self.assertEqual(rm.marked_frames(p, None, "/tmp"), ["no render on the card: the marks stay as numbers only"])
+
+    def test_the_newest_render_that_is_still_there(self):
+        ep = {"assets": [{"kind": "render", "r2_url": "a", "created_at": "2026-12-01"},
+                         {"kind": "render", "r2_url": "b", "created_at": "2026-12-05"},
+                         {"kind": "render", "r2_url": "c", "created_at": "2026-12-06", "deleted_at": "x"},
+                         {"kind": "vo", "r2_url": "d", "created_at": "2026-12-07"}]}
+        self.assertEqual(rm.latest_render(ep), "b")
