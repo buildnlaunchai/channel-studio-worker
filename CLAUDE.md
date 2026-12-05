@@ -665,6 +665,10 @@ surroundings) and the 2.5D camera moves the result; the Guide's Look decides how
 - `mix`: you choose per scene (a painted or vector set for big places, code for simple ones), and say why.
 - The channel's picture mode (on / saved / off) and its monthly picture budget apply to every maker (`set_image` and
   `place_image` refuse when they do not allow it).
+- **Your devices** (6 Dec 2026, Hub 061): a person may connect several computers; each video renders on the computer
+  they work on (`render_place` answers its `agent_id`). `tools/chunk_render.py` sends the video's `episode_id` with
+  every chunk job so only that computer takes it; when it is off, `render_place` says `cloud` as before. Nothing else
+  to do in a run.
 - **Tiled frames** (cloud renders of depth scenes came out as one piece of the picture repeated over the frame).
   The cause (found 4 Dec 2026): **several tabs of one browser** drawing a 3D space; one tab never does, in any GL
   mode. So chunks of a 2.5D source are marked `depth` and the renderer draws them with **one tab per browser**, up to

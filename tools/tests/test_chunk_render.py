@@ -50,6 +50,19 @@ class Computer(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(got, ["https://pub.example/c.mp4"])
 
+    def test_the_chunk_names_its_video_so_it_goes_to_that_videos_computer(self):
+        sent = []
+
+        def hub(tool, args):
+            if tool == "agent_job_create":
+                sent.append(args["input"])
+                return {"job_id": "j1"}
+            return {"status": "done", "output": {"url": "https://pub.example/c.mp4"}}
+        cr.on_computer("u", [0, 9], "/tmp/c.mp4", hub, sleep_fn=lambda s: None, download_fn=lambda u, p: None,
+                       log=lambda m: None, episode_id="ep-1")
+        cr.on_computer("u", [0, 9], "/tmp/c.mp4", hub, sleep_fn=lambda s: None, download_fn=lambda u, p: None, log=lambda m: None)
+        self.assertEqual((sent[0].get("episode_id"), "episode_id" in sent[1]), ("ep-1", False))
+
     def test_a_computer_that_goes_away_is_cancelled_and_the_chunk_renders_here(self):
         clock, calls = Clock(), []
 
