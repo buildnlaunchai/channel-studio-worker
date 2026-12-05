@@ -129,7 +129,10 @@ the stills again, then render.
   way it leans) and make it better in the Guide's look; say in the stage note what you changed. Its cut-out is made by
   `tools/cutout.py` (BiRefNet_lite, MIT; GrabCut when it cannot load; `cutout_by` says which). A **Paper collage** of a cut-out picture
   is cut along the person's own outline (a torn paper rim a few px wide round the cut-out, paper grain, tape, a soft
-  shadow), never a paper rectangle with the old background on it; only a picture kept whole gets the torn rectangle. "Show me
+  shadow), never a paper rectangle with the old background on it; only a picture kept whole gets the torn rectangle.
+  **A big round never fails** (5 Dec 2026): a full restyle or 40 shot changes is done in parts across runs
+  (`release_episode` between them), starting from the previous round's `Animation source:` (else the look pack, else
+  the base kit); a kit missing from `kits/` is never a reason to stop (`tasks/reference-build.md` › A big round). "Show me
   the changed shots first" → `bin/hub stills_check_save` before the hand-off.
 
 ## What decides a video
