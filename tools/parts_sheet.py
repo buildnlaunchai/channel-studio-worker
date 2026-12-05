@@ -985,6 +985,36 @@ PACK_PAIRS = (
 )
 
 
+# 5 Dec 2026: the back of a head is mostly hair, the front mostly face: its colors are not compared
+NO_COLOR_CHECK = {"head-back"}
+
+
+def pack_scale(sheet_a, sheet_b):
+    """The scale sheet B was drawn at against sheet A, from the body parts (head, torso, hips, profile, seated thigh):
+    -> (k, agree). ChatGPT often draws every part of sheet B a little bigger or smaller; when the parts agree on one
+    scale (within 25 %), the whole sheet is that scale and can be brought back to sheet A's. k = 1.0 when unknown."""
+    rs = []
+    for b, a, how, _tol in PACK_PAIRS:
+        if how == "area" or b not in sheet_b or a not in sheet_a:
+            continue
+        (bw, bh), (aw, ah) = _size(sheet_b[b]), _size(sheet_a[a])
+        if aw and ah and bw and bh:
+            rs.append((bh / float(ah)) if how == "h" else (bw / float(aw)))
+    if len(rs) < 2:
+        return 1.0, False
+    k = float(np.median(rs))
+    return k, max(rs) / min(rs) <= 1.25
+
+
+def pack_fit(sheet_a, sheet_b):
+    """Sheet B brought to sheet A's scale when its parts agree on one scale (more than 5 % off): -> (sheet_b, k)
+    with k the scale it was drawn at (1.0 = left as it was)."""
+    k, agree = pack_scale(sheet_a, sheet_b)
+    if not agree or abs(k - 1.0) <= 0.05:
+        return sheet_b, 1.0
+    return {p: _resize(v, 1.0 / k) for p, v in sheet_b.items()}, round(k, 3)
+
+
 def pack_check(sheet_a, sheet_b):
     """Does parts sheet B belong with sheet A (the same character, scale and colors)? -> list of plain problems
     (empty = it matches). A mismatch means: make sheet B again in the same chat, with the model sheet and sheet A attached."""
@@ -1008,7 +1038,7 @@ def pack_check(sheet_a, sheet_b):
         if not lo <= r <= hi:
             what = "sheet A's hands" if how == "area" and a_hand else f"{a} on sheet A"
             probs.append(f"{b} is {round(100 * r)} % the size of {what}: draw sheet B at the same scale")
-        if not _near(_colors(sheet_b[b]), _colors(sheet_a[a])):
+        if b not in NO_COLOR_CHECK and not _near(_colors(sheet_b[b]), _colors(sheet_a[a])):
             probs.append(f"{b}'s colors do not match {a} on sheet A: the same clothes and skin colors")
     return probs
 
