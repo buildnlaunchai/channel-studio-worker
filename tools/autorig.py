@@ -117,6 +117,8 @@ COAT_LOWER = "coat-lower"
 PACK_HANDS = ("hand-side-relaxed", "hand-side-open", "hand-side-grip", "hand-side-pinch", "hand-thumbs-up", "hand-ok",
               "hand-peace", "hand-stop")
 BACK_PARTS = ("head-back", "torso-back", "hips-back")
+# 7 Dec 2026: the lower leg seen from behind (the shoe's heel); a sheet B without it shows the front one from behind
+SHIN_BACK = "shin-back"
 SIT_THIGH = "thigh-sit"
 PROP_PREFIX = "prop"
 
@@ -783,8 +785,9 @@ def measure(pieces, drawn_neck=False, neck_show=None):
     for p in ("upper-arm", "thigh"):
         out[p]["joints"] = limb_joints(masks[p])
     out["forearm"]["joints"] = limb_joints(masks["forearm"], cuff=True)
-    for p in ("shin-front", "shin-side"):
-        out[p]["joints"] = shin_joints(masks[p])
+    for p in ("shin-front", "shin-side", SHIN_BACK):
+        if p in pieces:
+            out[p]["joints"] = shin_joints(masks[p])
     for s in HAND_STATES:
         out[f"hand-{s}"]["joints"] = hand_joints(masks[f"hand-{s}"])
     if GRIP_HAND in pieces:
@@ -1017,7 +1020,7 @@ def normalise(pieces):
     if s_across != 1.0:
         scales["hand_across"] = round(s_across, 4)
     out = dict(pieces)
-    for parts, k in ((ARM_PARTS, s_arm), (LEG_PARTS + ((SIT_THIGH,) if SIT_THIGH in pieces else ()), s_leg)):
+    for parts, k in ((ARM_PARTS, s_arm), (LEG_PARTS + tuple(p for p in (SIT_THIGH, SHIN_BACK) if p in pieces), s_leg)):
         if abs(k - 1.0) > 1e-3:
             for p in parts:
                 out[p] = resize_rgba(pieces[p], k)
@@ -1051,7 +1054,8 @@ def normalise(pieces):
 # the two overlap fully: no square corner pokes out and no wedge of background shows at a knee or
 # an elbow, only the parent's round outline (drawn on top) as the joint's line.
 CAP_ENDS = (("upper-arm", "top", "top"), ("upper-arm", "bottom", "bottom"), ("forearm", "top", "top"),
-            ("thigh", "top", "top"), ("thigh", "bottom", "bottom"), ("shin-front", "top", "top"), ("shin-side", "top", "top"))
+            ("thigh", "top", "top"), ("thigh", "bottom", "bottom"), ("shin-front", "top", "top"), ("shin-side", "top", "top"),
+            ("shin-back", "top", "top"))
 # the ends drawn ON TOP of the next part (the upper arm over the forearm at the elbow, the thigh over the
 # lower leg at the knee): their outline is taken off the end, so a straight limb shows no line across the
 # joint; the part underneath keeps its round, outlined end, which draws the joint's edge when it bends
@@ -1129,7 +1133,7 @@ def round_end(rgba, joint, end, over=False):
 # The disc takes the limb's own colour; the outline stays. Only the joint ends of the limb pieces are looked at, so a
 # grey sleeve, a bracer or a shoe's sole elsewhere is left alone.
 JOINT_ENDS = {"upper-arm": ("top", "bottom"), "forearm": ("top", "bottom"), "thigh": ("top", "bottom"),
-              "shin-front": ("top",), "shin-side": ("top",)}
+              "shin-front": ("top",), "shin-side": ("top",), "shin-back": ("top",)}
 JOINT_ZONE = 0.3          # how far into the piece an end reaches (of its height)
 JOINT_GREY_SPREAD = 0.10  # a disc pixel: its channels this close together (no colour) ...
 JOINT_GREY_LIGHT = 0.55   # ... and this light (0-1)
@@ -1969,7 +1973,8 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
             kb = J["thigh"]["bottom"]
             if flip:
                 kb = [2 * J["thigh"]["top"][0] - kb[0], kb[1]]
-            bones.append({"id": f"shin_{side}", "parent": f"thigh_{side}", "at": _r(kb), "piece": "shin-front", "pivot": _r(J["shin-front"]["top"]),
+            shin = SHIN_BACK if SHIN_BACK in parts and "top" in J.get(SHIN_BACK, {}) else "shin-front"
+            bones.append({"id": f"shin_{side}", "parent": f"thigh_{side}", "at": _r(kb), "piece": shin, "pivot": _r(J[shin]["top"]),
                           "rot": round(-out, 2), **({"mirror": True} if flip else {})})
         bones.append({"id": "torso", "parent": "pelvis", "at": _r(hb["waist"]), "piece": "torso-back", "pivot": _r(tbj["waist"])})
         bones.append({"id": "head", "parent": "torso", "at": _r(tbj["neck"]), "piece": "head-back", "pivot": _r(J["head-back"]["neck"])})

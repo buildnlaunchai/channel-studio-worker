@@ -192,7 +192,7 @@ class PartsSheetTest(unittest.TestCase):
         self.assertEqual(len(ps.PARTS), 43)
         # 44 + hub batch 5's optional extras (grip hand, coat, prop) + 4 Dec 2026's parts sheet B (14)
         self.assertEqual(len(ps.ALL_PARTS), 47 + len(ps.EXTRAS_PARTS))
-        self.assertEqual(len(ps.EXTRAS_PARTS), 14)
+        self.assertEqual(len(ps.EXTRAS_PARTS), 15)          # 7 Dec 2026: + the lower leg from behind
         self.assertEqual(len(ps.CORE_PARTS), 33)
         self.assertTrue(set(ps.CORE_PARTS) <= set(ps.PARTS))
         self.assertEqual([p for _r, row in ps.LAYOUT_V2 if _r == "mouths" for p in row], [f"mouth-{m}" for m in "abcdefghx"])
