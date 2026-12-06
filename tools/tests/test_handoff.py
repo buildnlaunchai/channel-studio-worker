@@ -331,9 +331,9 @@ class CraftGate(unittest.TestCase):
             w = Work(d)
             build = os.path.join(d, "build")
             os.makedirs(os.path.join(build, "stills"))
-            for n in ("brief.json", "sets.json", "shots.json"):
+            for n in ("brief.json", "sets.json", "shots.json", "scan.json"):
                 with open(os.path.join(build, n), "w") as f:
-                    json.dump({"scenes": [], "sets": [], "shots": []}, f)
+                    json.dump({"scenes": [], "sets": [], "shots": [], "ok": True, "empty": []}, f)
             write(os.path.join(build, "stills", "s1.png"), b"x")
             ok = {"ok": True, "problems": []}
             fake = FakeHub()
@@ -362,6 +362,27 @@ class CraftGate(unittest.TestCase):
                 res = w.finish(fake, craft=True)
             self.assertTrue(res["fix_first"])
             self.assertIn("the frame is empty", res["message"])
+            self.assertEqual(fake.finishes(), [])
+
+    def test_an_empty_stretch_in_the_scan_stops_the_hand_off(self):
+        """6 Dec 2026: the Bezos video's empty stretches sat between its one-still-per-shot storyboard."""
+        with tempfile.TemporaryDirectory() as d:
+            w = Work(d)
+            build = os.path.join(d, "build")
+            os.makedirs(os.path.join(build, "stills"))
+            write(os.path.join(build, "stills", "s1.png"), b"x")
+            for n in ("brief.json", "sets.json", "shots.json"):
+                with open(os.path.join(build, n), "w") as f:
+                    json.dump({}, f)
+            with open(os.path.join(build, "scan.json"), "w") as f:
+                json.dump({"ok": False, "empty": [{"start_s": 145.0, "end_s": 147.5, "shots": ["S9b"]}]}, f)
+            ok = {"ok": True, "problems": []}
+            fake = FakeHub()
+            with mock.patch("art_brief.check", return_value=ok), mock.patch("set_design.check", return_value=ok), \
+                    mock.patch("shot_check.check", return_value=ok):
+                res = w.finish(fake, craft=True)
+            self.assertTrue(res["fix_first"])
+            self.assertIn("scan: the frame is empty 145.0-147.5 s (shots S9b)", res["message"])
             self.assertEqual(fake.finishes(), [])
 
     def test_sfx_only_and_legacy_skip_it(self):

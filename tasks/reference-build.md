@@ -307,7 +307,13 @@ whole video in one run:
    › Shots shows each shot's still): `python3 tools/share_stills.py --episode
    work/episode.json --stills $W/review/pass1 --recipe $W/build/recipe.json`
    (the last pass's folder; one still per shot, a failed upload is only a
-   warning).
+   warning). **Then scan the whole timeline** (6 Dec 2026: one still per shot
+   missed six empty stretches between them): `python3 tools/stills_review.py
+   scan --project $W/project --composition <Comp> --out $W/review/scan
+   --recipe $W/build/recipe.json --build $W/build` (a small frame every
+   0.5 s, one browser). Exit 1 names each empty stretch and its shots: fix
+   those shots and scan again until it passes. The hand-off refuses an
+   empty stretch in `build/scan.json` (exit 3).
 4. **Finish through `tools/handoff.py finish`**, as Animation does today:
    write the recipe's shot list as `$W/shots-build.json`, then
    `python3 tools/handoff.py finish --episode work/episode.json --run $RUN
@@ -345,7 +351,15 @@ Guide turns subtitles on; and (contract 24) **speech present**: every
 spoken line's voice is in the final mix (`audio.speech_present`). Every other gate (question and promise times,
 beat gaps, labels, energy, plan adherence) is skipped. A failed safety gate
 is a technical problem: fix it **once** (a new render, `log_asset
-kind=render`), measure again. Then save the QC report (`schema: "ytch.qc/1"`,
+kind=render`), measure again. **Empty frames never fail a video** (6 Dec 2026: the Bezos video failed QC three times on them). In order:
+(1) the real fix, once: open the newest `Animation source:`, put the subject on screen through each empty stretch (the
+gate names the times; the shot's people, chart, document, map or object from its first frame to its last: no late
+entrance, no early exit, no gap between beats), re-render only those chunks, concat, mux, measure again;
+(2) whatever is still empty (or no time is left for (1)): `python3 tools/frame_check.py patch work/render.mp4 --out
+work/render-filled.mp4` (each stretch filled with the nearest frame that has content under a slow push; the sound is
+kept), `log_asset kind=render`, measure again, and add one review note per filled stretch ("Filled automatically:
+check this moment"). `render.empty_frames` is then ok: never `finish_stage ok=false` for empty frames.
+Then save the QC report (`schema: "ytch.qc/1"`,
 one check per safety gate, `bin/hub save_qc_report`), and `finish_stage
 ok=true` → Review. Still failing after the one fix → save the QC report anyway (every check,
 `ok: false` on the failing ones: the video page shows it as a checklist),
@@ -359,7 +373,8 @@ A feedback round from the new Review page (4 Dec 2026): run `python3 tools/revie
 `tasks/production-worker.md` › Revision rounds says (Use this / Make it look like this, voice line, text, timing, cut,
 scope, remember, pending screenshots, and "Show me the changed shots first" → `bin/hub stills_check_save` before the
 hand-off). The hand-off's craft gate (brief, sets, shots with stills: no empty frame, no bad text) applies to every
-Build, the first one included; QC's `render.empty_frames` gate checks the render.
+Build, the first one included, with the whole-timeline scan (`build/scan.json`); QC's `render.empty_frames` gate
+checks the render and fills what is left (never a failed QC for it).
 
 **A big round is never a reason to fail, and neither is a kit missing from this repo** (5 Dec 2026: the Bezos
 video's round 2, a full restyle and about 40 shot changes, failed with "too large for one automatic run, and the
