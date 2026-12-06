@@ -12,7 +12,7 @@ $W/run.json so every step needs only the sample id.
     python3 tools/sample_run.py review <sample> --project <dir> [--pass 1]          # Best: full-size stills + contact sheet
     python3 tools/sample_run.py render <sample> --project <dir> [--vertical]        # bundle -> your Mac/PC or the cloud
     python3 tools/sample_run.py check <sample>                       # the safety gates and the speech check
-    python3 tools/sample_run.py save <sample> --title "…" --summary "…"             # upload, timings, sample_save, finish
+    python3 tools/sample_run.py save <sample> --title "…" --summary "…" [--lessons $W/lessons.json]   # upload, timings, sample_save, finish
     python3 tools/sample_run.py fail <sample> --error "…" --suggestion "…"          # sample_fail, finish
     python3 tools/sample_run.py stop <sample> --at <step>            # a person cancelled / a newer run took over
 
@@ -24,7 +24,12 @@ Exit codes (every subcommand):
     4  the step needs you (printed: e.g. voices to design, a script problem to fix); fix it and run the step again
     5  the sample cannot be made -> `fail` with the printed error and suggestion
     1  this tool broke (a bug or a missing file): read the message
-The quality option: draft = Fast (720p, about 5 minutes), best = Best (1080p, about 20 minutes, two
+6 Dec 2026 (Hub 063): a sample is about 60 s. A NEW VERSION of a sample (claim sample.revision: the version the person
+reviewed and their comments) unpacks that version's source into $W/previous/ and draws each marked comment on its frame
+($W/marks/c<N>.png); render keeps this version's source and save sends it (qc.source_url) with what you learned from
+the comments ($W/lessons.json: [{"area": "look|shots|sound|voice|text|pacing|story", "text": "…"}] -> qc.lessons).
+
+The quality option: draft = Fast (720p, about 10 minutes), best = Best (1080p, about 35 minutes, two
 still-review passes before the render; tools/stills_review.py), final = 1080p without the review.
 """
 import argparse
@@ -176,6 +181,9 @@ class Runner:
             self.log(f"character_style_get: {e}")
         with open(self.path("character_style.json"), "w", encoding="utf-8") as fh:
             json.dump(style, fh, indent=1)
+        rev = self._revision(s.get("revision"))
+        if rev:
+            st["revision"] = {"version": rev["version"], "from_version": rev["from_version"], "comments": len(rev["comments"])}
         import toolchain
         import depth_look
         st["can_3d"] = toolchain.can_3d(claim)
@@ -197,6 +205,7 @@ class Runner:
                                     "= the accepted sheet's drawing code; reuse its body-part groups as your model). New people, same style."
                                     if isinstance(style, dict) and style.get("spec") else
                                     "No Character style for this channel: design the people from the Guide's Look and the story."),
+                **({"revision": rev} if rev else {}),
                 "review_passes": BEST_PASSES if st["quality"] == "best" else FAST_PASSES,
                 "checks": "Before render: `python3 tools/shot_check.py $W/build/shots.json --stills <review dir>` must pass "
                           "(CLAUDE.md › Snowy Studio, 3 Dec 2026: shot sizes, the main person up close, people facing who "
@@ -204,6 +213,55 @@ class Runner:
                 "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"), "character_style": self.path("character_style.json"),
                           "characters": self.path("characters.json"), "script": self.path("script.md"),
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
+
+    def _revision(self, revision):
+        """063: a new version of a sample. Writes $W/revision.json (the comments), unpacks the reviewed version's source
+        into $W/previous/ (when it was kept) and draws each marked comment on its frame ($W/marks/c<N>.png). Never fails:
+        a missing source means you build the scenes again from its script and summary."""
+        if not isinstance(revision, dict):
+            return None
+        comments = revision.get("comments") or []
+        out = {"version": revision.get("version"), "from_version": revision.get("from_version"),
+               "from_url": revision.get("from_url"), "keep_script": revision.get("keep_script", True),
+               "from_script": self.path("previous_script.md"), "comments": [], "previous": None, "warnings": []}
+        with open(self.path("previous_script.md"), "w", encoding="utf-8") as fh:
+            fh.write(revision.get("from_script") or "")
+        src = revision.get("from_source_url")
+        if src:
+            tgz = self.path("previous.tgz")
+            r = self.run_fn(["curl", "-sfL", "-o", tgz, src], capture_output=True, text=True)
+            if getattr(r, "returncode", 1) == 0 and os.path.exists(tgz):
+                os.makedirs(self.path("previous"), exist_ok=True)
+                t = self.run_fn(["tar", "-xzf", tgz, "-C", self.path("previous")], capture_output=True, text=True)
+                if getattr(t, "returncode", 1) == 0:
+                    out["previous"] = self.path("previous")
+            if not out["previous"]:
+                out["warnings"].append("the reviewed version's source could not be fetched: build its scenes again from its script")
+        else:
+            out["warnings"].append("the reviewed version kept no source (an older sample): build its scenes again from its script")
+        import review_media
+        os.makedirs(self.path("marks"), exist_ok=True)
+        for n, c in enumerate(comments, 1):
+            a = c.get("annotation") or {}
+            item = {"n": n, "at_s": c.get("at_seconds"), "end_s": c.get("end_seconds"), "kind": (c.get("details") or {}).get("kind"),
+                    "body": c.get("body"), "files": (c.get("details") or {}).get("files") or [], "scope": (c.get("details") or {}).get("scope")}
+            box = a.get("rect") if isinstance(a.get("rect"), dict) else None
+            point = {"x": a["x"], "y": a["y"]} if not box and isinstance(a.get("x"), (int, float)) and isinstance(a.get("y"), (int, float)) else None
+            if (box or point) and out["from_url"] and c.get("at_seconds") is not None:
+                try:
+                    raw = review_media.grab_frame(out["from_url"], float(c["at_seconds"]), self.path("marks", f"raw{n}.png"))
+                    item["marked_frame"] = review_media.draw_mark(raw, self.path("marks", f"c{n}.png"), box=box, point=point, label=f"#{n}")
+                except Exception as e:  # noqa: BLE001 - only a warning: the words still say what to change
+                    out["warnings"].append(f"comment #{n}: its frame could not be drawn ({e})")
+            out["comments"].append(item)
+        with open(self.path("revision.json"), "w", encoding="utf-8") as fh:
+            json.dump(out, fh, indent=1)
+        out["file"] = self.path("revision.json")
+        out["do"] = ("A NEW VERSION (tasks/studio-sample.md › A new version): start from $W/previous/ (the reviewed version's "
+                     "project), change ONLY what each comment asks (look at $W/marks/c<N>.png first), keep the script unless a "
+                     "comment asks to change words, then review, render and save with $W/lessons.json (what the comments "
+                     "teach for every later video).")
+        return out
 
     def _places(self, channel, options=None):
         """3 Dec 2026: how this sample makes its sets. Nothing is kept or reused from other samples or videos; Claude
@@ -430,6 +488,7 @@ class Runner:
         if not st.get("silent"):
             cmd += ["--audio", self.path("master.wav")]
         self.sh(cmd, what="bundle")
+        self._keep_source(project)
         r = self.run_fn(py("render_job.py", "create", "--bundle", self.path("bundle.tgz"), *self.tool_flags(st),
                            "--channel", st["channel"], "--guide-version", st["guide_version"], "--json", self.path("job.json"),
                            "--stats", self.path("stats", "upload.json")), capture_output=True, text=True)
@@ -488,6 +547,33 @@ class Runner:
         return {"where": "cloud", "moved": moved, "mp4": self.path("sample.mp4")}
 
     # ---- check
+    def _keep_source(self, project):
+        """063: this version's project (without node_modules and build output), so the next version starts from it."""
+        tgz = self.path("source.tgz")
+        r = self.run_fn(["tar", "-czf", tgz, "--exclude=node_modules", "--exclude=.cache", "--exclude=out", "--exclude=build",
+                         "--exclude=dist", "--exclude=*.mp4", "--exclude=*.wav", "-C", project, "."], capture_output=True, text=True)
+        st = self.state()
+        if getattr(r, "returncode", 1) == 0 and os.path.exists(tgz) and os.path.getsize(tgz) < 200 * 1024 * 1024:
+            st["source_tgz"] = tgz
+        else:
+            self.log("the project source could not be kept: the next version builds its scenes again")
+            st.pop("source_tgz", None)
+        self.save_state(st)
+
+    def _send_source(self, st):
+        """Upload the kept source (kind=sample) -> its URL, or None (only a warning)."""
+        tgz = st.get("source_tgz")
+        if not tgz or not os.path.exists(tgz):
+            return None
+        try:
+            up = self.hub_fn("upload_url", {"file_name": f"smp-{self.sample}-source.tgz", "kind": "sample", "channel_id": st["channel"]})
+            r = self.run_fn(["curl", "-sf", "-X", "PUT", "-H", f"Content-Type: {up['contentType']}", "--upload-file", tgz, up["signedUrl"]],
+                            capture_output=True, text=True)
+            return up.get("publicUrl") if getattr(r, "returncode", 1) == 0 else None
+        except Exception as e:  # noqa: BLE001
+            self.log(f"the source was not kept: {e}")
+            return None
+
     def check(self):
         st = self.state()
         self.progress("checking")
@@ -525,7 +611,7 @@ class Runner:
         return {"ok": True, "speech": speech, "seconds": rep.get("duration_s")}
 
     # ---- save / fail / stop
-    def save(self, title, summary, script_text=None):
+    def save(self, title, summary, script_text=None, lessons_path=None):
         st = self.state()
         self.progress("uploading")
         if st.get("where") == "agent" and st.get("output_key"):
@@ -538,7 +624,13 @@ class Runner:
         self.sh(py("sample_timings.py", "collect", self.path("stats"), "--json", self.path("timings.json")), what="timings")
         self.progress("uploading", part=1, detail="Saving")
         rep = _load(self.path("safety.json")) or {}
-        qc = rep.get("speech") or ({"narration": "none"} if st["voice_mode"] == "none" else {})
+        qc = dict(rep.get("speech") or ({"narration": "none"} if st["voice_mode"] == "none" else {}))
+        src = self._send_source(st)
+        if src:
+            qc["source_url"] = src
+        lessons = _lessons(lessons_path or self.path("lessons.json"))
+        if lessons:
+            qc["lessons"] = lessons
         if script_text is None:
             p = self.path("script.md")
             script_text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
@@ -592,6 +684,23 @@ def _load(p):
             return json.load(fh)
     except (OSError, ValueError):
         return None
+
+
+def _lessons(path):
+    """$W/lessons.json -> [{area, text}] (at most 20, each 1–300 characters); a missing or bad file -> []."""
+    data = _load(path)
+    if isinstance(data, dict):
+        data = data.get("lessons")
+    out = []
+    for x in data if isinstance(data, list) else []:
+        if isinstance(x, str):
+            x = {"area": "other", "text": x}
+        if not isinstance(x, dict):
+            continue
+        t = " ".join(str(x.get("text") or "").split())
+        if 1 <= len(t) <= 300:
+            out.append({"area": str(x.get("area") or "other").strip().lower()[:20] or "other", "text": t})
+    return out[:20]
 
 
 def _vo_length(timeline):
@@ -657,6 +766,7 @@ def main(argv=None, runner=None):
     p.add_argument("sample")
     p.add_argument("--title", required=True)
     p.add_argument("--summary", required=True)
+    p.add_argument("--lessons", help="what the comments taught ([{area, text}]; default $W/lessons.json)")
     p = sub.add_parser("fail")
     p.add_argument("sample")
     p.add_argument("--error", required=True)
@@ -683,7 +793,7 @@ def main(argv=None, runner=None):
         elif a.cmd == "check":
             out = r.check()
         elif a.cmd == "save":
-            out = r.save(a.title, a.summary)
+            out = r.save(a.title, a.summary, lessons_path=a.lessons)
         elif a.cmd == "fail":
             out = r.fail(a.error, a.suggestion)
         else:

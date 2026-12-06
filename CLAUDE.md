@@ -161,6 +161,20 @@ the stills again, then render.
   build-up** unless the look has `copy_pacing` on. Measured pacing is kept
   only as "Reference pacing (not a rule)".
 
+## Snowy Studio, 6 Dec 2026: samples are reviewed, and one is the golden sample (Hub 063)
+
+- A Studio sample is about **60 s** (45–70 s). A person reviews it on a Review page like a video's (the six kinds,
+  points and boxes on the frame) and asks for the next version: `sample_claim` then answers `sample.revision` (the
+  version reviewed, its comments, its project as `$W/previous/`): change only what the comments ask, keep the script
+  unless a comment asks for new words, and save what the comments teach as `$W/lessons.json`
+  (`tasks/studio-sample.md` › 1a).
+- An owner or an admin approves one version as the **golden sample**: the Guide's `golden` section then has `from:
+  "sample"` (`sample_id`, `video_url`, `script`, `summary`, `recipe.lessons`) and the ticked lessons are in Learned.
+  Every later sample, reference video and video reads it in the Guide snapshot: **watch the golden sample and match
+  its look, shot style, pacing and sound** (the Guide's own rules and a person's notes still win; a newer Guide
+  version wins over an older golden sample). A golden recipe with `from: "sample"` has no shot list: it is a target
+  to match, never a recipe to copy shot by shot.
+
 ## Reference Studio (contract 21)
 
 A channel can be trained in its **Studio** (a chat with Claude and a living

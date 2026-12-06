@@ -16,7 +16,7 @@ online, and the cloud renders from the SAME prepared bundle when it is not
 
 bundle — `npx remotion bundle <entry> --out-dir <tmp>/site` in the project
   (the kit or the sample's project), then bundle.tgz with render.json
-  (`schema: "ytch.render/1"`: composition, fps, the frames of the 18–32 s
+  (`schema: "ytch.render/1"`: composition, fps, the frames of the 18–70 s
   window only, 1920×1080 composition (1080×1920 vertical) rendered at
   1280×720 for draft (Fast, scale 0.6667) or 1920×1080 for final and best (Best: crf 16, 20M), codec h264,
   webgl when the project imports three.js (tools/toolchain.py uses-3d),
@@ -100,8 +100,8 @@ def render_spec(composition, frames, fps=30, quality="draft", vertical=False, au
     ow, oh = (round(w * q["scale"] / 2) * 2, round(h * q["scale"] / 2) * 2)
     lo, hi = frames
     seconds = (hi - lo + 1) / fps
-    if not 18 <= seconds <= 32.5:
-        raise ValueError(f"the window is {seconds:.1f} s; a sample renders 18–32 s")
+    if not 18 <= seconds <= 70.5:      # 6 Dec 2026 (Hub 063): a Studio sample is about 60 s (18–70 s)
+        raise ValueError(f"the window is {seconds:.1f} s; a sample renders 18–70 s")
     return {"schema": SCHEMA, "composition": composition, "site": "site", "fps": fps, "frames": [lo, hi],
             "width": w, "height": h, "scale": q["scale"], "out_width": ow, "out_height": oh, "quality": quality,
             "codec": "h264", "crf": q["crf"], "video_bitrate": q["video_bitrate"], "audio": "audio.wav" if audio else None,

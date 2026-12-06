@@ -65,8 +65,9 @@ class Spec(unittest.TestCase):
 
     def test_only_the_window_is_rendered(self):
         self.assertEqual(rj.parse_frames("0-899"), [0, 899])
+        self.assertEqual(rj.render_spec("Sample", [0, 1799], 30)["frames"], [0, 1799])   # 60 s: a sample (Hub 063)
         with self.assertRaises(ValueError):
-            rj.render_spec("Sample", [0, 1799], 30)                  # 60 s: not a sample
+            rj.render_spec("Sample", [0, 2699], 30)                  # 90 s: not a sample
         with self.assertRaises(ValueError):
             rj.parse_frames("900-10")
 

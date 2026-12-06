@@ -22,7 +22,10 @@ per-chapter animation: the whole video is built in **one** build run.
   follows the channel kit's default.
 - Then the Guide's **rules**, the **lessons learned** (`learned`, with this
   video's own `this_video` ones), the **basics** and **style**, and the
-  **golden recipe** when there is one (aim for it).
+  **golden recipe** when there is one (aim for it). A golden section with
+  `from: "sample"` (Hub 063) is the channel's approved golden sample: watch
+  its `video_url` and match its look, shot style, pacing and sound (it has
+  no shot list to copy; its lessons are already in Learned).
 - Who wins: the safety rules (`CLAUDE.md`), then a person's notes and review
   comments on this video, then the Guide's rules and lessons, then the
   owners' techniques, then the golden recipe, then the kit.

@@ -6,19 +6,19 @@ checks it; `tasks/style-analyze.md` routes here). Read `CLAUDE.md` and
 **`docs/ART_DIRECTION.md`** first. The contract is `docs/WORKER_CONTRACT.md`
 §3.14–3.15 (you rarely need it: the plumbing is in `tools/sample_run.py`).
 
-**What you make:** a **~30 s test clip** (18–32 s, aim for 30) of **one pinned
+**What you make:** a **~1 minute test clip** (45–70 s, aim for 60; 6 Dec 2026, Hub 063) of **one pinned
 Guide version**: the opening of a video this channel would really make, as
 good as you can make it. It belongs to no idea and no episode, needs no
 Channel DNA, and moves nothing in Ideas or the Flow.
 
 **Two speeds** (the person picks; `quality` in the brief):
 
-- **Fast** (`draft`, 720p, about 5–10 minutes): build with care and look at your frames ONCE (`review --pass 1`,
+- **Fast** (`draft`, 720p, about 10 minutes): build with care and look at your frames ONCE (`review --pass 1`,
   then `tools/shot_check.py`; 3 Dec 2026). **Fast means reuse**: with a
   look pack (`same_look`, `changed`, `starter`) use its characters, sets and components as they are and write only
   the scenes (3–5 shots), no new components unless a part of the look changed or the story truly needs one
   thing the pack does not have. Never rebuild what the pack has.
-- **Best** (`best`, 1080p, about 20 minutes): build, then **look at your
+- **Best** (`best`, 1080p, about 35 minutes): build, then **look at your
   frames twice** and fix them before rendering (section 4).
 - (`final` = 1080p without the review: older samples.)
 
@@ -80,6 +80,34 @@ for this sample only, never committed.
 **Never pick a Voice Library (shared) voice**, and never a voice the options
 did not name.
 
+**The golden sample** (Hub 063): when the Guide's golden section has `from: "sample"`, that approved sample is the
+channel's target: watch it (`video_url`; `tools/stills_review.py frames` on the URL, or a contact sheet) and match its
+look, shot style, pacing and sound in this sample, unless the Guide changed since it (newer rules win). Its lessons
+are already in the Guide's Learned.
+
+## 1a. A new version (Hub 063: `revision` in the brief)
+
+The person reviewed an earlier version of this sample on its Review page and asked for the next one. The brief's
+`revision` holds the version reviewed (`from_version`, `from_url`), its script (`from_script`), every comment
+(`comments`: time or range, kind, words, files, `marked_frame` = `$W/marks/c<N>.png` with the person's point or box
+drawn on the reviewed frame) and `previous` = `$W/previous/` (that version's project, unpacked) when it was kept.
+
+- **Start from `$W/previous/`** (copy it to your project folder; the look pack still applies to the kit). With no
+  `previous` (an older sample), build the scenes again from `from_script` and the reviewed video's frames.
+- **LOOK at every marked frame first**, then change **only what the comments ask**; everything else stays as it was.
+  The six kinds mean what they mean on a video's Review page (`tasks/production-worker.md` › Six kinds): Change this
+  shot, Match this look (a file = reference only), Sound effects, Music, Voice line, Cut this part. A comment scoped
+  to the whole sample applies everywhere.
+- **The script stays** (`keep_script`), word for word, unless a comment asks to change words (a Voice line or a
+  Change this shot that names the words). Reuse the voice lines: `voice` finds them in the cache.
+- Review, render and check as usual; the summary says what each comment changed ("#2 the calculator is now the hero
+  of 0:20–0:24").
+- **Write `$W/lessons.json`** before `save`: what these comments teach for EVERY later video of this channel, as
+  general rules, 1–6 items: `[{"area": "look|shots|sound|voice|text|pacing|story", "text": "Every object is its own
+  torn paper piece with a 6–10 px rim"}]`. Not a list of the fixes ("make the calculator bigger at 0:20" is a fix;
+  "one hero object fills at least a third of the frame" is a lesson). They go into the Guide only when a person
+  approves a golden sample. A first version with no comments writes none.
+
 ## 1b. The look pack (do this before anything else is built)
 
 ```bash
@@ -93,7 +121,7 @@ characters, sets and components are ready: write only the sample's scenes in `$W
 below) with everything reusable in the kit and the sample's scenes in `src/this-video/`. While `voice` runs
 (it can run in the background: it takes 1–4 minutes), design the shots and build what the pack is missing.
 
-## 2. The story: the 30 s script
+## 2. The story: the 1 minute script
 
 `python3 tools/sample_run.py step $SAMPLE writing_script`
 
@@ -112,20 +140,20 @@ below) with everything reusable in the kit and the sample's scenes in `src/this-
 - **Sets** (3 Dec 2026): every set is designed for this sample (Set design, section 4); nothing is reused from
   other samples or videos. The sample's own `options.set_maker` (not `channel`) is an admin's test of a paid set
   maker: make its sets with that maker (at most 3 places); otherwise you draw every set in code.
-- Write **only the first ~30 s**: the hook and its first beat, as the video
+- Write **only the first ~60 s**: the hook and its first two or three beats, as the video
   would really open, in American English. Hook timings from the hook owner
   (first line by `first_voice_s`, the hook ending by about `hook_end_s`), line
   lengths from the pacing owner. Make it something worth watching: a
   question, a surprise, a concrete image in the first sentence.
 - **By voice mode** (write `$W/script.md`):
   - `cast`: a short `## Cast` list, then `L001 NAME: …` lines **from the cast
-    only**, about 70–80 spoken words in all;
+    only**, about 140–160 spoken words in all;
   - `voice`: one narrator — add `{"key": "narrator", "name": "Narrator",
     "voice": {"voice_id": "<options.voice.voice_id>", "name": "<its name>",
     "source": "sample"}}` to `snapshot.cast` in **your local** `$W/claim.json`
     only (never `cast_set_voice` for it); every line `L001 NARRATOR: …`;
   - `none`: no spoken lines; the visual beats instead, one per line:
-    `[visual only] S1 0–6 s: …`, 5–8 beats with the on-screen text each shows.
+    `[visual only] S1 0–6 s: …`, 10–14 beats with the on-screen text each shows.
 
 **The places** (hub batch 1): when the channel has backgrounds
 (`python3 tools/backgrounds.py fetch <channel_id> --out $W/locations.json
@@ -279,6 +307,9 @@ and anything in the Guide you could **not** follow:
 ```bash
 python3 tools/sample_run.py save $SAMPLE --title "<the idea or your title>" --summary "<2–4 sentences>"
 ```
+
+`save` also keeps this version's project (taken at `render`) so the next version can start from it, and sends
+`$W/lessons.json` when you wrote one (a new version).
 
 ## 5b. Keep the look
 

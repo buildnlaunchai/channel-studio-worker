@@ -89,3 +89,41 @@ class TiledSampleTest(unittest.TestCase):
         out = r.render("proj")
         self.assertEqual(out["where"], "agent")
         self.assertFalse(any("render-here" in c for c in cmds))
+
+
+class RevisionTest(unittest.TestCase):
+    """6 Dec 2026 (Hub 063): a new version of a sample starts from the reviewed version, with its comments and marks."""
+
+    def test_the_revision_brief_and_the_lessons(self):
+        import json, tempfile, types
+        from unittest import mock
+        import sample_run, review_media
+        root = tempfile.mkdtemp()
+        cmds = []
+
+        def run(cmd, **kw):
+            cmds.append(cmd)
+            if cmd[0] == "curl" and "-o" in cmd:
+                open(cmd[cmd.index("-o") + 1], "wb").write(b"x")
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+        r = sample_run.Runner("s2", root=root, run=run, hub=lambda t, a: {}, log=lambda m: None)
+        os.makedirs(r.path(), exist_ok=True)
+        rev = {"version": 2, "from_version": 1, "from_url": "https://pub/s1.mp4", "from_script": "Narrator: hi.",
+               "from_source_url": "https://pub/s1-source.tgz", "keep_script": True,
+               "comments": [{"at_seconds": 7, "body": "Paper edges thicker", "annotation": {"rect": {"x1": 10, "y1": 10, "x2": 40, "y2": 40}},
+                             "details": {"kind": "match_look"}},
+                            {"at_seconds": 20, "end_seconds": 24, "body": "Calculator bigger", "details": {"kind": "change_shot"}}]}
+        with mock.patch.object(review_media, "grab_frame", side_effect=lambda src, at, dst: dst), \
+                mock.patch.object(review_media, "draw_mark", side_effect=lambda raw, dst, **k: dst):
+            out = r._revision(rev)
+        self.assertEqual(out["previous"], r.path("previous"))
+        self.assertEqual([c["kind"] for c in out["comments"]], ["match_look", "change_shot"])
+        self.assertTrue(out["comments"][0]["marked_frame"].endswith("c1.png"))
+        self.assertNotIn("marked_frame", out["comments"][1])               # no mark on the frame: words only
+        self.assertTrue(os.path.exists(r.path("revision.json")))
+        self.assertIsNone(r._revision(None))
+        with open(r.path("lessons.json"), "w") as fh:
+            json.dump([{"area": "Look", "text": "Every object its own torn paper piece"}, "One hero object per shot", {"text": ""}], fh)
+        self.assertEqual(sample_run._lessons(r.path("lessons.json")),
+                         [{"area": "look", "text": "Every object its own torn paper piece"}, {"area": "other", "text": "One hero object per shot"}])
+        self.assertEqual(sample_run._lessons(r.path("missing.json")), [])
