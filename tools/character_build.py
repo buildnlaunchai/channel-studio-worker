@@ -988,13 +988,33 @@ def location_job(b, build_id, claim_id, tag, work, hub_fn, step, log, t0):
     return {"status": "preview", "still": os.path.join(folder, "still.png"), "result": result}
 
 
+def reuse_claim(work, build_id):
+    """6 Dec 2026: the task claims the build first (work/character-<id>/claim.json) and a second claim is refused
+    ("claimed twice"): the job reuses that claim instead of claiming again."""
+    try:
+        with open(os.path.join(work, "claim.json"), encoding="utf-8") as fh:
+            c = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if isinstance(c, dict) and c.get("claim_id") and str((c.get("build") or {}).get("id") or build_id) == str(build_id):
+        return c
+    return None
+
+
 def job(build_id, design_path=None, work=None, hub_fn=None, log=print, changes_path=None):
     """One Hub build: claim it, build from its source, render the still preview, upload, save (or fail with a reason).
     `changes_path`: what Claude decided from the person's note (build.fixes.note; tools/build_notes.py)."""
     hub_fn = hub_fn or hub
     work = work or os.path.join(rl.ROOT, "work", f"character-{build_id}")
     os.makedirs(work, exist_ok=True)
-    claim = hub_fn("character_build_claim", {"build_id": build_id})
+    claim = reuse_claim(work, build_id)
+    if claim is None:
+        claim = hub_fn("character_build_claim", {"build_id": build_id})
+        try:
+            with open(os.path.join(work, "claim.json"), "w", encoding="utf-8") as fh:
+                json.dump(claim, fh)
+        except OSError:
+            pass
     b, claim_id = claim["build"], claim["claim_id"]
     tag = claim_tag(claim_id)
     t0 = time.monotonic()
