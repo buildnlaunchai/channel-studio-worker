@@ -116,6 +116,18 @@ class Cut(unittest.TestCase):
         self.assertAlmostEqual(k, 1.5, delta=0.08)
         self.assertEqual([p for p in ps.pack_check(sheet_a(), fit) if "the size of" in p], [])
 
+    def test_a_sheet_b_drawn_bigger_by_different_amounts_is_fitted_part_by_part(self):
+        # Dr. Fatima (7 Dec 2026): head-back 135 %, torso-back 123 %, hips-back 158 %, profile 143 %, hands bigger too
+        b = ps.cut_extras(ps.read_sheet(stand_in_b(tempfile.mktemp(suffix=".png"))))[0]
+        k = {"head-back": 1.35, "torso-back": 1.23, "hips-back": 1.58, "head-profile": 1.43, "face-profile": 1.43,
+             "shin-back": 1.3, "thigh-sit": 1.4}
+        big = {p: ps._resize(v, k.get(p, 1.38)) for p, v in b.items()}
+        self.assertTrue(any("the size of" in p for p in ps.pack_check(sheet_a(), big)))
+        fit, scale = ps.pack_fit(sheet_a(), big)
+        self.assertGreater(scale, 1.2)
+        self.assertEqual([p for p in ps.pack_check(sheet_a(), fit) if "the size of" in p], [])
+        self.assertIn("never enlarge the parts", ps.extras_prompt("Rico"))
+
     def test_parts_at_different_scales_are_not_scaled(self):
         b = ps.cut_extras(ps.read_sheet(stand_in_b(tempfile.mktemp(suffix=".png"))))[0]
         mixed = dict(b, **{"head-back": ps._resize(b["head-back"], 2.0)})

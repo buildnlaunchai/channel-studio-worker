@@ -243,6 +243,7 @@ EXTRAS_PROMPT = """Create a SECOND CHARACTER PARTS SHEET (the extras) for the sa
 
 Character: {who}
 Match the attached pictures EXACTLY (the model sheet and the first parts sheet): the same character, the same style, colors and outline weight, and the SAME SCALE as the parts on the first parts sheet (a hand here is the size of a hand there). Nothing new about the character: only new views and new hands.
+SIZE (important, the parts are fitted onto the first sheet's parts): draw every part at EXACTLY the size it has on the first parts sheet, never bigger: the back of the head exactly as tall as the front head there, the back of the torso exactly as wide as the front torso there, the back of the hips as wide as the hips there, the lower leg from behind as long as the lower leg there, the profile head as tall as the three-quarter head there, each hand the size of a hand there. This sheet has fewer parts, so the rows will NOT fill the canvas: leave the extra space plain white and never enlarge the parts to fill it.
 
 Canvas: portrait (1024 x 1536). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.
 SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part. Spread each row evenly across the whole width of the canvas, and keep every row on its own line.
@@ -1015,16 +1016,42 @@ def pack_scale(sheet_a, sheet_b):
     if len(rs) < 2:
         return 1.0, False
     k = float(np.median(rs))
-    return k, max(rs) / min(rs) <= 1.25
+    # 7 Dec 2026: ChatGPT draws sheet B's few big parts bigger to fill the rows, and not all by the same amount (Dr.
+    # Fatima: 123 % to 158 %); one drawn at a really different scale (half, twice) still means another sheet
+    return k, max(rs) / min(rs) <= PACK_AGREE
+
+
+PACK_AGREE = 1.6
+
+
+def _pack_ratio(sheet_a, sheet_b, b, a, how):
+    (bw, bh), (aw, ah) = _size(sheet_b[b]), _size(sheet_a[a])
+    if not (aw and ah and bw and bh):
+        return None
+    return (bh / float(ah)) if how == "h" else (bw / float(aw))
 
 
 def pack_fit(sheet_a, sheet_b):
-    """Sheet B brought to sheet A's scale when its parts agree on one scale (more than 5 % off): -> (sheet_b, k)
-    with k the scale it was drawn at (1.0 = left as it was)."""
+    """Sheet B brought to sheet A's scale when its parts agree on about one scale: -> (sheet_b, k) with k the scale it
+    was drawn at (1.0 = left as it was). Each body part with a partner on sheet A (the back of the head, the back,
+    the hips, the lower leg from behind, the profile, the seated thigh) is brought to its partner's own size; the
+    hands, which have none, by the sheet's middle scale."""
     k, agree = pack_scale(sheet_a, sheet_b)
-    if not agree or abs(k - 1.0) <= 0.05:
+    if not agree:
         return sheet_b, 1.0
-    return {p: _resize(v, 1.0 / k) for p, v in sheet_b.items()}, round(k, 3)
+    own = {}
+    for b, a, how, _tol in PACK_PAIRS:
+        if how != "area" and b in sheet_b and a in sheet_a:
+            r = _pack_ratio(sheet_a, sheet_b, b, a, how)
+            if r and abs(r - 1.0) > 0.03:
+                own[b] = r
+    if not own and abs(k - 1.0) <= 0.05:
+        return sheet_b, 1.0
+    out = {}
+    for p, v in sheet_b.items():
+        r = own.get(p, k if abs(k - 1.0) > 0.05 else 1.0)
+        out[p] = _resize(v, 1.0 / r) if abs(r - 1.0) > 1e-3 else v
+    return out, round(k, 3)
 
 
 def pack_check(sheet_a, sheet_b):
