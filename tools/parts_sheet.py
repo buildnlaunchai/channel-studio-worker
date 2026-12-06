@@ -94,15 +94,18 @@ MAX_EXTRAS = 4
 # around), parts sheet A (PROMPT, above) and parts sheet B (EXTRAS_PROMPT: the back, the profile, more hands, a seated
 # thigh), each drawn with the ones before attached, so nothing is drawn weeks later from memory and comes out different.
 LAYOUT_EXTRAS = (
-    ("back", ("head-back", "torso-back", "hips-back")),
+    ("back", ("head-back", "torso-back", "hips-back", "shin-back")),
     ("profile", ("head-profile", "face-profile")),
     ("hands-side", ("hand-side-relaxed", "hand-side-open", "hand-side-grip", "hand-side-pinch")),
     ("hands-more", ("hand-thumbs-up", "hand-ok", "hand-peace", "hand-stop")),
     ("sitting", ("thigh-sit",)),
 )
 EXTRAS_PARTS = tuple(p for _row, ps in LAYOUT_EXTRAS for p in ps)
+# a sheet B made before 7 Dec 2026 has no lower leg from behind in its back row: cut with this one (the back view
+# then shows the front lower leg, its laces and toe, as before)
+LAYOUT_EXTRAS_V1 = (("back", ("head-back", "torso-back", "hips-back")),) + LAYOUT_EXTRAS[1:]
 EXTRAS_ROW_WORDS = {
-    "back": "row 1 (back view): head from the back, torso from the back, hips from the back",
+    "back": "row 1 (back view): head from the back, torso from the back, hips from the back, a lower leg from the back",
     "profile": "row 2 (profile): the head in side view without a face, the same with its face",
     "hands-side": "row 3 (hands from the side): relaxed, open, empty grip, pinch",
     "hands-more": "row 4 (more hands): thumbs up, OK, peace, palm out",
@@ -142,6 +145,7 @@ PART_WORDS = {
     "head-back": "the head seen from the BACK (hair, ears, no face), down to the jaw line, no neck",
     "torso-back": "the torso seen from the BACK, shoulders to waist, with the back of the neck and the collar, NO SLEEVES on the torso: it ends at the shoulder seam with a smooth rounded armhole (the sleeves are drawn ONLY on the upper arms), no head, no arms, no legs",
     "hips-back": "the hips seen from the BACK, a short piece from the waistband to just below the seat",
+    "shin-back": "one lower leg with its shoe seen from the BACK (the HEEL of the shoe toward the camera, no laces and no toe showing), the knee end ROUND, the same size as the front lower leg",
     "head-profile": "the head in SIDE VIEW (profile) facing RIGHT, down to the chin, no neck, with NO eyes, NO eyebrows and NO mouth (keep the nose and the ear)",
     "face-profile": "the same profile head WITH its neutral face (one eye, one eyebrow, closed mouth)",
     "hand-side-relaxed": "a relaxed hand seen from the SIDE, the wrist at the top",
@@ -245,7 +249,7 @@ SPACING (important, the sheet is cut apart by a program): leave a clear gap of p
 JOINTS: every end that meets another part is drawn ROUND and in the limb's own clothing (never a grey or white disc, never bare skin unless the character wears no sleeve or trouser there); each hand's wrist is round at the top.
 Five rows, each read left to right:
 
-Row 1, BACK VIEW (3 parts): 1) """ + "{head_back}" + """; 2) {torso_back}; 3) {hips_back}.
+Row 1, BACK VIEW (4 parts): 1) """ + "{head_back}" + """; 2) {torso_back}; 3) {hips_back}; 4) {shin_back}.
 Row 2, PROFILE (2 parts): 1) {head_profile}; 2) {face_profile}.
 Row 3, HANDS FROM THE SIDE (4 parts): 1) {hand_side_relaxed}; 2) {hand_side_open}; 3) {hand_side_grip}; 4) {hand_side_pinch}.
 Row 4, MORE HANDS (4 parts), each the character's RIGHT hand drawn HANGING like the hands on the first sheet: the wrist at the TOP and the fingers (and the thumb) pointing DOWN, the rig turns them the right way up; the OK, peace and palm-out hands show the PALM with the THUMB on the LEFT side of the picture: 1) {hand_thumbs_up}; 2) {hand_ok}; 3) {hand_peace}; 4) {hand_stop}.
@@ -935,7 +939,13 @@ def cut_sheet(rgb, layout=None, words=None):
 
 def cut_extras(rgb):
     """Parts sheet B (the pack's extras, LAYOUT_EXTRAS) -> ({part: float RGBA}, report)."""
-    return cut_sheet(rgb, LAYOUT_EXTRAS, EXTRAS_ROW_WORDS)
+    try:
+        return cut_sheet(rgb, LAYOUT_EXTRAS, EXTRAS_ROW_WORDS)
+    except SheetError as new:
+        try:
+            return cut_sheet(rgb, LAYOUT_EXTRAS_V1, EXTRAS_ROW_WORDS)          # an older sheet B: no lower leg from behind
+        except SheetError:
+            raise new from None
 
 
 def _colors(rgba, k=3):
@@ -977,6 +987,7 @@ def _size(rgba):
 # sheet B's part, the sheet A part it must match (size and colors), how its size is compared (w, h or area) and how far
 PACK_PAIRS = (
     ("head-back", "head-front", "h", 0.15), ("torso-back", "torso-front", "w", 0.15), ("hips-back", "hips", "w", 0.18),
+    ("shin-back", "shin-front", "h", 0.18),
     ("head-profile", "head-side", "h", 0.15), ("face-profile", "face-side", "h", 0.15),
     ("hand-side-relaxed", "hand-relaxed", "area", 0.45), ("hand-side-open", "hand-open", "area", 0.45),
     ("hand-side-grip", "hand-fist", "area", 0.45), ("hand-side-pinch", "hand-relaxed", "area", 0.45),

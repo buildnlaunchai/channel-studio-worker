@@ -25,8 +25,9 @@ def sheet_a():
     return _A
 
 
-def stand_in_b(path, recolor=False):
-    """A sheet B drawn from Rico's own sheet A parts (the back and the profile stand in for themselves)."""
+def stand_in_b(path, recolor=False, shin_back=True):
+    """A sheet B drawn from Rico's own sheet A parts (the back and the profile stand in for themselves).
+    shin_back=False: a sheet B from before 7 Dec 2026 (no lower leg from behind in the back row)."""
     a = sheet_a()
 
     def img(p, sy=1.0):
@@ -34,7 +35,7 @@ def stand_in_b(path, recolor=False):
         arr = (arr * 255).round().astype(np.uint8) if arr.dtype != np.uint8 else arr
         im = Image.fromarray(arr, "RGBA")
         return im.resize((im.width, max(1, int(im.height * sy))))
-    rows = [[img("head-front"), img("torso-front"), img("hips")], [img("head-side"), img("face-side")],
+    rows = [[img("head-front"), img("torso-front"), img("hips")] + ([img("shin-front")] if shin_back else []), [img("head-side"), img("face-side")],
             [img("hand-relaxed"), img("hand-open"), img("hand-fist"), img("hand-point")],
             [img("hand-fist"), img("hand-open"), img("hand-point"), img("hand-open")], [img("thigh", 0.4)]]
     h, w = ps.read_sheet(RICO).shape[:2]
@@ -87,6 +88,12 @@ class Cut(unittest.TestCase):
             pieces, rep = ps.cut_extras(ps.read_sheet(stand_in_b(os.path.join(d, "b.png"))))
             self.assertEqual(sorted(pieces), sorted(ps.EXTRAS_PARTS))
             self.assertEqual(ps.pack_check(sheet_a(), pieces), [])
+
+    def test_an_older_sheet_b_without_the_lower_leg_from_behind_still_cuts(self):
+        with tempfile.TemporaryDirectory() as d:
+            pieces, _rep = ps.cut_extras(ps.read_sheet(stand_in_b(os.path.join(d, "b.png"), shin_back=False)))
+            self.assertEqual(sorted(pieces), sorted(p for p in ps.EXTRAS_PARTS if p != "shin-back"))
+            self.assertIn("HEEL", ps.extras_prompt("Rico"))
 
     def test_a_sheet_b_in_other_colors_is_named(self):
         with tempfile.TemporaryDirectory() as d:
@@ -142,6 +149,18 @@ class Build(unittest.TestCase):
                 self.assertIn(h[len("hand-"):], rig["slots"]["hand"]["states"])
                 self.assertIn(h, rig["pieces"])
             self.assertIn("thigh-sit", rig["pieces"])
+            # 7 Dec 2026: from behind the shoes show their heels (the lower leg from behind), not their laces and toes
+            self.assertEqual(ids["shin_r"]["piece"], "shin-back")
+            self.assertEqual(ids["shin_l"]["piece"], "shin-back")
+            self.assertIn("shin-back", rig["pieces"])
+
+    def test_an_older_sheet_b_keeps_the_front_lower_leg_from_behind(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = cb.from_sheet(RICO, d, "rico", "Rico", "upload", "11111111-2222-4333-8444-555555555555", log=lambda *_: None,
+                                   extras_path=stand_in_b(os.path.join(d, "b.png"), shin_back=False))
+            rig = json.load(open(os.path.join(folder, "rico", "rig.json")))
+            ids = {b["id"]: b for b in rig["views"]["back"]["bones"]}
+            self.assertEqual(ids["shin_r"]["piece"], "shin-front")
 
     def test_a_sheet_b_that_does_not_match_stops_the_build_with_what_to_do(self):
         with tempfile.TemporaryDirectory() as d:
