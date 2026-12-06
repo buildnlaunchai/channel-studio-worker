@@ -439,6 +439,18 @@ class JobTest(unittest.TestCase):
         steps = [a["step"] for t, a in hub.calls if t == "character_build_progress"]
         self.assertEqual(steps, ["cutting", "drawing the preview", "uploading"])
 
+    def test_the_job_reuses_the_tasks_claim(self):
+        """6 Dec 2026: the task claimed first and the job's second claim was refused ("claimed twice")."""
+        build = {"id": BUILD, "channel_id": CHANNEL, "source": "upload", "key": "desmond", "name": "Desmond",
+                 "input": {"sheet_url": "https://pub.example/sheet.png"}}
+        with open(os.path.join(self.d, "claim.json"), "w") as f:
+            json.dump({"build": build, "claim_id": "c7"}, f)
+        hub = FakeHub(build)
+        res = cb.job(BUILD, work=self.d, hub_fn=hub, log=lambda *_: None)
+        self.assertEqual(res["status"], "preview")
+        self.assertEqual([t for t, _ in hub.calls if t == "character_build_claim"], [])
+        self.assertEqual(next(a for t, a in hub.calls if t == "character_build_save")["claim_id"], "c7")
+
     def test_a_freestyle_job_is_refused_plainly(self):
         hub = FakeHub({"id": BUILD, "channel_id": CHANNEL, "source": "freestyle", "key": "gus", "name": "Gus", "input": {}})
         res = cb.job(BUILD, work=self.d, hub_fn=hub, log=lambda *_: None)

@@ -18,6 +18,9 @@ W=work/character-$BUILD && mkdir -p $W
 bin/hub character_build_claim build_id=$BUILD > $W/claim.json     # {build, claim_id}
 ```
 
+Claim **once**: `tools/character_build.py job` reuses `$W/claim.json` (6 Dec 2026: a second claim is refused and the
+build failed with "claimed twice"). Never run `character_build_claim` again for the same build in the same run.
+
 `build`: `{id, channel_id, source, key, name, attempt, cast: {key, name, age,
 role, look, personality}, guide: {style, style_images: [urls], palette},
 family (the channel's approved characters' family style, or null), input,
