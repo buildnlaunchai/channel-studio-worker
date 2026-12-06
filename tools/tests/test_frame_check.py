@@ -61,5 +61,46 @@ class TextChecks(unittest.TestCase):
         self.assertTrue(r["ok"], r)
 
 
+class NeverEmpty(unittest.TestCase):
+    """6 Dec 2026: the Bezos video failed QC on six empty stretches. Build scans the whole timeline; QC fills what is
+    left instead of failing."""
+
+    def test_the_scan_names_the_stretch_and_its_shots(self):
+        import stills_review as sr
+        every = 0.5
+        shares = {int(i * every * 30): (0.0 if 4.0 <= i * every < 6.5 else 0.2) for i in range(40)}
+        rep = sr.scan_result(shares, 30, every, recipe={"shots": [{"id": "S1", "start_s": 0, "end_s": 5},
+                                                                   {"id": "S2", "start_s": 5, "end_s": 20}]})
+        self.assertFalse(rep["ok"])
+        self.assertEqual([(e["start_s"], e["end_s"], e["shots"]) for e in rep["empty"]], [(4.0, 6.5, ["S1", "S2"])])
+        self.assertTrue(sr.scan_result({0: 0.2, 15: 0.2}, 30, every)["ok"])
+
+    def test_the_scan_frames_cover_the_video(self):
+        import stills_review as sr
+        self.assertEqual(sr.scan_frames(90, 30, 0.5), [0, 15, 30, 45, 60, 75])
+
+    def test_patch_fills_an_empty_stretch_and_keeps_the_sound(self):
+        import shutil
+        import subprocess
+        import tempfile
+        if not shutil.which("ffmpeg"):
+            self.skipTest("no ffmpeg")
+        with tempfile.TemporaryDirectory() as d:
+            src, out = os.path.join(d, "in.mp4"), os.path.join(d, "out.mp4")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=3",
+                            "-f", "lavfi", "-i", "color=c=0x1a1f2e:s=320x180:r=30:d=2.5",
+                            "-f", "lavfi", "-i", "testsrc=s=320x180:r=30:d=5", "-f", "lavfi", "-i", "sine=d=10.5",
+                            "-filter_complex", "[0:v][1:v][2:v]concat=n=3:v=1[v]", "-map", "[v]", "-map", "3:a",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", src], check=True)
+            self.assertTrue(fc.check_video(src))
+            rep = fc.patch(src, out)
+            self.assertTrue(rep["ok"], rep)
+            self.assertEqual(len(rep["filled"]), 1)
+            self.assertLess(rep["filled"][0]["from_s"], rep["filled"][0]["start_s"])
+            streams = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out],
+                                     capture_output=True, text=True).stdout.split()
+            self.assertEqual(sorted(streams), ["audio", "video"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,8 @@
     python3 tools/stills_review.py shoot --project <dir> --composition Sample --frames 0-899 [--recipe recipe.json] \\
         [--count 8] [--entry src/index.ts] --out $W/review/pass1 [--pass 1] [--props '{…}']
     python3 tools/stills_review.py check $W/review/pass1 [--json $W/review/pass1/check.json]
+    python3 tools/stills_review.py scan --project <dir> --composition <Comp> --out build/scan [--every 0.5] \
+        [--recipe recipe.json | --plan plan.json]      # the WHOLE timeline, before the render: empty stretches
     python3 tools/stills_review.py sheet <dir> --out sheet.png [--cols 4] [--width 480]
     python3 tools/stills_review.py compare <before dir> <after dir> --out side-by-side.png [--labels Before After]
 
@@ -18,6 +20,12 @@ shoot   — bundles the project ONCE, then renders each frame as a FULL-SIZE PNG
           the set: what is weak and what changes). A Best sample makes two passes before it renders.
 check   — flags what any eye would: a nearly flat frame, a frame too dark or too bright to read, very low
           detail. Exit 1 when a still is flagged. It never replaces looking.
+scan    — 6 Dec 2026 (the Bezos video failed QC on six empty stretches its one-still-per-shot storyboard never saw):
+          a small frame every --every seconds over the whole video, in ONE browser (one tab, @remotion/renderer),
+          each measured by tools/frame_check.py. Writes <out>/scan.json ({ok, empty: [{start_s, end_s, shots}]}) and
+          copies it to build/scan.json when --build is given. Exit 1 = empty stretches: fix those shots (the subject
+          on screen from the shot's first frame to its last), scan again. When the scan cannot run here it writes
+          {ok: true, skipped: "<why>"} and exits 0: QC still checks the render.
 compare — two folders of stills of the same frames side by side, labelled (before/after proofs).
 """
 import argparse
@@ -105,6 +113,125 @@ def shoot(project, composition, frames, out, entry=None, props=None, run=subproc
         return paths
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+SCAN_JS = r"""
+import {openBrowser, selectComposition, renderStill} from '@remotion/renderer';
+import fs from 'node:fs';
+const job = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const browser = await openBrowser('chrome', {chromiumOptions: job.gl ? {gl: job.gl} : {}});
+try {
+  const composition = await selectComposition({serveUrl: job.site, id: job.composition, inputProps: job.props, puppeteerInstance: browser});
+  const last = composition.durationInFrames - 1;
+  for (const f of job.frames) {
+    if (f > last) continue;
+    const output = `${job.out}/scan-${String(f).padStart(6, '0')}.jpeg`;
+    await renderStill({composition, serveUrl: job.site, output, frame: f, inputProps: job.props, scale: job.scale,
+                       imageFormat: 'jpeg', jpegQuality: 70, puppeteerInstance: browser});
+    console.log(`[ytch-scan] ${f}`);
+  }
+} finally {
+  await browser.close({silent: true});
+}
+"""
+
+
+def scan_frames(total_frames, fps=30, every=0.5):
+    step = max(1, int(round(every * fps)))
+    return list(range(0, max(1, total_frames), step))
+
+
+def shots_at(t, recipe=None, plan=None):
+    """The ids of the shots that cover second t (a recipe's shots, or a plan's scenes)."""
+    out = []
+    for sh in (recipe or {}).get("shots") or []:
+        try:
+            if float(sh["start_s"]) - 0.05 <= t <= float(sh["end_s"]) + 0.05:
+                out.append(str(sh.get("id") or sh.get("shot_id") or f"{float(sh['start_s']):.1f}s"))
+        except (KeyError, TypeError, ValueError):
+            continue
+    for sc in ((plan or {}).get("plan", plan) or {}).get("scenes") or []:
+        try:
+            if float(sc["start_s"]) - 0.05 <= t <= float(sc["end_s"]) + 0.05:
+                out.append(str(sc.get("id") or sc.get("scene_id")))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def scan_result(shares, fps, every, recipe=None, plan=None):
+    """shares: {frame: content share} -> the scan report (empty stretches with their shots)."""
+    import frame_check
+    frames = sorted(shares)
+    empty = [shares[f] < frame_check.EMPTY_SHARE for f in frames]
+    found = frame_check.stretches(empty, 1.0 / every)
+    for st in found:
+        st["shots"] = sorted(set(shots_at(st["start_s"], recipe, plan) + shots_at(st["end_s"] - 0.01, recipe, plan)))
+    rep = {"ok": not found, "every_s": every, "frames": len(frames), "empty": found}
+    if found:
+        rep["do"] = ("put each shot's subject (its people, chart, document, map or object) on screen from the shot's first "
+                     "frame to its last: no entrance that starts late, no exit that leaves early, no gap between beats; "
+                     "then scan again")
+    return rep
+
+
+def scan(project, composition, out, every=0.5, entry=None, props=None, recipe=None, plan=None, fps=30,
+         duration_s=None, scale=0.25, run=subprocess.run, log=print):
+    """-> the scan report. Never raises for a scan that cannot run: {ok: True, skipped: why} (QC still checks)."""
+    import frame_check
+    os.makedirs(out, exist_ok=True)
+    entry = entry or next((e for e in ("src/index.ts", "src/index.tsx", "src/index.js") if os.path.exists(os.path.join(project, e))), None)
+    if not entry:
+        return {"ok": True, "skipped": f"no Remotion entry point in {project}"}
+    if not duration_s:
+        ends = [float(x.get("end_s") or 0) for x in ((recipe or {}).get("shots") or [])]
+        ends += [float(x.get("end_s") or 0) for x in (((plan or {}).get("plan", plan) or {}).get("scenes") or [])]
+        duration_s = max(ends) if ends else 0
+    if duration_s <= 0:
+        return {"ok": True, "skipped": "the video's length is unknown (pass --recipe, --plan or --duration)"}
+    frames = scan_frames(int(round(duration_s * fps)), fps, every)
+    tmp = tempfile.mkdtemp(prefix="ytch-scan-")
+    script = os.path.join(project, ".ytch-scan.mjs")
+    try:
+        site = os.path.join(tmp, "site")
+        r = run(["npx", "remotion", "bundle", entry, "--out-dir", site], cwd=project, capture_output=True, text=True)
+        if r.returncode != 0:
+            return {"ok": True, "skipped": "remotion bundle failed: " + (r.stderr or r.stdout or "")[-300:]}
+        job = os.path.join(tmp, "job.json")
+        with open(job, "w") as fh:
+            json.dump({"site": site, "composition": composition, "props": props or {}, "frames": frames,
+                       "out": os.path.abspath(out), "scale": scale, "gl": "angle" if sys.platform == "darwin" else None}, fh)
+        with open(script, "w") as fh:
+            fh.write(SCAN_JS)
+        r = run(["node", script, job], cwd=project, capture_output=True, text=True, timeout=3600)
+        shares = {}
+        for fn in os.listdir(out):
+            m = re.match(r"scan-(\d+)\.jpeg$", fn)
+            if m:
+                try:
+                    shares[int(m.group(1))] = frame_check.content_share(_read_jpeg(os.path.join(out, fn)))
+                except Exception:  # noqa: BLE001 - an unreadable frame is left out
+                    continue
+        if r.returncode != 0 and len(shares) < len(frames) * 0.9:
+            return {"ok": True, "skipped": "the scan could not render: " + (r.stderr or r.stdout or "")[-300:]}
+        rep = scan_result(shares, fps, every, recipe, plan)
+        log(f"scan: {len(shares)} frames, {len(rep['empty'])} empty stretch(es)")
+        return rep
+    finally:
+        for p in (script,):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _read_jpeg(path):
+    import cv2
+    a = cv2.imread(path, cv2.IMREAD_COLOR)
+    if a is None:
+        raise ValueError(f"cannot read {path}")
+    return a[..., ::-1]
 
 
 TEXT_MARK = "[ytch-text] "
@@ -283,6 +410,18 @@ def main(argv=None):
     c = sub.add_parser("check")
     c.add_argument("folder")
     c.add_argument("--json")
+    sc = sub.add_parser("scan")
+    sc.add_argument("--project", required=True)
+    sc.add_argument("--composition", required=True)
+    sc.add_argument("--out", required=True)
+    sc.add_argument("--every", type=float, default=0.5)
+    sc.add_argument("--entry")
+    sc.add_argument("--props")
+    sc.add_argument("--recipe")
+    sc.add_argument("--plan")
+    sc.add_argument("--duration", type=float)
+    sc.add_argument("--fps", type=int, default=30)
+    sc.add_argument("--build", help="the build folder: the report is copied to <build>/scan.json (the hand-off checks it)")
     sh = sub.add_parser("sheet")
     sh.add_argument("folder")
     sh.add_argument("--out", required=True)
@@ -294,6 +433,20 @@ def main(argv=None):
     cp.add_argument("--out", required=True)
     cp.add_argument("--labels", nargs=2, default=["BEFORE", "AFTER"])
     a = ap.parse_args(argv)
+    if a.cmd == "scan":
+        def _j(p):
+            if not p:
+                return None
+            with open(p, encoding="utf-8") as fh:
+                return json.load(fh)
+        rep = scan(os.path.abspath(a.project), a.composition, os.path.abspath(a.out), a.every, a.entry,
+                   json.loads(a.props) if a.props else None, _j(a.recipe), _j(a.plan), a.fps, a.duration)
+        for dest in [os.path.join(a.out, "scan.json")] + ([os.path.join(a.build, "scan.json")] if a.build else []):
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "w") as fh:
+                json.dump(rep, fh, indent=1)
+        print(json.dumps(rep, indent=1))
+        return 0 if rep["ok"] else 1
     if a.cmd in ("frames", "shoot"):
         recipe = None
         if a.recipe:

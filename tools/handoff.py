@@ -263,6 +263,14 @@ def craft_gate(build):
         summary["shots"] = len(shots.get("shots") or [])
         summary["empty"] = sum(1 for x in r.get("problems") or [] if "the frame is empty" in x)
         summary["text"] = sum(1 for x in r.get("problems") or [] if "overlap" in x or "px tall" in x or "cut by the edge" in x)
+    # 6 Dec 2026: the whole timeline, not one still per shot (the Bezos video's six empty stretches sat between them)
+    scan = load("scan.json")
+    if scan is not None:
+        for st in scan.get("empty") or []:
+            probs.append(f"scan: the frame is empty {st.get('start_s')}-{st.get('end_s')} s"
+                         + (f" (shots {', '.join(st.get('shots') or [])})" if st.get("shots") else "")
+                         + ": put the shot's subject on screen from its first frame to its last")
+        summary["scan"] = "skipped" if scan.get("skipped") else len(scan.get("empty") or [])
     return {"ok": not probs, "problems": probs, "summary": summary}
 
 
@@ -368,7 +376,8 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
                     "do": "Do the set design (build/sets.json: tools/set_design.py check), the art brief (build/brief.json: "
                           "tools/art_brief.py check), shoot a still of every shot into build/stills and write build/shots.json "
                           "(tools/shot_check.py build/shots.json --stills build/stills: no empty frame, no overlapping or tiny "
-                          "text), fix what they name, then run handoff.py finish again. If this run cannot, fail the stage "
+                          "text), scan the whole timeline (tools/stills_review.py scan … --build build: no empty stretch), "
+                          "fix what they name, then run handoff.py finish again. If this run cannot, fail the stage "
                           "with this message (bin/hub finish_stage ok=false, with a retry suggestion)."}
         sm = g["summary"]
         for step, details in (("set_design", {"sets": sm.get("sets")}), ("shot_check", {"shots": sm.get("shots"), "ok": True}),

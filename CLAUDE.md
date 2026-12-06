@@ -119,6 +119,11 @@ the stills again, then render.
   shown: `tools/frame_check.py` (stills and video). `tools/shot_check.py --stills` refuses an empty still and bad
   on-screen text (overlapping, smaller than 24 px at 1080p, cut by the edge: give each shot's `texts` their boxes and
   px in `shots.json`); QC has the `empty_frames` / `render.empty_frames` gate.
+  **6 Dec 2026, never empty, never failed for it:** one still per shot missed six empty stretches between them in the
+  Bezos video, so every Build and Animation also **scans the whole timeline** (`tools/stills_review.py scan …
+  --build <build>`: a small frame every 0.5 s; the hand-off refuses an empty stretch in `build/scan.json`), and
+  **empty frames never fail QC**: the real fix once, then `tools/frame_check.py patch` fills what is left (with a
+  review note on each filled moment).
 - **Text never leaves its box** (6 Dec 2026): every text on a card, plate, chip, label, sign, panel or box goes in
   `<Fit w h>` (`'@motion'`: it MEASURES the drawn text after the fonts load and shrinks it to fit, with padding) or
   `<FitBox>` (now measures too); never a raw text in a fixed-size box. `'@motion'`'s text guard reports, while

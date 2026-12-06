@@ -1673,8 +1673,11 @@ A legacy card (no final plan) works as before: see the end of this section.
   and they pass `tools/art_brief.py`, `tools/set_design.py` and `tools/shot_check.py --stills` (no empty frame:
   `tools/frame_check.py`, no overlapping, tiny or cut-off text: each shot's `texts` with their boxes and px). Else exit 3
   with what to do (never a failed stage). The build folder's JSON is packed with the source, so a later round has it;
-  shoot the stills again in every round (they are cheap), then fix what the checks name. QC also measures empty frames
-  in the render (`empty_frames` gate).
+  shoot the stills again in every round (they are cheap), then fix what the checks name. **Then scan the whole
+  timeline** (6 Dec 2026: `python3 tools/stills_review.py scan --project <dir> --composition <Comp> --out
+  work/<ep>/review/scan --plan work/plan.json --build work/<ep>/build`: a small frame every 0.5 s in one browser; the
+  hand-off refuses an empty stretch in `build/scan.json`). QC also measures empty frames in the render (`empty_frames`
+  gate) and fills what is left: never a failed QC for it.
 - **A review round** redoes only the chapters and shots its comments point
   at (by time → scene → chapter). First unpack the newest `Animation
   source:` tar into `work/` (the composition, every `shots-*.json`,
@@ -1954,7 +1957,16 @@ rules in Render), remix if needed (then `bin/hub log_music_use
 the mix changed, and a new `Animation source:` note if the source changed. Measure
 again what you fixed, writing over the same `--json` files (so every report
 describes the newest version). At most one re-render in this stage; what is
-still wrong becomes a review note and a line in the report. If the timing
+still wrong becomes a review note and a line in the report.
+
+**Empty frames never fail a video** (6 Dec 2026: the Bezos video failed QC three times on them). In order:
+(1) the real fix, once: open the newest `Animation source:`, put the subject on screen through each empty stretch (the
+gate names the times; the shot's people, chart, document, map or object from its first frame to its last: no late
+entrance, no early exit, no gap between beats), re-render only those chunks, concat, mux, measure again;
+(2) whatever is still empty (or no time is left for (1)): `python3 tools/frame_check.py patch work/render.mp4 --out
+work/render-filled.mp4` (each stretch filled with the nearest frame that has content under a slow push; the sound is
+kept), `log_asset kind=render`, measure again, and add one review note per filled stretch ("Filled automatically:
+check this moment"). `render.empty_frames` is then ok: never `finish_stage ok=false` for empty frames. If the timing
 changed, update the publish kit's chapters (`save_publish_kit` works at qc).
 
 **5. Taste goes to the person** as review notes on the newest version
