@@ -136,6 +136,27 @@ def _placeholder_thumb(path):
     png_io.write_png(path, np.zeros((4, 4, 4), np.uint8))
 
 
+def apply_layer_fixes(rig, fixes):
+    """Rig Studio's layer fixes on a built rig, in place: `order` {view: [bone ids, back to front]} (Hub 039: the bones
+    named take their places in the person's order) and `hide` {view: [bone ids]} (Hub 064, 7 Dec 2026: not drawn in
+    that view, e.g. a stray scrap; the bone stays, so its children still hang on it). -> rig."""
+    for v, ids in (((fixes or {}).get("order")) or {}).items():
+        draw = rig["views"].get(v, {}).get("draw")
+        if not draw or not isinstance(ids, list):
+            continue
+        ids = [i for i in ids if i in draw]
+        slots = sorted(draw.index(i) for i in ids)
+        for at, i in zip(slots, ids):
+            draw[at] = i
+    for v, ids in (((fixes or {}).get("hide")) or {}).items():
+        draw = rig["views"].get(v, {}).get("draw")
+        if not draw or not isinstance(ids, list):
+            continue
+        gone = {i for i in ids if isinstance(i, str)}
+        rig["views"][v]["draw"] = [i for i in draw if i not in gone]
+    return rig
+
+
 def assemble(out_root, key, name, source, parts, face, write_piece, build_id=None, feature_scale=None, extra=None, body="biped",
              under=None):
     """Write the one-character rig library: <out_root>/<lib>/library.json, <cid>/rig.json, pieces (write_piece(dir)),
@@ -156,14 +177,7 @@ def assemble(out_root, key, name, source, parts, face, write_piece, build_id=Non
         rig = autorig.build_rig(parts, face, name=name, feature_scale=feature_scale)
         if (extra or {}).get("face_off"):                 # Snowy Studio: a mask or helmet hides some face parts
             rig = autorig.without_face_parts(rig, extra["face_off"])
-    for v, ids in ((((extra or {}).get("fixes") or {}).get("order")) or {}).items():   # Rig Studio: layer order (Hub 039)
-        draw = rig["views"].get(v, {}).get("draw")
-        if not draw or not isinstance(ids, list):
-            continue
-        ids = [i for i in ids if i in draw]
-        slots = sorted(draw.index(i) for i in ids)       # the bones named take their places in the person's order
-        for at, i in zip(slots, ids):
-            draw[at] = i
+    apply_layer_fixes(rig, (extra or {}).get("fixes"))
     with open(os.path.join(cdir, "rig.json"), "w", encoding="utf-8") as fh:
         json.dump(rig, fh, indent=1)
     for v in rig["views"]:

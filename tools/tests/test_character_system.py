@@ -556,3 +556,14 @@ class RoutingAndLibraryTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LayerFixesTest(unittest.TestCase):
+    """Rig Studio: a layer order (Hub 039) and hidden layers (Hub 064)."""
+
+    def test_order_then_hide(self):
+        rig = {"views": {"front": {"draw": ["thigh_l", "pelvis", "coat_lower", "torso", "head"]}, "side": {"draw": ["pelvis", "coat_lower"]}}}
+        cb.apply_layer_fixes(rig, {"order": {"front": ["torso", "pelvis"]}, "hide": {"front": ["coat_lower"], "back": ["x"]}})
+        self.assertEqual(rig["views"]["front"]["draw"], ["thigh_l", "torso", "pelvis", "head"])
+        self.assertEqual(rig["views"]["side"]["draw"], ["pelvis", "coat_lower"])     # hidden in front only
+        self.assertIs(cb.apply_layer_fixes(rig, None), rig)
