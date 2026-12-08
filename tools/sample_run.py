@@ -244,6 +244,8 @@ class Runner:
                 x = self.run_fn(["tar", "-xzf", tgz, "-C", proj, "--no-same-owner"], capture_output=True, text=True)
                 if getattr(x, "returncode", 1) == 0:
                     out["project"] = proj
+                    out["audio_kept"] = self._restore_audio(proj)
+        out["redo"] = self._redo_of(out["notes"])
         out["notes"] = self._note_files(out["notes"], out["parent_url"])
         out["do"] = ("Improve this sample: the parent's script is in script.md (keep it word for word, so the voice comes "
                      "from the cache), " + (f"its project is in {out['project']} (npm install there, then change ONLY what the "
@@ -255,7 +257,9 @@ class Runner:
                      " marked spot in yellow (`box`, 0-1 of the frame): look at it before you change the shot. `kind` says what"
                      " to change (shot, text, sound, character, other). `file.use` 'use' = put that picture (`file.local`) in"
                      " the shot (CLAUDE.md › Review comments: cut out, in the Guide's look); 'like' = only how it should look,"
-                     " never copied. `remember` = it is now a Guide rule too.")
+                     " never copied. `remember` = it is now a Guide rule too."
+                     + (" The parent's voice and sound are kept: `voice` and `sound` return at once (keep the timing);"
+                        " only a note about a voice line or the sound makes them again." if out.get("audio_kept") else ""))
         return out
 
     def _note_files(self, notes, parent_url):
@@ -336,6 +340,11 @@ class Runner:
     # ---- voice
     def voice(self, model=None):
         st = self.state()
+        imp = st.get("improve") or {}
+        if imp.get("audio_kept") and not (imp.get("redo") or {}).get("voice"):
+            self.progress("voicing", part=1, detail="Voice kept from the sample being improved")
+            return {"vo": self.path("vo", "vo.wav"), "timeline": self.path("vo", "timeline.json"), "clips": self.path("vo", "clips.json"),
+                    "kept": True}
         self.progress("voicing", detail="No voice" if st["voice_mode"] == "none" else None)
         if st["voice_mode"] == "none":
             return {"voice": "none"}
@@ -390,6 +399,10 @@ class Runner:
     def sound(self, music_mood=None, feel=None):
         st = self.state()
         o = st["options"]
+        imp = st.get("improve") or {}
+        if imp.get("audio_kept") and not (imp.get("redo") or {}).get("sound"):
+            self.progress("sound", part=1, detail="Sound and music kept from the sample being improved")
+            return {"master": self.path("master.wav"), "kept": True}
         self.progress("sound")
         cues = None
         if o.get("sfx", True) and os.path.exists(self.path("sfx", "cues.json")):
@@ -550,9 +563,10 @@ class Runner:
         if not proj or not os.path.isdir(proj):
             return None
         try:
+            self._stash_audio(proj)
             tgz = self.path("source.tgz")
             r = self.run_fn(["tar", "-czf", tgz, "-C", proj, "--exclude=node_modules", "--exclude=out", "--exclude=build",
-                             "--exclude=.cache", "--exclude=dist", "--exclude=*.mp4", "--exclude=*.wav", "."], capture_output=True, text=True)
+                             "--exclude=.cache", "--exclude=dist", "--exclude=*.mp4", "--exclude=./public/*.wav", "--exclude=./src/*.wav", "."], capture_output=True, text=True)
             if getattr(r, "returncode", 1) != 0 or not os.path.exists(tgz):
                 self.log("keep source: tar failed")
                 return None
@@ -567,6 +581,47 @@ class Runner:
         except Exception as e:  # noqa: BLE001
             self.log(f"keep source: {e}")
             return None
+
+    AUDIO_KEEP = ("vo", "sfx", "music", "stems", "master.wav", "mix.wav", "sfx_cues.json", "sound-share.json")
+
+    def _stash_audio(self, proj):
+        """9 Dec 2026: the sample's voice and sound go with its project (_sample_audio/), so an improve reuses them
+        instead of making them again."""
+        dst = os.path.join(proj, "_sample_audio")
+        shutil.rmtree(dst, ignore_errors=True)
+        os.makedirs(dst, exist_ok=True)
+        for name in self.AUDIO_KEEP:
+            src = self.path(name)
+            if os.path.isdir(src):
+                shutil.copytree(src, os.path.join(dst, name), dirs_exist_ok=True)
+            elif os.path.isfile(src):
+                shutil.copy2(src, os.path.join(dst, name))
+
+    def _restore_audio(self, proj):
+        """The parent's voice and sound back into $W; True when its voice and master came back."""
+        src = os.path.join(proj, "_sample_audio")
+        if not os.path.isdir(src):
+            return False
+        for name in self.AUDIO_KEEP:
+            p = os.path.join(src, name)
+            if os.path.isdir(p):
+                shutil.copytree(p, self.path(name), dirs_exist_ok=True)
+            elif os.path.isfile(p):
+                shutil.copy2(p, self.path(name))
+        return os.path.isfile(self.path("master.wav"))
+
+    @staticmethod
+    def _redo_of(notes):
+        """What an improve must make again: the voice (a note about a voice line) and the sound (a note about sound or
+        music). Everything else keeps the parent's."""
+        voice = sound = False
+        for n in notes or []:
+            t = str((n or {}).get("text") or "").lower()
+            if t.startswith("voice line") or "voice line:" in t[:40]:
+                voice = True
+            if (n or {}).get("kind") == "sound":
+                sound = True
+        return {"voice": voice, "sound": sound or voice}
 
     def _asset_gate(self, st):
         if st.get("improve"):

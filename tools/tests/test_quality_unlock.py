@@ -253,6 +253,33 @@ class SampleRun(unittest.TestCase):
         self.tools = FakeTools(self.w, codes)
         return sample_run.Runner("s1", root=self.root, run=self.tools, hub=self.hub(quality, refuse, improve, snapshot), log=lambda m: None)
 
+    def test_improve_keeps_the_voice_and_sound(self):
+        # 9 Dec 2026: an improve reuses the parent's voice and sound (kept with its project); a voice-line note redoes them
+        r = self.runner(improve={"of": "p1", "notes": [{"text": "Show the orca whole", "at_s": 16, "kind": "shot"}]})
+        _write(os.path.join(self.w, "project", "_sample_audio", "master.wav"), "wav")
+        _write(os.path.join(self.w, "project", "_sample_audio", "vo", "timeline.json"), "{}")
+        brief = r.start()
+        self.assertTrue(brief["improve"]["audio_kept"])
+        self.assertIn("voice and sound are kept", brief["improve"]["do"])
+        self.assertTrue(r.voice().get("kept"))
+        self.assertTrue(r.sound().get("kept"))
+        self.assertFalse(self.tools.ran("eleven_tts.py", "run"))
+        self.assertFalse(self.tools.ran("mixdown.py"))
+        self.assertTrue(os.path.exists(os.path.join(self.w, "vo", "timeline.json")))
+        self.assertEqual(sample_run.Runner._redo_of([{"text": "Voice line: say it slower", "kind": "sound"}]), {"voice": True, "sound": True})
+        self.assertEqual(sample_run.Runner._redo_of([{"text": "Music: calmer", "kind": "sound"}]), {"voice": False, "sound": True})
+
+    def test_a_kept_sample_carries_its_audio(self):
+        r = self.runner()
+        r.start()
+        _write(os.path.join(self.w, "master.wav"), "wav")
+        _write(os.path.join(self.w, "vo", "vo.wav"), "wav")
+        proj = os.path.join(self.root, "projx")
+        os.makedirs(proj, exist_ok=True)
+        r._stash_audio(proj)
+        self.assertTrue(os.path.exists(os.path.join(proj, "_sample_audio", "master.wav")))
+        self.assertTrue(os.path.exists(os.path.join(proj, "_sample_audio", "vo", "vo.wav")))
+
     def test_review_notes_bring_their_picture_and_marked_frame(self):
         # 072 (9 Dec 2026): a review like a video's: the note's file comes down, the parent's frame gets the marked box
         r = self.runner(improve={"of": "p1", "notes": [
