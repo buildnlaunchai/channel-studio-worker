@@ -10,6 +10,9 @@ The Hub knows this worker by its token: a network secret on the environment adds
 
 1. `bin/hub worker_heartbeat note="run started"`. On 401 stop: the token is wrong or was replaced (Snowy Studio ›
    Get started › Make a new worker token). Say so in one line.
+   Then `bin/hub report_model model=<the exact model id you run on, from your system prompt, e.g. claude-opus-5-5>`
+   (9 Dec 2026: Setup shows it, so the person knows when their worker is not on Opus). Never guess it; if your
+   prompt does not name it, skip this.
    Then `python3 tools/models.py check` once (6 Dec 2026, no `--fetch`: it only asks whether each model can be had;
    a model is downloaded by the tool that needs it, on first use): which models this run can load. When `missing`
    is not empty, send its `message` as one more `bin/hub worker_heartbeat note="<message>"` (the person sees it) and
