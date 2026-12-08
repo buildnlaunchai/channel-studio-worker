@@ -111,6 +111,21 @@ of the sample it is about). The brief's `improve.do` says the rest:
   `review` pass: check each note is done and nothing else moved.
 - `render --project <improve.project>`, `check`, `save`. The summary lists
   each note and what you changed for it, in one line each.
+- 9 Dec 2026, a review like a video's: a note may have `kind` (shot, text,
+  sound, character, other), `box` (the spot the person marked, 0-1 of the
+  frame), `frame` (the parent's frame at that time with the box in yellow:
+  look at it first), `file` (`use: use` = put `file.local` in the shot, cut
+  out in the Guide's look; `use: like` = how it should look, never copied)
+  and `remember` (also a Guide rule now: keep doing it).
+
+### The floor (9 Dec 2026)
+
+When the brief has `floor`, the person approved a sample as the floor: watch
+`floor.clip` and the stills in `floor.stills` before you plan. Your sample
+must be at least that good (drawing, people and animals, light, motion,
+captions, sound) and better where you can. It is a minimum, never a
+template: a different topic gets its own story, sets, shots and layout;
+never copy its script, shots or captions.
 
 ## 2. The script
 
