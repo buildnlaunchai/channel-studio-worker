@@ -22,7 +22,9 @@ per-chapter animation: the whole video is built in **one** build run.
   follows the channel kit's default.
 - Then the Guide's **rules**, the **lessons learned** (`learned`, with this
   video's own `this_video` ones), the **basics** and **style**, and the
-  **golden recipe** when there is one (aim for it).
+  **golden recipe** when there is one (aim for it). The Guide's `golden.floor`
+  (9 Dec 2026) is a sample the person approved: watch it (`url`); this video is
+  at least that good, with its own story and shots (a minimum, never a template).
 - Who wins: the safety rules (`CLAUDE.md`), then a person's notes and review
   comments on this video, then the Guide's rules and lessons, then the
   owners' techniques, then the golden recipe, then the kit.

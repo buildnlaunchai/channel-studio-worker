@@ -29,6 +29,7 @@ still-review passes before the render; tools/stills_review.py), final = 1080p wi
 """
 import argparse
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -184,6 +185,10 @@ class Runner:
         imp = o.get("improve") if isinstance(o.get("improve"), dict) else None
         if imp:
             st["improve"] = self._improve_setup(imp)
+        else:
+            fl = self._floor(self.path("claim.json"))       # 072: the approved sample to beat (an improve starts from its parent)
+            if fl:
+                st["floor"] = fl
         import toolchain
         import depth_look
         st["can_3d"] = toolchain.can_3d(claim)
@@ -206,6 +211,7 @@ class Runner:
                                     if isinstance(style, dict) and style.get("spec") else
                                     "No Character style for this channel: design the people from the Guide's Look and the story."),
                 **({"improve": st["improve"]} if st.get("improve") else {}),
+                **({"floor": st["floor"]} if st.get("floor") else {}),
                 "review_passes": 1 if st.get("improve") else (BEST_PASSES if st["quality"] == "best" else FAST_PASSES),
                 "checks": "The Guide's Style is the brief (tasks/studio-sample.md). Look at your stills next to the reference "
                           "frames (review) and fix what does not look like it before render.",
@@ -238,13 +244,80 @@ class Runner:
                 x = self.run_fn(["tar", "-xzf", tgz, "-C", proj, "--no-same-owner"], capture_output=True, text=True)
                 if getattr(x, "returncode", 1) == 0:
                     out["project"] = proj
+        out["notes"] = self._note_files(out["notes"], out["parent_url"])
         out["do"] = ("Improve this sample: the parent's script is in script.md (keep it word for word, so the voice comes "
                      "from the cache), " + (f"its project is in {out['project']} (npm install there, then change ONLY what the "
                      "notes ask, at their times; every other shot stays exactly as it is)" if out["project"] else
                      "its project was not kept (an older sample): rebuild it from the look pack as close to the parent as you can "
                      f"(watch it: {out['parent_url']}), then make the notes' changes") +
-                     ". One review pass, then render. The summary lists each note and what you changed for it.")
+                     ". One review pass, then render. The summary lists each note and what you changed for it."
+                     " 9 Dec 2026, a review like a video's: a note's `frame` is the parent's frame at its time with the person's"
+                     " marked spot in yellow (`box`, 0-1 of the frame): look at it before you change the shot. `kind` says what"
+                     " to change (shot, text, sound, character, other). `file.use` 'use' = put that picture (`file.local`) in"
+                     " the shot (CLAUDE.md › Review comments: cut out, in the Guide's look); 'like' = only how it should look,"
+                     " never copied. `remember` = it is now a Guide rule too.")
         return out
+
+    def _note_files(self, notes, parent_url):
+        """072: each review note's own picture, downloaded, and the parent's frame at its time with the marked spot drawn
+        in yellow. Best effort: a file that does not come down only loses its `local` / `frame`."""
+        d = self.path("improve")
+        os.makedirs(d, exist_ok=True)
+        parent = None
+        out = []
+        for i, n in enumerate(notes if isinstance(notes, list) else [], 1):
+            n = dict(n) if isinstance(n, dict) else {"text": str(n)}
+            f = n.get("file") if isinstance(n.get("file"), dict) else None
+            if f and str(f.get("url", "")).startswith("https://"):
+                name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(f.get("name") or "file"))[-60:] or "file"
+                dst = os.path.join(d, f"note{i}-{name}")
+                r = self.run_fn(["curl", "-sfL", "--max-time", "300", "-o", dst, f["url"]], capture_output=True, text=True)
+                if getattr(r, "returncode", 1) == 0 and os.path.exists(dst):
+                    n["file"] = {**f, "local": dst}
+            if isinstance(n.get("at_s"), (int, float)) and parent_url:
+                if parent is None:
+                    parent = os.path.join(d, "parent.mp4")
+                    r = self.run_fn(["curl", "-sfL", "--max-time", "600", "-o", parent, parent_url], capture_output=True, text=True)
+                    if getattr(r, "returncode", 1) != 0 or not os.path.exists(parent):
+                        parent = ""
+                if parent:
+                    png = os.path.join(d, f"note{i}.png")
+                    vf = []
+                    b = n.get("box") if isinstance(n.get("box"), dict) else None
+                    if b and all(isinstance(b.get(k), (int, float)) for k in ("x", "y", "w", "h")):
+                        vf = ["-vf", f"drawbox=x=iw*{b['x']}:y=ih*{b['y']}:w=iw*{b['w']}:h=ih*{b['h']}:color=yellow@0.95:t=6"]
+                    r = self.run_fn(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(n["at_s"]), "-i", parent, "-frames:v", "1", *vf, png],
+                                    capture_output=True, text=True)
+                    if getattr(r, "returncode", 1) == 0:
+                        n["frame"] = png
+            out.append(n)
+        return out
+
+    def _floor(self, snap_file):
+        """072: the floor, an approved sample in the Guide (golden.floor): downloaded with a few stills so it can be
+        watched. A minimum, never a template. None when the Guide has no floor."""
+        try:
+            with open(snap_file, encoding="utf-8") as fh:
+                claim = json.load(fh)
+            fl = ((claim.get("snapshot") or {}).get("golden") or {}).get("floor")
+        except (OSError, ValueError, AttributeError):
+            return None
+        if not isinstance(fl, dict) or not fl.get("url"):
+            return None
+        d = self.path("floor")
+        os.makedirs(d, exist_ok=True)
+        clip = os.path.join(d, "floor.mp4")
+        r = self.run_fn(["curl", "-sfL", "--max-time", "600", "-o", clip, fl["url"]], capture_output=True, text=True)
+        have = getattr(r, "returncode", 1) == 0 and os.path.exists(clip)
+        if have:
+            self.run_fn(["ffmpeg", "-y", "-loglevel", "error", "-i", clip, "-vf", "fps=1/4,scale=960:-2", os.path.join(d, "f%02d.jpg")],
+                        capture_output=True, text=True)
+        return {"title": fl.get("title"), "url": fl["url"], "clip": clip if have else None, "stills": d if have else None,
+                "summary": fl.get("summary"),
+                "do": ("The floor: a sample the person approved. Watch it (and its stills) before you plan. This sample must be "
+                       "AT LEAST this good: drawing, animals and people, light, motion, captions, sound. Beat it where you can. "
+                       "It is a minimum, never a template: a different topic gets its own story, sets, shots and layout; never "
+                       "copy its script, shots or captions.")}
 
     def _places(self, channel, options=None):
         """3 Dec 2026: how this sample makes its sets. Nothing is kept or reused from other samples or videos; Claude

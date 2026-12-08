@@ -209,7 +209,7 @@ class SampleRun(unittest.TestCase):
         self.w = sample_run.wdir("s1", self.root)
         self.hub_calls = []
 
-    def hub(self, quality="draft", refuse=None, improve=None):
+    def hub(self, quality="draft", refuse=None, improve=None, snapshot=None):
         def fn(tool, args):
             self.hub_calls.append((tool, args))
             if tool == "sample_claim" and refuse:
@@ -220,7 +220,7 @@ class SampleRun(unittest.TestCase):
                 return {"sample": {"claim_id": "c1", "channel_id": "ch1", "guide_version": 3, "idea": "The printer that prints tomorrow",
                                    "options": {"voice": {"mode": "cast"}, "sfx": False, "music": True, "quality": quality,
                                                **({"improve": improve} if improve else {})},
-                                   "render": {"agent_online": True, "agent": {"platform": "darwin"}}}, "snapshot": {"cast": []}}
+                                   "render": {"agent_online": True, "agent": {"platform": "darwin"}}}, "snapshot": snapshot or {"cast": []}}
             if tool == "upload_url":
                 return {"signedUrl": "https://r2/put", "key": "ytch/samples/k.mp4", "contentType": "video/mp4", "publicUrl": "https://pub/k"}
             if tool == "sample_source":
@@ -248,10 +248,35 @@ class SampleRun(unittest.TestCase):
         _write(os.path.join(self.w, "build", "sets.json"), "{}")
         _write(os.path.join(self.w, "build", "shots.json"), "{}")
 
-    def runner(self, quality="draft", codes=None, refuse=None, improve=None):
+    def runner(self, quality="draft", codes=None, refuse=None, improve=None, snapshot=None):
         os.makedirs(self.w, exist_ok=True)
         self.tools = FakeTools(self.w, codes)
-        return sample_run.Runner("s1", root=self.root, run=self.tools, hub=self.hub(quality, refuse, improve), log=lambda m: None)
+        return sample_run.Runner("s1", root=self.root, run=self.tools, hub=self.hub(quality, refuse, improve, snapshot), log=lambda m: None)
+
+    def test_review_notes_bring_their_picture_and_marked_frame(self):
+        # 072 (9 Dec 2026): a review like a video's: the note's file comes down, the parent's frame gets the marked box
+        r = self.runner(improve={"of": "p1", "notes": [
+            {"text": "Show the orca whole", "at_s": 16, "kind": "shot", "box": {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.25},
+             "file": {"url": "https://pub/a b.png", "name": "a b.png", "use": "like"}, "remember": True},
+            {"text": "Quieter music"}]})
+        brief = r.start()
+        n = brief["improve"]["notes"]
+        self.assertTrue(n[0]["file"]["local"].endswith("note1-a-b.png"))
+        self.assertTrue(n[0]["frame"].endswith("note1.png"))
+        draw = [c for t, s, c in self.tools.calls if c[0] == "ffmpeg" and any("drawbox" in x for x in c)]
+        self.assertTrue(draw and "iw*0.1" in " ".join(draw[0]))
+        self.assertNotIn("frame", n[1])
+        self.assertIn("marked spot", brief["improve"]["do"])
+        self.assertNotIn("floor", brief)
+
+    def test_the_floor_is_a_minimum_never_a_template(self):
+        # 072: an approved sample in the Guide (golden.floor) comes down with stills for a new sample to beat
+        r = self.runner(snapshot={"cast": [], "golden": {"floor": {"sample_id": "f1", "title": "Orcas", "url": "https://pub/f1.mp4"}}})
+        brief = r.start()
+        self.assertTrue(brief["floor"]["clip"].endswith("floor.mp4"))
+        self.assertIn("AT LEAST this good", brief["floor"]["do"])
+        self.assertIn("never copy", brief["floor"]["do"])
+        self.assertTrue([c for t, s, c in self.tools.calls if c[0] == "ffmpeg" and "fps=1/4,scale=960:-2" in c])
 
     def test_improve_keeps_the_script_and_project_and_needs_one_look(self):
         # 071 (9 Dec 2026): Improve this sample
