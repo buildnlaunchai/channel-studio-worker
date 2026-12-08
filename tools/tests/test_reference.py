@@ -35,6 +35,10 @@ ANALYSIS = {
     "look": {"palette": ["#1A2B3C", "#F2C14E"]}, "type": {"case": "upper"},
     "text": {"behaviour": "Word by word, on the spoken word."}, "sound": {"music_bed": True, "sfx_per_min": 9},
     "recipe": "Cold open on the answer; 2 s shots; slow push-ins; yellow captions.",
+    "bible": {"fields": {k: ("Flat 2D vector shapes with a 5 px dark outline, flat base colour and one soft shade tone; "
+                             "deep teal gradient #386C7B to #0C1A26; god rays and three layers of floating particles. " * 2)
+                         for k in ("Look", "Animation", "Camera", "On-screen text", "Pacing")},
+              "frames": ["https://pub-x.r2.dev/ytch/refs/sheet-1.jpg"]},
 }
 SNAP = {
     "episode_id": "ep-1", "guide_version": 7, "current_version": 9,
@@ -254,6 +258,9 @@ class Shapes(unittest.TestCase):
 
     def test_analysis(self):
         self.assertEqual(ref.validate_analysis(ANALYSIS), [])
+        thin = dict(ANALYSIS, bible={"fields": {"Look": "flat"}})
+        self.assertTrue(any("also write" in x for x in ref.validate_analysis(thin)))
+        self.assertTrue(any("too short" in x for x in ref.validate_analysis(thin)))
         p = ref.validate_analysis({**ANALYSIS, "cuts": [3, 1], "look": {"palette": ["yellow"]}, "recipe": ""})
         self.assertIn("cuts[1]: in ascending order", p)
         self.assertIn('look.palette[0]: a hex colour like "#1A2B3C"', p)
@@ -272,7 +279,7 @@ class Shapes(unittest.TestCase):
         # Only what Claude still has to write is missing.
         p = ref.validate_analysis(a)
         self.assertTrue(p)
-        self.assertTrue(all(x.startswith(("text.", "sound", "recipe")) for x in p), p)
+        self.assertTrue(all(x.startswith(("text.", "sound", "recipe", "bible")) for x in p), p)
 
     def test_sample_window(self):
         recipe = {"shots": [{"start_s": i * 4.0, "end_s": (i + 1) * 4.0} for i in range(20)]}

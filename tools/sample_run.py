@@ -198,9 +198,8 @@ class Runner:
                                     if isinstance(style, dict) and style.get("spec") else
                                     "No Character style for this channel: design the people from the Guide's Look and the story."),
                 "review_passes": BEST_PASSES if st["quality"] == "best" else FAST_PASSES,
-                "checks": "Before render: `python3 tools/shot_check.py $W/build/shots.json --stills <review dir>` must pass "
-                          "(CLAUDE.md › Snowy Studio, 3 Dec 2026: shot sizes, the main person up close, people facing who "
-                          "they talk to, no empty or washed-out frames, props in hands).",
+                "checks": "The Guide's Style is the brief (tasks/studio-sample.md). Look at your stills next to the reference "
+                          "frames (review) and fix what does not look like it before render.",
                 "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"), "character_style": self.path("character_style.json"),
                           "characters": self.path("characters.json"), "script": self.path("script.md"),
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
@@ -211,13 +210,8 @@ class Runner:
         paid maker (set_maker.py make; exit 4 = draw it in code)."""
         o = options or {}
         maker = o.get("set_maker") if o.get("set_maker") in ("recraft_vector", "flux2", "nano_banana", "openai") else "claude"
-        do = ("SET DESIGN before any scene (CLAUDE.md › Snowy Studio, 3 Dec 2026): write $W/build/brief.json "
-              "(tools/art_brief.py check) and $W/build/sets.json (every set of this sample, its scenes and framings, "
-              "15+ specific objects over 3+ layers for a main set, its key light), pass `python3 tools/set_design.py check "
-              "$W/build/sets.json`, draw each set in code in layers, shoot set-<key>-wide/-medium/-close stills, pass "
-              "`python3 tools/set_design.py stills <dir>`, then build the scenes. Nothing from earlier samples or videos is "
-              "reused. Blur, haze and rim light are your call per shot. Story events (fire, water, cracks) are drawn by you "
-              "with the story.tsx blocks.")
+        do = ("Draw every backdrop and set in code, in the Guide's Style (its Look, Depth and light, Reference frames). "
+              "Story events (fire, water, cracks) are drawn by you with the story.tsx blocks.")
         if maker != "claude":
             do += (f" This sample's set maker is {maker} (an admin's compare): make each set's still back with "
                    f"`python3 tools/set_maker.py make <channel> --maker {maker} --key <set> --prompt-file … --sample {self.sample} "
@@ -405,20 +399,14 @@ class Runner:
         if len(done) < need:
             raise Exit(NEEDS, f"A {'Best' if need > 1 else 'Fast'} sample looks at its frames {need} time(s) before it renders "
                               f"(passes with notes: {sorted(done) or 'none'}). Run review --pass N and write passN.md.")
-        for f, tool, what in ((self.path("build", "sets.json"), "set_design.py", "set design"),
-                              (self.path("build", "shots.json"), "shot_check.py", "shot check")):
-            if not os.path.isfile(f):
-                raise Exit(NEEDS, f"Write {f} and pass tools/{tool} before rendering ({what}, CLAUDE.md › Snowy Studio, 3 Dec 2026).")
+        # 8 Dec 2026 (reference first): the shot and set checks are advice for a sample, never a gate; the person
+        # judges the sample and the Guide's Style is the brief. A text out of its box is still worth fixing.
         last = max(done)
-        chk = self.run_fn(py("shot_check.py", self.path("build", "shots.json"), "--stills", self.path("review", f"pass{last}")),
-                          capture_output=True, text=True)
-        if getattr(chk, "returncode", 0) != 0:
-            raise Exit(NEEDS, "The shot check found mistakes; fix the shots, review again, then render:\n"
-                       + (getattr(chk, "stdout", "") or "")[-1500:])
-        sd = self.run_fn(py("set_design.py", "check", self.path("build", "sets.json")), capture_output=True, text=True)
-        if getattr(sd, "returncode", 0) != 0:
-            raise Exit(NEEDS, "The set design check found mistakes; fix sets.json and the sets, then render:\n"
-                       + (getattr(sd, "stdout", "") or "")[-1500:])
+        if os.path.isfile(self.path("build", "shots.json")):
+            chk = self.run_fn(py("shot_check.py", self.path("build", "shots.json"), "--stills", self.path("review", f"pass{last}")),
+                              capture_output=True, text=True)
+            if getattr(chk, "returncode", 0) != 0:
+                self.log("Shot check (advice, not a gate):\n" + (getattr(chk, "stdout", "") or "")[-1500:])
         self._depth(project, st)
         lo, hi = self.window()
         self.progress("rendering")

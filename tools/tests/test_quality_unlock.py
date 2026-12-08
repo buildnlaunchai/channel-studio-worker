@@ -250,7 +250,8 @@ class SampleRun(unittest.TestCase):
             r.render("/proj")
         self.ready(r)
         res = r.render("/proj")
-        self.assertTrue(self.tools.ran("shot_check.py") and self.tools.ran("set_design.py", "check"))
+        self.assertTrue(self.tools.ran("shot_check.py"))                # advice only (8 Dec 2026)
+        self.assertFalse(self.tools.ran("set_design.py", "check"))
         self.assertEqual(res["where"], "agent")
         bundle = self.tools.ran("render_job.py", "bundle")[0]
         self.assertEqual(bundle[bundle.index("--quality") + 1], "draft")
@@ -279,10 +280,7 @@ class SampleRun(unittest.TestCase):
             p = os.path.join(self.w, "review", f"pass{n}", f"pass{n}.md")
             _write(p, "## Frame 60\n\n- Weak: flat wall, no light direction\n- Change: lamp key light, rim on Mira\n")
         _write(os.path.join(self.w, "master.wav"), "")
-        with self.assertRaises(sample_run.Exit):       # the sets and shots are still missing
-            r.render("/proj")
-        _write(os.path.join(self.w, "build", "sets.json"), "{}")
-        _write(os.path.join(self.w, "build", "shots.json"), "{}")
+        # 8 Dec 2026: no sets.json or shots.json needed for a sample: they are advice
         self.assertEqual(r.render("/proj")["where"], "agent")
         bundle = self.tools.ran("render_job.py", "bundle")[0]
         self.assertEqual(bundle[bundle.index("--quality") + 1], "best")

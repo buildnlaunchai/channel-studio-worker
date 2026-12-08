@@ -15,6 +15,17 @@ contract 25 adds the channel's cast of characters; contract 26 lets them
 move; contract 27 adds rig characters; contract 28 the character system:
 New character builds, drafts, Rhubarb lip sync).
 
+## Snowy Studio, 8 Dec 2026: reference first (read this first)
+
+- **A Studio sample follows `tasks/studio-sample.md` only** (plus the hard rules, the safety rules and the Hub
+  cheat sheet below). The long production sections below (sets, shots, cast, Repertory, look options, puppet moves)
+  are for full videos; a sample does not run their checks.
+- **The Guide's Style is the brief.** A reference's analysis writes it (`tasks/reference-analyze.md` › 2b, the style
+  bible: Look, Animation, Camera, Depth and light, On-screen text, Pacing, Voice, Script, Sound, How to build, and
+  the reference's frames). Make videos that look and feel like that reference without copying it, the way you would
+  if the person had sent it in a chat. The person's changes go into that Style in the Studio chat, one Guide version
+  at a time, and each sample shows them.
+
 ## Snowy Studio, 3 Dec 2026: people, sets and shots (wins over everything below)
 
 Everything below that says otherwise is out of date: this section wins (after the safety rules and the hard rules).

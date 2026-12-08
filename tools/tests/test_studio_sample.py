@@ -159,9 +159,10 @@ class Files(unittest.TestCase):
         for s in ('"sample_claim"', '"sample_save"', '"sample_fail"', '"kind": "sample", "channel_id"', "--library-only",
                   "STOP, NEEDS, FAIL = 3, 4, 5"):
             self.assertIn(s, tool, s)
+        flat = " ".join(t.split())
         for s in ("tools/sample_run.py start", "tools/sample_run.py stop", "tools/sample_run.py fail", "**3** STOP",
-                  "Never save or fail\n  after a stop", "no idea and no episode", "tasks/reference-build.md", "cast_set_voice"):
-            self.assertIn(s, t.replace("belongs to no idea and no episode", "no idea and no episode"), s)
+                  "Never save or fail after a stop", "cast_set_voice", "The Guide's Style is your brief"):
+            self.assertIn(s, flat, s)
         self.assertNotIn("finish_stage", t)
 
     def test_the_chat_answers_sample_feedback_with_guide_changes(self):
