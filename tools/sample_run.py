@@ -180,6 +180,10 @@ class Runner:
             self.log(f"character_style_get: {e}")
         with open(self.path("character_style.json"), "w", encoding="utf-8") as fh:
             json.dump(style, fh, indent=1)
+        # 071 (9 Dec 2026): Improve this sample: the parent's script, project and the person's notes
+        imp = o.get("improve") if isinstance(o.get("improve"), dict) else None
+        if imp:
+            st["improve"] = self._improve_setup(imp)
         import toolchain
         import depth_look
         st["can_3d"] = toolchain.can_3d(claim)
@@ -201,12 +205,46 @@ class Runner:
                                     "= the accepted sheet's drawing code; reuse its body-part groups as your model). New people, same style."
                                     if isinstance(style, dict) and style.get("spec") else
                                     "No Character style for this channel: design the people from the Guide's Look and the story."),
-                "review_passes": BEST_PASSES if st["quality"] == "best" else FAST_PASSES,
+                **({"improve": st["improve"]} if st.get("improve") else {}),
+                "review_passes": 1 if st.get("improve") else (BEST_PASSES if st["quality"] == "best" else FAST_PASSES),
                 "checks": "The Guide's Style is the brief (tasks/studio-sample.md). Look at your stills next to the reference "
                           "frames (review) and fix what does not look like it before render.",
                 "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"), "character_style": self.path("character_style.json"),
                           "characters": self.path("characters.json"), "script": self.path("script.md"),
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
+
+    def _improve_setup(self, imp):
+        """The sample to improve: its script goes to script.md as it is, its project is unpacked in $W/project (when
+        it was kept), and the notes are the whole job. Never raises: a parent without a kept project is rebuilt from
+        its script and the look pack, as close to the parent as possible."""
+        out = {"of": imp.get("of"), "notes": imp.get("notes") or [], "project": None, "parent_url": None}
+        try:
+            par = self.hub_fn("sample_source", {"sample_id": imp.get("of")}) or {}
+        except Exception as e:  # noqa: BLE001
+            self.log(f"sample_source: {e}")
+            par = {}
+        out["parent_url"] = par.get("url")
+        out["title"] = par.get("title")
+        if par.get("script"):
+            with open(self.path("script.md"), "w", encoding="utf-8") as fh:
+                fh.write(par["script"])
+        src = par.get("source_url")
+        if src:
+            proj = self.path("project")
+            os.makedirs(proj, exist_ok=True)
+            tgz = self.path("parent-source.tgz")
+            r = self.run_fn(["curl", "-sfL", "--max-time", "600", "-o", tgz, src], capture_output=True, text=True)
+            if getattr(r, "returncode", 1) == 0 and os.path.exists(tgz):
+                x = self.run_fn(["tar", "-xzf", tgz, "-C", proj, "--no-same-owner"], capture_output=True, text=True)
+                if getattr(x, "returncode", 1) == 0:
+                    out["project"] = proj
+        out["do"] = ("Improve this sample: the parent's script is in script.md (keep it word for word, so the voice comes "
+                     "from the cache), " + (f"its project is in {out['project']} (npm install there, then change ONLY what the "
+                     "notes ask, at their times; every other shot stays exactly as it is)" if out["project"] else
+                     "its project was not kept (an older sample): rebuild it from the look pack as close to the parent as you can "
+                     f"(watch it: {out['parent_url']}), then make the notes' changes") +
+                     ". One review pass, then render. The summary lists each note and what you changed for it.")
+        return out
 
     def _places(self, channel, options=None):
         """3 Dec 2026: how this sample makes its sets. Nothing is kept or reused from other samples or videos; Claude
@@ -432,7 +470,34 @@ class Runner:
                 "next": "Open every picture, write the notes, improve the subjects in the kit"
                         + (f", then assets --pass {pass_no + 1}." if pass_no < need else ", then build the shots and review.")}
 
+    def _keep_source(self, st):
+        """071: keep this sample's project (its source, without node_modules and renders) so it can be improved later.
+        Never fails the sample."""
+        proj = st.get("project")
+        if not proj or not os.path.isdir(proj):
+            return None
+        try:
+            tgz = self.path("source.tgz")
+            r = self.run_fn(["tar", "-czf", tgz, "-C", proj, "--exclude=node_modules", "--exclude=out", "--exclude=build",
+                             "--exclude=.cache", "--exclude=dist", "--exclude=*.mp4", "--exclude=*.wav", "."], capture_output=True, text=True)
+            if getattr(r, "returncode", 1) != 0 or not os.path.exists(tgz):
+                self.log("keep source: tar failed")
+                return None
+            up = self.hub_fn("upload_url", {"file_name": f"sample-{self.sample}-source.tgz", "kind": "sample", "channel_id": st["channel"]})
+            put = self.run_fn(["curl", "-sf", "-X", "PUT", "-H", f"Content-Type: {up['contentType']}", "--upload-file", tgz, up["signedUrl"]],
+                              capture_output=True, text=True)
+            if getattr(put, "returncode", 1) != 0:
+                self.log("keep source: upload failed")
+                return None
+            return self.hub_fn("sample_source_save", {"sample_id": self.sample, "claim_id": st["claim"], "r2_key": up["key"],
+                                                       "r2_url": up["publicUrl"]})
+        except Exception as e:  # noqa: BLE001
+            self.log(f"keep source: {e}")
+            return None
+
     def _asset_gate(self, st):
+        if st.get("improve"):
+            return                      # 071: the subjects are the parent's; only the notes change
         need = BEST_ASSET_PASSES if st["quality"] == "best" else FAST_ASSET_PASSES
         done = [p for p in st.get("asset_passes", []) if _notes_written(self.path("assets", f"pass{p}", f"pass{p}.md"))]
         if len(done) < need:
@@ -448,7 +513,9 @@ class Runner:
 
     def render(self, project, vertical=False):
         st = self.state()
-        need = BEST_PASSES if st["quality"] == "best" else FAST_PASSES
+        need = 1 if st.get("improve") else (BEST_PASSES if st["quality"] == "best" else FAST_PASSES)
+        st["project"] = project
+        self.save_state(st)
         done = [p for p in st.get("reviews", []) if _notes_written(self.path("review", f"pass{p}", f"pass{p}.md"))]
         if len(done) < need:
             raise Exit(NEEDS, f"A {'Best' if need > 1 else 'Fast'} sample looks at its frames {need} time(s) before it renders "
@@ -602,6 +669,7 @@ class Runner:
             if "cancelled" in m or "Another run" in m:
                 raise Exit(STOP, m)
             raise Exit(NEEDS, f"sample_save refused: {m}")
+        self._keep_source(st)
         total = round(time.time() - st.get("started", time.time()))
         where = "your computer" if st.get("where") == "agent" else ("the cloud (moved)" if st.get("moved") else "the cloud")
         self.hub_fn("finish_run", {"run_id": st["run"], "result": f"Sample {self.sample} ready: {title}, {body['duration_s']} s, "
