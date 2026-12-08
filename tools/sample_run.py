@@ -40,6 +40,10 @@ REPO = os.path.dirname(HERE)
 STOP, NEEDS, FAIL = 3, 4, 5
 BEST_PASSES = 2
 FAST_PASSES = 1          # 3 Dec 2026: a Fast sample looks at its frames once too
+# 9 Dec 2026 (art first): the main subjects (animals, people, the backdrop, the card templates) are drawn big and
+# put next to the reference's crops, and made better, before any shot is reviewed: Best 3 times, Fast once.
+BEST_ASSET_PASSES = 3
+FAST_ASSET_PASSES = 1
 QUALITY_WORDS = {"draft": "Fast (720p)", "final": "Final (1080p)", "best": "Best (1080p, 2 still-review passes)"}
 
 
@@ -364,6 +368,7 @@ class Runner:
 
     def review(self, project, pass_no=1, count=8):
         st = self.state()
+        self._asset_gate(st)
         self._depth(project, st)
         lo, hi = self.window()
         self.progress("building", part=0.6 + 0.15 * (pass_no - 1), detail=f"Looking at the frames (pass {pass_no} of {BEST_PASSES})")
@@ -384,6 +389,55 @@ class Runner:
                 "check": _load(os.path.join(out, "check.json")),
                 "next": "Open the sheet and every still, write the notes, fix the project"
                         + (f", then review --pass {pass_no + 1}." if pass_no < BEST_PASSES else ", then render.")}
+
+    # ---- assets (9 Dec 2026, art first)
+    def assets(self, project, pass_no=1):
+        """Render the project's `Assets` composition (one frame per main subject, drawn big on its backdrop; the list in
+        build/assets.json: [{"name", "ref": "<a reference crop or frame URL>"}]) and put each next to its reference
+        picture: assets/passN/<name>.png and passN.md to fill in."""
+        st = self.state()
+        lst = _load(self.path("build", "assets.json"))
+        if not isinstance(lst, list) or not lst or not all(isinstance(a, dict) and a.get("name") for a in lst):
+            raise Exit(NEEDS, "Write build/assets.json first: [{\"name\": \"orca\", \"ref\": \"<the reference crop URL>\"}, ...] "
+                              "(every main subject, the backdrop and each card template), and an `Assets` composition with one "
+                              "frame per entry, in that order, each subject big on its backdrop.")
+        need = BEST_ASSET_PASSES if st["quality"] == "best" else FAST_ASSET_PASSES
+        self.progress("building", part=0.15 + 0.1 * (pass_no - 1), detail=f"Drawing the main subjects (pass {pass_no} of {need})")
+        out = self.path("assets", f"pass{pass_no}")
+        import stills_review
+        try:
+            stills = stills_review.shoot(project, "Assets", list(range(len(lst))), out, run=self.run_fn, log=self.log)
+        except SystemExit as e:
+            raise Exit(NEEDS, f"The Assets composition did not render: {e}")
+        pairs = []
+        for i, a in enumerate(lst):
+            name = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in str(a["name"]))[:40] or f"asset{i}"
+            pair = os.path.join(out, f"{name}.png")
+            _side_by_side(a.get("ref"), stills[i] if i < len(stills) else None, pair)
+            pairs.append(pair)
+        notes = os.path.join(out, f"pass{pass_no}.md")
+        if not os.path.exists(notes):
+            with open(notes, "w", encoding="utf-8") as fh:
+                fh.write(f"# Assets, pass {pass_no}\n\nOpen each picture at full size: the reference on the left, yours on the "
+                         "right. Write what is weaker than the reference (shape, anatomy, line, shading, texture, colour, "
+                         "detail) and what you change. Change it in the kit, then run the next pass.\n\n")
+                for a in lst:
+                    fh.write(f"## {a['name']}\n\n- Weak:\n- Change:\n\n")
+        st.setdefault("asset_passes", [])
+        if pass_no not in st["asset_passes"]:
+            st["asset_passes"].append(pass_no)
+        self.save_state(st)
+        self.share(f"assets{pass_no}", pairs[0]) if pairs else None
+        return {"pictures": pairs, "notes": notes,
+                "next": "Open every picture, write the notes, improve the subjects in the kit"
+                        + (f", then assets --pass {pass_no + 1}." if pass_no < need else ", then build the shots and review.")}
+
+    def _asset_gate(self, st):
+        need = BEST_ASSET_PASSES if st["quality"] == "best" else FAST_ASSET_PASSES
+        done = [p for p in st.get("asset_passes", []) if _notes_written(self.path("assets", f"pass{p}", f"pass{p}.md"))]
+        if len(done) < need:
+            raise Exit(NEEDS, f"Draw the main subjects first and compare them with the reference {need} time(s) "
+                              f"(asset passes with notes: {sorted(done) or 'none'}): assets --pass N, then write passN.md.")
 
     # ---- render
     @staticmethod
@@ -530,6 +584,13 @@ class Runner:
         if script_text is None:
             p = self.path("script.md")
             script_text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+        # 9 Dec 2026: a font the Guide names that could not be loaded never fails the sample: the person is told
+        fonts = [f for f in (_load(self.path("build", "fonts.json")) or []) if isinstance(f, dict) and f.get("family") and not f.get("loaded")]
+        if fonts:
+            note = "Font: " + "; ".join(f"{f['family']} could not be loaded" + (f", {f['used_instead']} was used instead" if f.get("used_instead") else "")
+                                        for f in fonts) + ". "
+            summary = note + summary
+            qc = dict(qc, font_warnings=[f["family"] for f in fonts])
         body = {"sample_id": self.sample, "claim_id": st["claim"], "r2_key": key,
                 "duration_s": rep.get("duration_s") or _probe(self.path("sample.mp4")), "title": title[:120],
                 "script": script_text[:20000], "summary": summary[:2000], "qc": qc,
@@ -602,6 +663,34 @@ def _probe(mp4):
         return None
 
 
+def _side_by_side(ref_url, mine, out, h=540):
+    """The reference picture (left) next to our still (right), each scaled to the same height; a missing one is a grey
+    panel with a word on it. Never raises."""
+    try:
+        import cv2
+        import numpy as np
+        import urllib.request
+
+        def panel(img, word):
+            if img is None:
+                img = np.full((h, int(h * 16 / 9), 3), 60, np.uint8)
+                cv2.putText(img, word, (30, h // 2), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (200, 200, 200), 3)
+                return img
+            return cv2.resize(img, (max(1, int(img.shape[1] * h / img.shape[0])), h))
+        ref = None
+        if isinstance(ref_url, str) and ref_url.startswith("https://"):
+            try:
+                data = urllib.request.urlopen(ref_url, timeout=30).read()
+                ref = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+            except Exception:  # noqa: BLE001 - a missing reference picture only shows as a grey panel
+                ref = None
+        me = cv2.imread(mine) if mine and os.path.exists(mine) else None
+        row = np.hstack([panel(ref, "no reference"), np.full((h, 12, 3), 255, np.uint8), panel(me, "not drawn")])
+        cv2.imwrite(out, row)
+    except Exception as e:  # noqa: BLE001
+        print(f"side-by-side failed for {out}: {e}", file=sys.stderr)
+
+
 def _notes_written(p):
     """A review pass counts once its notes say something under every frame ("- Weak:" filled in)."""
     try:
@@ -635,6 +724,10 @@ def main(argv=None, runner=None):
     p.add_argument("--project", required=True)
     p.add_argument("--pass", dest="pass_no", type=int, default=1)
     p.add_argument("--count", type=int, default=8)
+    p = sub.add_parser("assets")
+    p.add_argument("sample")
+    p.add_argument("--project", required=True)
+    p.add_argument("--pass", dest="pass_no", type=int, default=1)
     p = sub.add_parser("render")
     p.add_argument("sample")
     p.add_argument("--project", required=True)
@@ -666,6 +759,8 @@ def main(argv=None, runner=None):
             out = r.sound(a.music_mood, a.feel)
         elif a.cmd == "review":
             out = r.review(os.path.abspath(a.project), a.pass_no, a.count)
+        elif a.cmd == "assets":
+            out = r.assets(os.path.abspath(a.project), a.pass_no)
         elif a.cmd == "render":
             out = r.render(os.path.abspath(a.project), a.vertical)
         elif a.cmd == "check":

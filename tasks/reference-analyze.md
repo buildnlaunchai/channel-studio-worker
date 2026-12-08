@@ -144,11 +144,23 @@ text` and `Pacing` are required; `analysis-check` refuses thin ones). Describe
 **how** it is made, never what it is about (no channel name, no presenter, no
 logos, no song titles).
 
-**Frames:** make 2–4 contact sheets of the whole video (`ffmpeg -i $W/video -vf
-"fps=<16/duration>,scale=480:-1,tile=4x4" -frames:v 1 $W/sheet-<n>.jpg`, one per
-part), upload each (`bin/hub upload_url file_name=ref-<REF>-sheet-<n>.jpg
-channel_id=<channel> kind=frame`, PUT, `log_asset` is not needed) and put their
-public URLs in `bible.frames` (at most 6).
+**Frames (9 Dec 2026: full size, the samples draw from them):** the sample
+worker draws by looking at these, so they must show detail.
+
+- **20–30 key frames at 1920×1080** (JPEG quality 90): one of every kind of
+  shot (the opening, each recurring backdrop, a surface or establishing shot,
+  each card, polaroid, checklist, globe or map, chart, title card, a caption
+  on screen, the ending). `ffmpeg -ss <t> -i $W/video -frames:v 1 -q:v 3
+  $W/key-<n>.jpg`; name each by what it shows: `key-07-title-card.jpg`.
+- **A close crop of each recurring subject and device** (every animal,
+  person, vehicle or object drawn again and again, and each card template),
+  the subject filling the crop, at least 600 px wide: `ffmpeg -ss <t> -i
+  $W/video -frames:v 1 -vf "crop=w:h:x:y" -q:v 3 $W/crop-orca.jpg`.
+- One or two contact sheets of the whole video for the overview.
+
+Upload each (`bin/hub upload_url file_name=ref-<REF>-<its name>.jpg
+channel_id=<channel> kind=frame`, PUT; `log_asset` is not needed) and put the
+public URLs in `bible.frames`, crops first (at most 40).
 
 ## 3. Save (and talk to the person)
 

@@ -26,12 +26,19 @@ like this":
    weight, the hex colours, the gradient, the layers, the camera move, the
    caption size and colours, the shot length. Where it is silent, do what the
    reference does.
-2. **Look at the reference.** `Reference frames` are contact sheets of it:
-   open each one and keep them open in your head while you design. Your
-   frames should sit next to them and look like the same channel.
+2. **Look at the reference, at full size.** `Reference frames` holds 20–40
+   pictures of it: full 1080p key frames and close crops of each subject
+   (`…-crop-orca.jpg`, `…-crop-polaroid.jpg`). Open every one before you
+   draw, and open a subject's crop again while you draw that subject. (Older
+   Guides have only 2–4 contact sheets; their tiles are small, so look at
+   them zoomed in.)
 3. **Rules and lessons** (`snapshot.rules`, `snapshot.learned`) are the
    person's own words: they win over the Style.
-4. **Make it good.** Every line of the voice gets its own picture (a new shot
+4. **The Guide is the floor, not the ceiling.** Never below the reference's
+   level, and always try to beat it: a better shot, a clearer diagram, a
+   richer subject, a stronger moment. The Style tells you how it looks; the
+   story and the shots are yours.
+5. **Make it good.** Every line of the voice gets its own picture (a new shot
    or a clear change inside the shot) about as often as the Style's Pacing
    says; the frame is full and balanced, never a small thing in one corner of
    an empty frame; the subject is big enough to read; text sits inside its box
@@ -44,8 +51,13 @@ real person's likeness or voice.
 every line has audio and the speech check finds it in the final mix, or the
 sample **fails** with a plain reason and a suggestion.
 
-**Fast** (`draft`, 720p): one look at your frames. **Best** (`best`, 1080p):
-two looks, fixing what you see each time.
+**Where the time goes:** most of it on the picture. The main subjects (the
+animals, people, objects, the backdrop and the card templates) are what the
+eye judges first; a blob where the reference has a real illustration loses
+the sample however good the rest is. **Fast** (`draft`, 720p): the subjects
+compared with the reference once, the frames looked at once. **Best**
+(`best`, 1080p): the subjects compared and improved **three** times, the
+frames looked at twice.
 
 ## The plumbing
 
@@ -131,13 +143,38 @@ python3 tools/sample_run.py sound $SAMPLE --music-mood "<the Style's Sound in tw
    motion, look, text, sound) and check it: `python3 tools/reference.py
    recipe-check $W/build/recipe.json`. One shot per line or faster, as the
    Pacing says.
-2. **Build the reusable pieces once, in the kit** (the backdrop, each
-   subject, the card or infographic templates, the caption component), the
-   way the Style's `How to build` says; the sample's scenes in
-   `src/this-video/`. Composition `Sample`, 1920×1080 (1080×1920 when the
-   Guide says vertical), everything driven by the frame number, never more
-   than 3 flashes in a second.
-3. **Look, then fix:**
+2. **Draw the main subjects first, in the kit** (each animal, person or
+   object the shots need, the backdrop, the card and infographic templates,
+   the caption component), the way the Style's `Look` and `How to build` say.
+   A subject from the last sample (the look pack) is your starting point:
+   make it better, never start it again. Draw like an illustrator: the real
+   anatomy and silhouette (an orca's eye patch, saddle patch, white belly and
+   chin, a shark's gill slits and countershading), the outline weight, the
+   two-tone shading, highlights, marks and texture the reference has.
+   List them in `$W/build/assets.json` (`[{"name": "orca", "ref": "<its crop
+   or a key frame URL from Reference frames>"}]`) and add an `Assets`
+   composition: one frame per entry, in that order, the subject big on its
+   backdrop. Then:
+
+   ```bash
+   python3 tools/sample_run.py assets $SAMPLE --project <project dir> --pass 1
+   ```
+
+   Each `assets/pass1/<name>.png` is the reference (left) next to yours
+   (right). Open every one at full size; in `pass1.md` write, per subject,
+   what is weaker than the reference and what you change; change it. Best:
+   `--pass 2` and `--pass 3`, the same again. `review` refuses until these
+   passes are written.
+3. **Fonts:** load the Style's fonts from npm (`@fontsource/<family>`, files
+   in the project, so the render needs no network). Write
+   `$W/build/fonts.json`: `[{"family": "Raleway", "loaded": true}]`; when a
+   family cannot be loaded, use the closest one you have and write
+   `{"family": "Raleway", "loaded": false, "used_instead": "Montserrat"}`. The
+   sample is never failed for a font: `save` tells the person.
+4. **Build the shots** from those pieces in `src/this-video/`. Composition
+   `Sample`, 1920×1080 (1080×1920 when the Guide says vertical), everything
+   driven by the frame number, never more than 3 flashes in a second.
+5. **Look, then fix:**
 
    ```bash
    python3 tools/sample_run.py review $SAMPLE --project <project dir> --pass 1
