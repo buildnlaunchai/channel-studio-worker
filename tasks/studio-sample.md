@@ -102,6 +102,11 @@ of the sample it is about). The brief's `improve.do` says the rest:
 
 - `script.md` is already the parent's script: keep it word for word (the voice
   then comes from the cache, the timing stays).
+- 9 Dec 2026: the parent's voice and sound come with its project
+  (`improve.audio_kept`): `voice` and `sound` return at once and nothing is made
+  again. Only a note about a voice line (`redo.voice`) or the sound or music
+  (`redo.sound`) makes them again. A new sample from scratch writes its own
+  script and voice.
 - `improve.project` is the parent's Remotion project: `npm install` there and
   build in it. Change ONLY what the notes ask, at their times; every other shot,
   subject, caption and sound stays exactly as it is. (No project kept, an older
