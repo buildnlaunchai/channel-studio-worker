@@ -144,6 +144,25 @@ class Cut(unittest.TestCase):
         self.assertFalse(any("head-back's colors" in p for p in probs), probs)
 
 
+    def test_a_part_that_does_not_match_is_left_out_not_a_failed_build(self):
+        # 8 Dec 2026 (Sue Storm, Silver Surfer): sheet B's thigh in other colors, its back view at another scale
+        b = ps.cut_extras(ps.read_sheet(stand_in_b(tempfile.mktemp(suffix=".png"))))[0]
+        ts = np.array(b["thigh-sit"], dtype=np.float64)
+        if ts.max() > 1:
+            ts = ts / 255.0
+        ts[..., :3] = np.where(ts[..., 3:4] > 0.5, [0.1, 0.8, 0.1], ts[..., :3])         # bright green trousers
+        bad = dict(b, **{"thigh-sit": ts, "torso-back": ps._resize(b["torso-back"], 3.0)})
+        use, left = ps.pack_usable(sheet_a(), bad)
+        self.assertIn("thigh-sit", left)
+        for p in ("head-back", "torso-back", "hips-back"):                    # one back part wrong: no back view
+            self.assertIn(p, left)
+            self.assertNotIn(p, use)
+        self.assertTrue(any(p.startswith("hand-") for p in use))             # the new hands are still used
+        good, none = ps.pack_usable(sheet_a(), b)
+        self.assertEqual(none, {})
+        self.assertEqual(sorted(good), sorted(b))
+
+
 class Build(unittest.TestCase):
     def test_a_rig_from_both_sheets_has_a_back_view_the_new_hands_and_a_seated_thigh(self):
         with tempfile.TemporaryDirectory() as d:
@@ -174,12 +193,15 @@ class Build(unittest.TestCase):
             ids = {b["id"]: b for b in rig["views"]["back"]["bones"]}
             self.assertEqual(ids["shin_r"]["piece"], "shin-front")
 
-    def test_a_sheet_b_that_does_not_match_stops_the_build_with_what_to_do(self):
+    def test_a_sheet_b_that_does_not_match_still_builds_without_those_parts(self):
+        # 8 Dec 2026: never a failed build for sheet B; the parts that do not match are left out, with a note
         with tempfile.TemporaryDirectory() as d:
-            with self.assertRaises(cb.BuildError) as e:
-                cb.from_sheet(RICO, d, "rico", "Rico", "upload", "11111111-2222-4333-8444-555555555555", log=lambda *_: None,
-                              extras_path=stand_in_b(os.path.join(d, "b.png"), recolor=True))
-            self.assertIn("does not match sheet A", str(e.exception))
+            notes = []
+            folder = cb.from_sheet(RICO, d, "rico", "Rico", "upload", "11111111-2222-4333-8444-555555555555", log=notes.append,
+                                   extras_path=stand_in_b(os.path.join(d, "b.png"), recolor=True))
+            rig = json.load(open(os.path.join(folder, "rico", "rig.json")))
+            self.assertIn("front", rig["views"])
+            self.assertTrue(any("left out" in n for n in notes), notes)
 
     def test_without_sheet_b_the_rig_is_as_before(self):
         with tempfile.TemporaryDirectory() as d:
