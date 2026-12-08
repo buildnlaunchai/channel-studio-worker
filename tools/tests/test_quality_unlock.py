@@ -187,6 +187,10 @@ class FakeTools:
             j("wait.json", {"output_key": "ytch/samples/2026-11/x-sample.mp4"})
         elif (tool, sub) == ("reference.py", "qc"):
             j("safety.json", {"ok": True, "speech": {"narration": "planned", "speech_present": True, "lines": 4, "lines_voiced": 4}})
+        elif cmd[0] == "tar" and "-czf" in cmd:
+            _write(cmd[cmd.index("-czf") + 1], "tgz")
+        elif cmd[0] == "curl" and "-o" in cmd:
+            _write(cmd[cmd.index("-o") + 1], "tgz")
         elif tool == "stills_review.py" and sub == "shoot":
             o = cmd[cmd.index("--out") + 1]
             n = cmd[cmd.index("--pass") + 1]
@@ -205,7 +209,7 @@ class SampleRun(unittest.TestCase):
         self.w = sample_run.wdir("s1", self.root)
         self.hub_calls = []
 
-    def hub(self, quality="draft", refuse=None):
+    def hub(self, quality="draft", refuse=None, improve=None):
         def fn(tool, args):
             self.hub_calls.append((tool, args))
             if tool == "sample_claim" and refuse:
@@ -214,10 +218,14 @@ class SampleRun(unittest.TestCase):
                 return "run-1"
             if tool == "sample_claim":
                 return {"sample": {"claim_id": "c1", "channel_id": "ch1", "guide_version": 3, "idea": "The printer that prints tomorrow",
-                                   "options": {"voice": {"mode": "cast"}, "sfx": False, "music": True, "quality": quality},
+                                   "options": {"voice": {"mode": "cast"}, "sfx": False, "music": True, "quality": quality,
+                                               **({"improve": improve} if improve else {})},
                                    "render": {"agent_online": True, "agent": {"platform": "darwin"}}}, "snapshot": {"cast": []}}
             if tool == "upload_url":
-                return {"signedUrl": "https://r2/put", "key": "ytch/samples/k.mp4", "contentType": "video/mp4"}
+                return {"signedUrl": "https://r2/put", "key": "ytch/samples/k.mp4", "contentType": "video/mp4", "publicUrl": "https://pub/k"}
+            if tool == "sample_source":
+                return {"id": "p1", "script": "L001 MIRA: Picture this.", "title": "Orcas", "url": "https://pub/p1.mp4",
+                        "source_url": "https://pub/p1-source.tgz"}
             return {"ok": True}
         return fn
 
@@ -240,10 +248,30 @@ class SampleRun(unittest.TestCase):
         _write(os.path.join(self.w, "build", "sets.json"), "{}")
         _write(os.path.join(self.w, "build", "shots.json"), "{}")
 
-    def runner(self, quality="draft", codes=None, refuse=None):
+    def runner(self, quality="draft", codes=None, refuse=None, improve=None):
         os.makedirs(self.w, exist_ok=True)
         self.tools = FakeTools(self.w, codes)
-        return sample_run.Runner("s1", root=self.root, run=self.tools, hub=self.hub(quality, refuse), log=lambda m: None)
+        return sample_run.Runner("s1", root=self.root, run=self.tools, hub=self.hub(quality, refuse, improve), log=lambda m: None)
+
+    def test_improve_keeps_the_script_and_project_and_needs_one_look(self):
+        # 071 (9 Dec 2026): Improve this sample
+        r = self.runner("best", improve={"of": "p1", "notes": [{"text": "The orca is cut by the left edge.", "at_s": 16}]})
+        brief = r.start()
+        self.assertEqual(brief["review_passes"], 1)
+        self.assertTrue(brief["improve"]["project"].endswith("project"))
+        self.assertIn("ONLY what the notes ask", brief["improve"]["do"])
+        self.assertEqual(open(os.path.join(self.w, "script.md")).read(), "L001 MIRA: Picture this.")
+        r.voice()
+        r.sound()
+        r.review("/proj", 1)                                     # no asset passes: the subjects are the parent's
+        _write(os.path.join(self.w, "review", "pass1", "pass1.md"), "## Frame 480\n\n- Weak: orca cut at the edge\n- Change: moved in\n")
+        _write(os.path.join(self.w, "master.wav"), "")
+        os.makedirs(os.path.join(self.root, "proj-src"), exist_ok=True)
+        r.render(os.path.join(self.root, "proj-src"))
+        r.check()
+        r.save("Orcas", "Fixed the orca at 0:16.")
+        keep = [a for t, a in self.hub_calls if t == "sample_source_save"]
+        self.assertEqual(keep and keep[0]["r2_url"], "https://pub/k")
 
     def test_a_fast_sample_end_to_end(self):
         r = self.runner()

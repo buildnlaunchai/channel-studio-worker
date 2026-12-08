@@ -94,6 +94,24 @@ Build in a Remotion project from the base kit (`tasks/production-worker.md` ›
 $W/claim.json --json $W/lookpack.json` first: `same_look` means the backdrop,
 subjects and components from the last sample are ready to reuse.)
 
+### Improve this sample (9 Dec 2026)
+
+When the brief has `improve`, the person liked a sample and wants only some
+things changed: `improve.notes` (each a `text`, most with `at_s`, the second
+of the sample it is about). The brief's `improve.do` says the rest:
+
+- `script.md` is already the parent's script: keep it word for word (the voice
+  then comes from the cache, the timing stays).
+- `improve.project` is the parent's Remotion project: `npm install` there and
+  build in it. Change ONLY what the notes ask, at their times; every other shot,
+  subject, caption and sound stays exactly as it is. (No project kept, an older
+  sample: rebuild it from the look pack as close to the parent as you can,
+  watching `improve.parent_url`.)
+- Skip the subject passes (`assets`): the subjects are the parent's. One
+  `review` pass: check each note is done and nothing else moved.
+- `render --project <improve.project>`, `check`, `save`. The summary lists
+  each note and what you changed for it, in one line each.
+
 ## 2. The script
 
 `python3 tools/sample_run.py step $SAMPLE writing_script`
@@ -200,7 +218,7 @@ python3 tools/sample_run.py check $SAMPLE
 picture → the project, then `render`), check again. Then:
 
 ```bash
-python3 tools/sample_run.py save $SAMPLE --title "<title>" --summary "<2–4 sentences>"
+python3 tools/sample_run.py save $SAMPLE --title "<title>" --summary "<2–4 sentences>"   # also keeps the project (Improve starts from it)
 python3 tools/look_pack.py push <channel_id> --kit $W/kit --guide $W/claim.json --made-by sample --guide-version <the Guide version>
 ```
 
