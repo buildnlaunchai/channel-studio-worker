@@ -1038,12 +1038,12 @@ def pack_fit(sheet_a, sheet_b):
     hands, which have none, by the sheet's middle scale."""
     k, agree = pack_scale(sheet_a, sheet_b)
     if not agree:
-        return sheet_b, 1.0
-    own = {}
+        k = 1.0                              # 8 Dec 2026: no one scale (the hands keep theirs), but each body part
+    own = {}                                 # with a partner is still brought to its partner's size
     for b, a, how, _tol in PACK_PAIRS:
         if how != "area" and b in sheet_b and a in sheet_a:
             r = _pack_ratio(sheet_a, sheet_b, b, a, how)
-            if r and abs(r - 1.0) > 0.03:
+            if r and abs(r - 1.0) > 0.03 and 0.5 <= r <= 2.0:
                 own[b] = r
     if not own and abs(k - 1.0) <= 0.05:
         return sheet_b, 1.0
@@ -1056,7 +1056,28 @@ def pack_fit(sheet_a, sheet_b):
 
 def pack_check(sheet_a, sheet_b):
     """Does parts sheet B belong with sheet A (the same character, scale and colors)? -> list of plain problems
-    (empty = it matches). A mismatch means: make sheet B again in the same chat, with the model sheet and sheet A attached."""
+    (empty = it matches)."""
+    return [m for _b, m in pack_problems(sheet_a, sheet_b)]
+
+
+def pack_usable(sheet_a, sheet_b):
+    """8 Dec 2026: a part of sheet B that does not match sheet A is left out instead of failing the whole build.
+    The back view needs all its parts (head, torso, hips from behind, the lower leg from behind): one of them wrong
+    leaves the back view out. -> (the parts to use, {part: problem} left out)"""
+    probs = {}
+    for b, m in pack_problems(sheet_a, sheet_b):
+        probs.setdefault(b, m)
+    back = ("head-back", "torso-back", "hips-back", "shin-back")
+    if any(p in probs for p in back):
+        why = next(probs[p] for p in back if p in probs)
+        for p in back:
+            if p in sheet_b:
+                probs.setdefault(p, f"the back view is left out ({why})")
+    return {p: v for p, v in sheet_b.items() if p not in probs}, probs
+
+
+def pack_problems(sheet_a, sheet_b):
+    """-> [(part of sheet B, plain problem)]"""
     probs = []
     # a hand's box depends on its shape (two fingers up, a spread palm): each new hand is held against the middle of
     # sheet A's four hands, loosely; a hand at half or twice that size is drawn at another scale
@@ -1076,9 +1097,9 @@ def pack_check(sheet_a, sheet_b):
             lo, hi = 1 - tol, 1 + tol
         if not lo <= r <= hi:
             what = "sheet A's hands" if how == "area" and a_hand else f"{a} on sheet A"
-            probs.append(f"{b} is {round(100 * r)} % the size of {what}: draw sheet B at the same scale")
+            probs.append((b, f"{b} is {round(100 * r)} % the size of {what}: draw sheet B at the same scale"))
         if b not in NO_COLOR_CHECK and not _near(_colors(sheet_b[b]), _colors(sheet_a[a])):
-            probs.append(f"{b}'s colors do not match {a} on sheet A: the same clothes and skin colors")
+            probs.append((b, f"{b}'s colors do not match {a} on sheet A: the same clothes and skin colors"))
     return probs
 
 

@@ -245,12 +245,13 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
         if k != 1.0:
             log(f"sheet B was drawn at {round(100 * k)} % of sheet A's scale: scaled to match")
             xrep["scaled_from"] = k
-        probs = ps.pack_check(pieces, extras)
-        if probs:
-            raise BuildError("Parts sheet B does not match sheet A: " + "; ".join(probs[:4]) + (" …" if len(probs) > 4 else ""),
-                             "Make sheet B again in the same chat, with the model sheet and sheet A attached.")
+        # 8 Dec 2026: a part that does not match sheet A is left out (with a note), never a failed build
+        extras, left_out = ps.pack_usable(pieces, extras)
+        for p, why in sorted(left_out.items()):
+            log(f"sheet B: {p} left out: {why}")
         pieces.update(extras)
-        report["extras_sheet"] = {"parts": sorted(extras), "rows": xrep.get("rows"), "scaled_from": xrep.get("scaled_from", 1.0)}
+        report["extras_sheet"] = {"parts": sorted(extras), "rows": xrep.get("rows"), "scaled_from": xrep.get("scaled_from", 1.0),
+                                  "left_out": left_out}
         log(f"sheet B: {len(extras)} parts (back view, {sum(1 for p in extras if p.startswith('hand-'))} hands, seated thigh)")
     replaced = []
     for part in sorted(os.listdir(parts_dir)) if parts_dir and os.path.isdir(parts_dir) else []:
