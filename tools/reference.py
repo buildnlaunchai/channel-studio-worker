@@ -533,6 +533,36 @@ def validate_analysis(a):
     rc = a.get("recipe")
     if not isinstance(rc, str) or not 1 <= len(rc.strip()) <= 4000:
         p.append("recipe: a short recipe text, 1–4000 characters")
+    p += bible_problems(a.get("bible"))
+    return p
+
+
+BIBLE_FIELDS = ("Look", "Animation", "Camera", "Depth and light", "On-screen text", "Voice", "Script", "Sound",
+                "Pacing", "How to build")
+
+
+def bible_problems(b):
+    """8 Dec 2026 (Hub 067): the style bible, required: the reference written up like a brief to an editor. It becomes
+    the Guide's Style, the brief every sample and video of the channel follows."""
+    if not isinstance(b, dict) or not isinstance(b.get("fields"), dict):
+        return ['bible: {"fields": {"Look": "…", "Animation": "…", …}, "frames": ["https://…"]} (tasks/reference-analyze.md › 2b)']
+    p, f = [], b["fields"]
+    if not 1 <= len(f) <= 14:
+        p.append("bible.fields: 1–14 fields")
+    for k, v in f.items():
+        if not 1 <= len(k.strip()) <= 80 or k in ("items", "From reference", "Reference frames"):
+            p.append(f'bible.fields: "{k[:90]}" is not a field name')
+        elif not isinstance(v, str) or not 1 <= len(v.strip()) <= 4000:
+            p.append(f'bible.fields."{k}": text, 1–4000 characters')
+    missing = [k for k in ("Look", "Animation", "Camera", "On-screen text", "Pacing") if k not in f]
+    if missing:
+        p.append("bible.fields: also write " + ", ".join(missing))
+    short = [k for k, v in f.items() if isinstance(v, str) and k in ("Look", "Animation", "Camera") and len(v.strip()) < 200]
+    if short:
+        p.append("bible.fields: " + ", ".join(short) + " too short (concrete: sizes, hex colours, seconds, percentages)")
+    fr = b.get("frames", [])
+    if not isinstance(fr, list) or len(fr) > 6 or any(not isinstance(u, str) or not re.match(r"^https://\S+$", u) for u in fr):
+        p.append("bible.frames: at most 6 https picture URLs")
     return p
 
 

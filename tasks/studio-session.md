@@ -60,6 +60,16 @@ Every Hub call goes through `bin/hub`.
    `guide_version`, say in a sentence what changed since and whether it
    already answers the feedback. You cannot make a sample from the chat:
    end with "Press **Make another** to see it with the new Guide."
+   **Reference first (8 Dec 2026):** when the Style came from a reference
+   (`From reference`), a change to how it looks, moves, is shot, captioned,
+   paced, voiced or written goes INTO that Style field (`set_field` on
+   `style` › `Look`, `Animation`, `Camera`, `Depth and light`, `On-screen
+   text`, `Pacing`, `Voice`, `Script`, `Sound`: the whole field rewritten
+   with the change worked in, concrete: px, hex, seconds), never a loose
+   rule next to it, so the Style stays one clear brief. A rule is for what
+   the person wants on every video whatever the style ("never more than 5 s
+   on one shot"). Each change is its own Guide version: the person compares
+   samples and keeps or undoes it.
 
 10. **Characters** (3 Dec 2026): who people *look* like is built by the person in **Studio › Characters**
     (Upload rig), not in the chat, and Claude never builds or proposes a rig. When the person describes a
