@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 
 const out = (cmd, args, timeout = 8000) => {
   try {
@@ -53,6 +53,16 @@ export function hasNvenc({ ffmpeg = systemFfmpeg(), gpu = gpuName() } = {}) {
   return /\bh264_nvenc\b/.test(out(ffmpeg, ['-hide_banner', '-encoders']));
 }
 
+/** 1.5.0: the computer's own name, as its owner sees it ("Zahid's MacBook Pro"; a PC's name; a Linux host name). */
+export function deviceName(platform = process.platform) {
+  let n = '';
+  if (platform === 'darwin') n = out('scutil', ['--get', 'ComputerName']).trim();
+  if (!n && platform === 'win32') n = String(process.env.COMPUTERNAME || '').trim();
+  if (!n) n = os.hostname().replace(/\.local$/i, '').trim();
+  n = n.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return n ? n.slice(0, 60) : null;
+}
+
 export function detect({ platform = process.platform } = {}) {
   const cpus = os.cpus();
   const gpu = gpuName(platform);
@@ -60,6 +70,7 @@ export function detect({ platform = process.platform } = {}) {
   return {
     version: VERSION,
     platform,
+    device_name: deviceName(platform),
     arch: process.arch,
     cpus: cpus.length,
     cpu_model: (cpus[0]?.model || '').trim() || null,
