@@ -561,8 +561,8 @@ def bible_problems(b):
     if short:
         p.append("bible.fields: " + ", ".join(short) + " too short (concrete: sizes, hex colours, seconds, percentages)")
     fr = b.get("frames", [])
-    if not isinstance(fr, list) or len(fr) > 6 or any(not isinstance(u, str) or not re.match(r"^https://\S+$", u) for u in fr):
-        p.append("bible.frames: at most 6 https picture URLs")
+    if not isinstance(fr, list) or len(fr) > 40 or any(not isinstance(u, str) or not re.match(r"^https://\S+$", u) for u in fr):
+        p.append("bible.frames: at most 40 https picture URLs")
     return p
 
 

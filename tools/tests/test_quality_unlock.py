@@ -159,6 +159,7 @@ class StillsReview(unittest.TestCase):
 
 
 def _write(p, text):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as fh:
         fh.write(text)
 
@@ -220,8 +221,18 @@ class SampleRun(unittest.TestCase):
             return {"ok": True}
         return fn
 
+    def assets_done(self, r, passes=1):
+        """9 Dec 2026: the main subjects were drawn and compared with the reference `passes` times."""
+        st = r.state()
+        st["asset_passes"] = list(range(1, passes + 1))
+        r.save_state(st)
+        for n in range(1, passes + 1):
+            _write(os.path.join(self.w, "assets", f"pass{n}", f"pass{n}.md"),
+                   "## orca\n\n- Weak: no saddle patch, eye patch too round\n- Change: grey saddle, teardrop eye patch\n")
+
     def ready(self, r, passes=1):
         """3 Dec 2026: every sample looks at its frames (Fast once) and writes its sets and shots before it renders."""
+        self.assets_done(r, 3 if passes > 1 else 1)
         for n in range(1, passes + 1):
             r.review("/proj", n)
             _write(os.path.join(self.w, "review", f"pass{n}", f"pass{n}.md"),
@@ -271,6 +282,13 @@ class SampleRun(unittest.TestCase):
         with self.assertRaises(sample_run.Exit) as e:
             r.render("/proj")
         self.assertEqual(e.exception.code, sample_run.NEEDS)
+        with self.assertRaises(sample_run.Exit) as e:  # 9 Dec 2026: the subjects come first
+            r.review("/proj", 1)
+        self.assertIn("main subjects", e.exception.message)
+        self.assets_done(r, 2)
+        with self.assertRaises(sample_run.Exit):       # Best compares them 3 times
+            r.review("/proj", 1)
+        self.assets_done(r, 3)
         for n in (1, 2):
             res = r.review("/proj", n)
             self.assertTrue(res["sheet"].endswith("sheet.png"))
@@ -286,6 +304,24 @@ class SampleRun(unittest.TestCase):
         self.assertEqual(bundle[bundle.index("--quality") + 1], "best")
         steps = [c for c in self.tools.ran("progress.py") if "building" in c]
         self.assertTrue(any("Looking at the frames (pass 2 of 2)" in c for c in steps))
+
+    def test_assets_need_their_list_and_a_font_that_failed_is_told(self):
+        r = self.runner()
+        r.start()
+        with self.assertRaises(sample_run.Exit) as e:
+            r.assets("/proj", 1)
+        self.assertIn("build/assets.json", e.exception.message)
+        _write(os.path.join(self.w, "script.md"), "L001 MIRA: Hello.")
+        r.voice()
+        r.sound()
+        self.ready(r)
+        r.render("/proj")
+        r.check()
+        _write(os.path.join(self.w, "build", "fonts.json"), json.dumps([{"family": "Raleway", "loaded": False, "used_instead": "Inter"}]))
+        r.save("The printer", "Two sentences.")
+        save = next(a for t, a in self.hub_calls if t == "sample_save")
+        self.assertTrue(save["summary"].startswith("Font: Raleway could not be loaded, Inter was used instead."))
+        self.assertEqual(save["qc"]["font_warnings"], ["Raleway"])
 
     def test_a_refused_claim_stops_cleanly(self):
         r = self.runner(refuse="A person cancelled this sample")
