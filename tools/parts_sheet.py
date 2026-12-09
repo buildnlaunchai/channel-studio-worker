@@ -34,6 +34,7 @@ ChatGPT sheets (parts drawn close or touching, uneven spacing, soft edges, cream
 A row with too few parts is refused with a plain message that names the row and what it needs,
 so the person can make the sheet again or fix that part alone (`part`).
 """
+import re
 import argparse
 import json
 import os
@@ -89,6 +90,13 @@ LAYOUT_V1 = (
 # They are drawn in the hands row (the grip hand) or in an optional row of extras after the last row; each extra is
 # recognised by what it looks like (the hands' size and colors; the torso's colors and width), never by position.
 EXTRA_PARTS = ("hand-grip", "coat-lower", "prop")
+COAT_PART = "coat-lower"
+_COAT_WORDS = re.compile(r"\b(coat|trench ?coat|overcoat|greatcoat|skirt|dress|gown|robe|cloak|cape|kilt|tunic|frock|habit|kimono|sari|apron|lab ?coat|duster|poncho|abaya|cassock)s?\b", re.I)
+
+
+def wears_coat(text):
+    """True when a character's look names something that hangs below the waist (a long coat, a skirt, a dress, a robe)."""
+    return bool(_COAT_WORDS.search(text or ""))
 MAX_EXTRAS = 4
 # 4 Dec 2026: a character is made as ONE PACK in one chat (or one OpenAI run): a model sheet (the character turned
 # around), parts sheet A (PROMPT, above) and parts sheet B (EXTRAS_PROMPT: the back, the profile, more hands, a seated

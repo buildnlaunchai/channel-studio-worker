@@ -106,9 +106,20 @@ class ExtraParts(unittest.TestCase):
         self.assertEqual(rep.get("extras"), ["hand-grip"])
         self.assertIn("hand-fist", pieces)
 
+    def test_no_coat_unless_the_look_has_one(self):
+        # 9 Dec 2026: a "coat" hung from every waist; it is kept only when the character's look names one
+        out = os.path.join(self.tmp, "built-nocoat")
+        folder = cb.from_sheet(self.sheet, out, "rico", "Rico", log=lambda *_: None, face_input={"look": "a hero in a blue suit"})
+        with open(os.path.join(folder, "rico", "rig.json")) as fh:
+            rig = json.load(fh)
+        for v in ("front", "three-quarter"):
+            self.assertNotIn("coat", [b["id"] for b in rig["views"][v]["bones"]])
+        self.assertTrue(ps.wears_coat("a long red dress") and not ps.wears_coat("blue suit, boots"))
+
     def test_the_rig_uses_them(self):
         out = os.path.join(self.tmp, "built")
-        folder = cb.from_sheet(self.sheet, out, "rico", "Rico", log=lambda *_: None)
+        folder = cb.from_sheet(self.sheet, out, "rico", "Rico", log=lambda *_: None,
+                               face_input={"look": "a lamplighter in a long brown coat"})
         with open(os.path.join(folder, "rico", "rig.json")) as fh:
             rig = json.load(fh)
         self.assertIn("grip", rig["slots"]["hand"]["states"])
