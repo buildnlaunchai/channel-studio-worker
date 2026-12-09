@@ -150,3 +150,26 @@ class Rebuild(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LongHairSeat(unittest.TestCase):
+    """9 Dec 2026: a head with long hair hanging below the chin sits on the neck by its jaw, not by the hair's ends."""
+
+    def test_long_hair_chin_and_cut(self):
+        import numpy as np
+        import autorig as ar
+        h, w = 200, 140
+        a = np.zeros((h, w, 4))
+        a[10:190, 10:130] = [0.35, 0.2, 0.1, 1.0]                 # hair, down to the shoulders
+        yy, xx = np.mgrid[0:h, 0:w]
+        face = ((yy - 75) / 55.0) ** 2 + ((xx - 70) / 40.0) ** 2 <= 1
+        a[face] = [0.95, 0.75, 0.6, 1.0]                            # the face ends at y 130
+        m = a[..., 3] > 0.5
+        chin = ar.long_hair_chin(a, m, [0.95, 0.75, 0.6])
+        self.assertIsNotNone(chin)
+        self.assertLess(chin, 140)
+        cut = ar.chin_cut(m, chin)
+        self.assertFalse(cut[170:].any())
+        short = a.copy()
+        short[135:, :, 3] = 0                                       # short hair: nothing hangs below the chin
+        self.assertIsNone(ar.long_hair_chin(short, short[..., 3] > 0.5, [0.95, 0.75, 0.6]))

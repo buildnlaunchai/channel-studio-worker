@@ -558,6 +558,30 @@ def seat_on_drawn_neck(torso_m, head_m, neck, seat, show=None):
     return [float(nx), float(max(ny, want))]
 
 
+LONG_HAIR = 0.15         # 9 Dec 2026: hair (or a hood) hanging this share of the head's height below the face's chin
+
+
+def long_hair_chin(head_rgba, head_m, skin):
+    """The face's chin row when long hair hangs well below it (the head's mask ends in hair, not the chin), else None."""
+    try:
+        sc = skin_chin(head_rgba, head_m, skin)
+    except Exception:
+        return None
+    if not sc:
+        return None
+    y0, y1, _, _ = _rows(head_m)
+    return float(sc["chin"][1]) if y1 - sc["chin"][1] > LONG_HAIR * (y1 - y0) else None
+
+
+def chin_cut(head_m, chin_y):
+    """The head's mask down to its chin only (the hair hanging below it left out), for seating the jaw on the neck."""
+    if chin_y is None:
+        return head_m
+    m = head_m.copy()
+    m[int(round(chin_y)) + 1:, :] = False
+    return m
+
+
 def head_seat(head_m, neck_width):
     """Where a head with no neck sits on a drawn neck: the lowest row (from the chin up) where the head
     covers the neck's whole width around the chin's middle, so the chin hangs in front of the neck and the
@@ -633,7 +657,7 @@ def secure_drawn_neck(parts, pieces):
         return parts, {}
     rep = {}
     for t, hd in NECK_PAIRS:
-        tm, hm = _mask(pieces[t]), _mask(pieces[hd])
+        tm, hm = _mask(pieces[t]), chin_cut(_mask(pieces[hd]), parts[hd].get("long_hair"))
         top, width = parts[t]["neck_top"], parts[t]["neck_drawn"]
         seat = parts[hd]["joints"].get("seat") or head_seat(hm, width)
         parts[hd]["joints"]["seat"] = seat
@@ -846,8 +870,13 @@ def measure(pieces, drawn_neck=False, neck_show=None):
         for p, hd in (("torso-front", "head-front"), ("torso-side", "head-side")):
             out[p]["neck_drawn"] = round(drawn[p]["width"], 1)          # the drawn neck's width (not a joint)
             out[p]["neck_top"] = [round(v, 2) for v in drawn[p]["top"]]  # the middle of its flat top (not a joint)
-            out[hd]["joints"]["seat"] = head_seat(masks[hd], drawn[p]["width"])
-            out[p]["joints"]["neck"] = seat_on_drawn_neck(masks[p], masks[hd], drawn[p], out[hd]["joints"]["seat"], neck_show)
+            # 9 Dec 2026: long hair hanging below the chin: the jaw (not the hair's ends) sits on the neck
+            lh = long_hair_chin(pieces[hd], masks[hd], skin)
+            if lh is not None:
+                out[hd]["long_hair"] = round(lh, 1)
+            hm_c = chin_cut(masks[hd], lh)
+            out[hd]["joints"]["seat"] = head_seat(hm_c, drawn[p]["width"])
+            out[p]["joints"]["neck"] = seat_on_drawn_neck(masks[p], hm_c, drawn[p], out[hd]["joints"]["seat"], neck_show)
     elif "neck" in masks:                   # layout v2: the neck is its own part (the heads end at the chin)
         out["neck"]["joints"] = neck_joints(masks["neck"])
         for p, hd in (("torso-front", "head-front"), ("torso-side", "head-side")):
@@ -1889,8 +1918,10 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
         f = face.get(v) or {}
         hj = J[head]
         w, h = size[head]
+        lh = parts[head].get("long_hair") if drawn_neck else None
+        clip_h = round(lh + CHIN_MARGIN * h, 1) if lh is not None else (h if drawn_neck else round(hj["chin"][1], 1))
         bones = [{"id": "face", "parent": "head", "at": _r(hj["neck"]), "piece": head, "pivot": _r(hj["neck"]),
-                  "clip": [0, 0, w, h if drawn_neck else round(hj["chin"][1], 1)]}]
+                  "clip": [0, 0, w, clip_h]}]
         eyes, brows, mouth = f["eyes"], f["brows"], f["mouth"]
         far = {} if v == "front" else {"scale": [0.78, 1]}
         bones += [{"id": "eye_r", "parent": "head", "at": _r(eyes[0]), "slot": "eye"},
@@ -1944,7 +1975,10 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
         neck = ["neck"] if neck_piece else []
         # a drawn neck: the whole head (it has no neck) goes ABOVE the torso; else it goes behind and "face"
         # draws it again above its chin line
-        mid = ["torso", "head"] if drawn_neck else neck + ["head", "torso"]
+        # 9 Dec 2026: long hair on a drawn neck: the head goes behind the torso (the hair's ends hang behind the
+        # shoulders) and "face" draws it again down to the chin, over the neck
+        mid = (["head", "torso"] if parts[head].get("long_hair") is not None else ["torso", "head"]) if drawn_neck \
+            else neck + ["head", "torso"]
         if v == "front":
             draw = ["shin_r", "shin_l", "thigh_r", "thigh_l", "pelvis"] + coat + mid + feat + \
                    ["hand_r", "forearm_r", "upper_arm_r", "hand_l", "forearm_l", "upper_arm_l"]
