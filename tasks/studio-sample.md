@@ -126,7 +126,11 @@ of the sample it is about). The brief's `improve.do` says the rest:
 ### The floor (9 Dec 2026)
 
 When the brief has `floor`, the person approved a sample as the floor: watch
-`floor.clip` and the stills in `floor.stills` before you plan. Your sample
+`floor.clip` and the stills in `floor.stills` before you plan. When
+`floor.project` is set it is unpacked in `$W/project`: **build in it** (keep its
+kit, characters, animals, sets, components and caption style; write this
+sample's own scenes; its subjects need only one comparison pass). No project
+(an older sample): rebuild its look from the clip first, then build on it. Your sample
 must be at least that good (drawing, people and animals, light, motion,
 captions, sound) and better where you can. It is a minimum, never a
 template: a different topic gets its own story, sets, shots and layout;

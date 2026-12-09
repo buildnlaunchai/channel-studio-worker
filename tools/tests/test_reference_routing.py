@@ -60,10 +60,12 @@ class Routing(unittest.TestCase):
             build = fh.read()
         with open(os.path.join(REPO, "docs", "WORKER_CONTRACT.md")) as fh:
             contract = fh.read()
-        self.assertIn("It **always** waits for a\n  person, also when the channel auto-approves", build)
+        # 074 (9 Dec 2026): it waits only when the channel does not auto-approve scripts
+        self.assertIn("**Script ready** when the channel does not\n  auto-approve scripts", build)
+        self.assertIn("goes straight on to Voice", build)
         self.assertIn("bin/hub\n  save_scene_plan @$W/scene-plan.json", build)
         self.assertIn("python3 tools/reference.py scenes $W/scene-plan.json", build)
-        self.assertIn("Script ready** (always a person, also with the channel's auto-approve on", contract)
+        self.assertIn("Script ready** (a person when the channel does not auto-approve scripts", contract)
         self.assertNotIn("with the channel's auto-approve on: `voice`", contract)
 
 

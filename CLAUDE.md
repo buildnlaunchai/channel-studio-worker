@@ -20,6 +20,10 @@ New character builds, drafts, Rhubarb lip sync).
 - **A Studio sample follows `tasks/studio-sample.md` only** (plus the hard rules, the safety rules and the Hub
   cheat sheet below). The long production sections below (sets, shots, cast, Repertory, look options, puppet moves)
   are for full videos; a sample does not run their checks.
+- **The floor and full videos (9 Dec 2026).** A sample the person approved is the floor (the Guide's golden.floor;
+  only an approve changes the channel's published Guide, Hub 073). New samples and every full video start from its
+  project (`tools/floor.py`) and must be at least as good, with their own story and shots. A full video is a reference
+  video made like a long sample, chapter by chapter, kept between runs, always 1080p (`tasks/reference-build.md`).
 - **The Guide's Style is the brief.** A reference's analysis writes it (`tasks/reference-analyze.md` › 2b, the style
   bible: Look, Animation, Camera, Depth and light, On-screen text, Pacing, Voice, Script, Sound, How to build, and
   the reference's frames). Make videos that look and feel like that reference without copying it, the way you would
