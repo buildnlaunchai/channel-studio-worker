@@ -19,7 +19,13 @@ export function installedVersion(dir) {
  * when that file is not there. Elsewhere: npm.
  */
 export function npmCommand({ platform = process.platform, execPath = process.execPath, exists = existsSync } = {}) {
-  if (platform !== 'win32') return { cmd: 'npm', pre: [], shell: false };
+  if (platform !== 'win32') {
+    // 9 Dec 2026: a LaunchAgent starts with a bare PATH (no nvm or Homebrew bin), so "npm" was not found
+    // (spawn npm ENOENT). The npm that comes with this node runs by this node: <prefix>/lib/node_modules/npm.
+    const P = pathFor(platform);
+    const cli = P.join(P.dirname(P.dirname(execPath)), 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js');
+    return exists(cli) ? { cmd: execPath, pre: [cli], shell: false } : { cmd: 'npm', pre: [], shell: false };
+  }
   const P = pathFor('win32');
   const cli = P.join(P.dirname(execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
   return exists(cli) ? { cmd: execPath, pre: [cli], shell: false } : { cmd: 'npm.cmd', pre: [], shell: true };

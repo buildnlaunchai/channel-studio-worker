@@ -51,7 +51,10 @@ test('Windows npm: node.exe runs npm-cli.js (no shell, no npm.cmd quoting); npm.
   const cli = 'C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js';
   assert.deepEqual(npmCommand({ platform: 'win32', execPath: WIN_NODE, exists: (f) => f === cli }), { cmd: WIN_NODE, pre: [cli], shell: false });
   assert.deepEqual(npmCommand({ platform: 'win32', execPath: WIN_NODE, exists: () => false }), { cmd: 'npm.cmd', pre: [], shell: true });
-  assert.deepEqual(npmCommand({ platform: 'darwin' }), { cmd: 'npm', pre: [], shell: false });
+  assert.deepEqual(npmCommand({ platform: 'darwin', exists: () => false }), { cmd: 'npm', pre: [], shell: false });
+  // a LaunchAgent's bare PATH: the npm next to this node, run by this node
+  assert.deepEqual(npmCommand({ platform: 'darwin', execPath: '/Users/z/.nvm/versions/node/v20.11.0/bin/node', exists: () => true }),
+    { cmd: '/Users/z/.nvm/versions/node/v20.11.0/bin/node', pre: ['/Users/z/.nvm/versions/node/v20.11.0/lib/node_modules/npm/bin/npm-cli.js'], shell: false });
   // ensureRemotion on Windows runs what npmCommand says (here node.exe has no npm-cli.js next to it: npm.cmd via the shell).
   // A Windows cache folder on a Mac is a relative name ("C:\\…"): made inside a temp folder, never in the repo.
   const root = mkdtempSync(join(tmpdir(), 'rem-'));
