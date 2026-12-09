@@ -304,6 +304,8 @@ class SampleRun(unittest.TestCase):
         self.assertIn("AT LEAST this good", brief["floor"]["do"])
         self.assertIn("never copy", brief["floor"]["do"])
         self.assertTrue([c for t, s, c in self.tools.calls if c[0] == "ffmpeg" and "fps=1/4,scale=960:-2" in c])
+        self.assertTrue(brief["floor"]["project"].endswith("project"))         # 073: starts from the floor's project
+        self.assertIn("START FROM ITS PROJECT", brief["floor"]["do"])
 
     def test_improve_keeps_the_script_and_project_and_needs_one_look(self):
         # 071 (9 Dec 2026): Improve this sample

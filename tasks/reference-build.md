@@ -8,9 +8,10 @@ pinned **Studio Guide is the rulebook** (Snowy Studio: its Look is followed, the
 `tasks/production-worker.md` › "4. Finish" (`finish_stage`, the suggestion
 on a failure, the next card, `finish_run`).
 
-**The path:** `topic → script → [a person, always: "Script ready"] → voice → build
-[→ a person: "Sample ready"] → render → qc → review`. No plan, plan check or
-per-chapter animation: the whole video is built in **one** build run.
+**The path:** `topic → script → [a person, unless the channel auto-approves scripts: "Script ready"] → voice →
+build [→ a person: "Sample ready"] → render → qc → review`. No plan or plan check. **9 Dec 2026: a full video is
+made like a long sample** (`tasks/studio-sample.md` is the method): it starts from the **floor** (the sample the
+person approved) and is built chapter by chapter, kept on the Hub between runs, always at Best quality (1080p).
 
 **What decides what — only the Guide:**
 - **Ignore** Style Lab looks, Craft Lab techniques, channel skills,
@@ -174,10 +175,12 @@ Everything below still applies; the note decides these four things (it wins over
   (`importance: "main"`) or a person with a `reason` stays `new` (a real public figure: `"reason": "a real person,
   drawn as an original figure"`). Build draws each `repertory` person with `repertoryActor(repertory,
   character_id, moves)` in every scene they are in; never draw them in code instead.
-- `finish_stage ok=true` → **Script ready**. It **always** waits for a
-  person, also when the channel auto-approves scripts: they read the script
-  with its scene plan, may add their own voice-over, then approve or ask for
-  a rewrite (a rewrite runs this stage again; save a new scene plan).
+- `finish_stage ok=true` → **Script ready** when the channel does not
+  auto-approve scripts: a person reads the script with its scene plan, may add
+  their own voice-over, then approves or asks for a rewrite (a rewrite runs
+  this stage again; save a new scene plan). With auto-approve on (Hub 074, 9 Dec
+  2026) the card goes straight on to Voice: the whole video is made while
+  nobody watches, so write the script as if it were final.
 
 ## Voice
 
@@ -272,9 +275,23 @@ same recipe and project as the full build; render it, upload
 `bin/hub save_sample episode_id=$EP run_id=$RUN r2_key=<key> duration_s=<s>`,
 then `finish_stage ok=true note="Sample ready: …"` → **Sample ready** (a
 person approves it or asks for a redo; `sample.note` is the redo note: do
-exactly that). Otherwise (no sample, or the sample was approved) build the
-whole video in one run:
+exactly that). Otherwise (no sample, or the sample was approved) build the whole video
+**like a long sample** (9 Dec 2026). The person liked how samples are made:
+light rules, the Guide's Style as the brief, the reference's frames looked at
+full size, the subjects compared with them, your own stills looked at and
+fixed. Do the same here, for every chapter:
 
+0. **Where it stands.** `python3 tools/floor.py restore --episode
+   work/episode.json --out $W/project`: `{"done": N, "of": M}` = an earlier run
+   of this stage built chapters 1–N already: go on with N+1 in that project
+   (`npm install` there). `{}` = a fresh build:
+   `python3 tools/floor.py fetch --from work/episode.json --out $W/floor
+   --project $W/project` gives the **floor** (golden.floor of the pinned Guide):
+   its clip and a still every 4 s (watch them), and its **project** in
+   `$W/project`: start from it (its kit, characters, animals, sets, components,
+   caption style, camera language), with this video's own story and shots; it
+   is a minimum, never a template (`do` says it). No floor, or no project: the
+   channel kit and look pack as before (`look_pack.py pull`).
 1. **`recipe.json` first** (`schema: "ytch.recipe/1"`, §3.12): `hook`
    (`end_s`, how it opens — from the hook owner), `shots` (every shot with
    `start_s`, `end_s`, what it shows, its camera move, `texts: [{text,
@@ -297,6 +314,19 @@ whole video in one run:
    entrances ≥ 6 frames), subtitles only when the Guide turns them on,
    the people's fonts. **SFX only from ElevenLabs** through `tools/sfx.py`
    (`fill`, then `log`), exactly as in `tasks/production-worker.md` › Sound.
+2b. **Chapter by chapter** (the recipe's shots in chapters of 30–45 s, on
+   their lines): for each chapter, like a Best sample: draw what is new in it
+   (a new animal, person, place, chart) and compare it with the reference
+   crops and the floor's stills, up to three times, fixing what is off; then
+   shoot its stills (`python3 tools/stills_review.py shoot … --frames <the
+   chapter's frames>`), write what is weak, fix it, shoot again (two passes),
+   and `python3 tools/ref_review.py run` against the Guide's frames. Then keep
+   it: `python3 tools/floor.py keep --episode work/episode.json --project
+   $W/project --done <N> --of <M>`. When this run has used most of its time
+   (about 25 minutes in this stage) and chapters are left: `bin/hub
+   release_episode episode_id=$EP run_id=$RUN note="Build: chapters 1–N of M
+   done"` and end the run; the next run goes on from step 0. Never a lower
+   quality to save time: always 1080p, every chapter looked at twice.
 3. **Compare before the full render:** render 6–10 stills across the video
    (`npx remotion still … --frame=<n>`) and compare them with the owners'
    analysis numbers: average shot length (the recipe's vs `shots.avg_s`,

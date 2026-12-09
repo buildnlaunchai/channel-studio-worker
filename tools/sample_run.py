@@ -298,30 +298,18 @@ class Runner:
         return out
 
     def _floor(self, snap_file):
-        """072: the floor, an approved sample in the Guide (golden.floor): downloaded with a few stills so it can be
-        watched. A minimum, never a template. None when the Guide has no floor."""
+        """072/073: the floor, an approved sample in the Guide (golden.floor): its clip, stills and project
+        (tools/floor.py). A new sample starts from its project (in $W/project) and must be at least as good, with its
+        own story. None when the Guide has no floor."""
+        import floor as floor_tool
         try:
             with open(snap_file, encoding="utf-8") as fh:
-                claim = json.load(fh)
-            fl = ((claim.get("snapshot") or {}).get("golden") or {}).get("floor")
-        except (OSError, ValueError, AttributeError):
+                fl = floor_tool.floor_of(json.load(fh))
+        except (OSError, ValueError):
             return None
-        if not isinstance(fl, dict) or not fl.get("url"):
+        if not fl:
             return None
-        d = self.path("floor")
-        os.makedirs(d, exist_ok=True)
-        clip = os.path.join(d, "floor.mp4")
-        r = self.run_fn(["curl", "-sfL", "--max-time", "600", "-o", clip, fl["url"]], capture_output=True, text=True)
-        have = getattr(r, "returncode", 1) == 0 and os.path.exists(clip)
-        if have:
-            self.run_fn(["ffmpeg", "-y", "-loglevel", "error", "-i", clip, "-vf", "fps=1/4,scale=960:-2", os.path.join(d, "f%02d.jpg")],
-                        capture_output=True, text=True)
-        return {"title": fl.get("title"), "url": fl["url"], "clip": clip if have else None, "stills": d if have else None,
-                "summary": fl.get("summary"),
-                "do": ("The floor: a sample the person approved. Watch it (and its stills) before you plan. This sample must be "
-                       "AT LEAST this good: drawing, animals and people, light, motion, captions, sound. Beat it where you can. "
-                       "It is a minimum, never a template: a different topic gets its own story, sets, shots and layout; never "
-                       "copy its script, shots or captions.")}
+        return floor_tool.fetch(fl, self.path("floor"), project=self.path("project"), run=self.run_fn, hub_fn=self.hub_fn)
 
     def _places(self, channel, options=None):
         """3 Dec 2026: how this sample makes its sets. Nothing is kept or reused from other samples or videos; Claude
@@ -627,6 +615,8 @@ class Runner:
         if st.get("improve"):
             return                      # 071: the subjects are the parent's; only the notes change
         need = BEST_ASSET_PASSES if st["quality"] == "best" else FAST_ASSET_PASSES
+        if (st.get("floor") or {}).get("project"):
+            need = 1                    # 073: the floor's subjects are already approved; check the new ones once
         done = [p for p in st.get("asset_passes", []) if _notes_written(self.path("assets", f"pass{p}", f"pass{p}.md"))]
         if len(done) < need:
             raise Exit(NEEDS, f"Draw the main subjects first and compare them with the reference {need} time(s) "

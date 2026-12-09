@@ -1642,7 +1642,7 @@ studio_session_end session_id reason=idle|limit   (error: reason=error error="�
 
   | Stage | Your job | Must be saved | Next |
   |---|---|---|---|
-  | `script` | a multi-speaker script with speaker tags **from the cast only**, in the channel's voice and length (basics) | `log_asset kind=script`; **`set_speakers`** (the cast keys it uses); **`save_scene_plan`** (below) | `script` / done = **Script ready** (always a person, also with the channel's auto-approve on: approve → `voice`, or rewrite → `script`) |
+  | `script` | a multi-speaker script with speaker tags **from the cast only**, in the channel's voice and length (basics) | `log_asset kind=script`; **`set_speakers`** (the cast keys it uses); **`save_scene_plan`** (below) | `script` / done = **Script ready** (a person when the channel does not auto-approve scripts: approve → `voice`, or rewrite → `script`; with auto-approve on, Hub 074, straight to `voice`) |
   | `voice` | missing cast voices made with ElevenLabs Voice Design (`cast_set_voice … source=auto`), then TTS line by line with each speaker's `voice_id`, word timings kept, mixed; with a person's voice-over (`voiceover`): only align it | `log_asset kind=vo` | `build` |
   | `build` | sample first (`sample.state == "pending"`): an 18–32 s sample from the hook (`upload_url kind=sample episode_id=…`, PUT, `save_sample`); otherwise the whole video in one run: `recipe.json` first (`save_recipe`), then the Remotion project | sample: `save_sample`; full: `save_recipe` | sample: `build` / done = **Sample ready** (a person: Approve → `build` again, full; Redo with a note → `build`, a new sample, `sample.note`); full: `render` |
   | `render` | render the full video, publish kit | `log_asset kind=render` | `qc` |
