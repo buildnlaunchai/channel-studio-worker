@@ -21,6 +21,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { delimiter, dirname } from 'node:path';
+
+// 9 Dec 2026: a service starts with a bare PATH; whatever this agent runs (npm, its install scripts, Remotion) finds
+// the same node that runs the agent.
+{
+  const bin = dirname(process.execPath);
+  const parts = (process.env.PATH || '').split(delimiter);
+  if (!parts.includes(bin)) process.env.PATH = [bin, ...parts.filter(Boolean)].join(delimiter);
+}
 import { configDir, localState, paths, pidAlive, readConfig, readState, readToken, workerUrl, writeConfig, writeState, writeToken } from '../lib/config.mjs';
 import { createHub, HubError } from '../lib/hub.mjs';
 import { renderBundle } from '../lib/render.mjs';
