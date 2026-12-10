@@ -102,3 +102,26 @@ class Main(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShareSetsTest(unittest.TestCase):
+    def test_sets_json_and_stills_go_up(self):
+        import share_stills
+        d = tempfile.mkdtemp()
+        sets = os.path.join(d, "sets.json")
+        with open(sets, "w") as fh:
+            json.dump({"sets": [{"key": "glen", "name": "The glen"}]}, fh)
+        st = os.path.join(d, "stills"); os.makedirs(st)
+        for n in ("set-glen-wide.png", "set-glen-close.png", "still-12.png"):
+            open(os.path.join(st, n), "wb").write(b"x")
+        calls = []
+        hub = lambda tool, a: calls.append(a) or {"signedUrl": "u", "publicUrl": "p", "contentType": "image/jpeg"}
+        put = lambda url, data, ctype: None
+        conv = lambda path, tmp: (b"j", "image/jpeg")
+        stills = share_stills.set_stills_in(st)
+        self.assertEqual([s for s, _ in stills], ["set-glen-close", "set-glen-wide"])
+        res = share_stills.share_sets("ep", sets, stills, hub, put, convert=conv, log=lambda *_: None)
+        self.assertTrue(res["sets"]); self.assertEqual(res["stills"], 2)
+        self.assertEqual(calls[0], {"file_name": "sets.json", "episode_id": "ep", "kind": "other"})
+        self.assertEqual({c["file_name"] for c in calls[1:]}, {"set-glen-close.jpg", "set-glen-wide.jpg"})
+        self.assertTrue(all(c["kind"] == "frame" for c in calls[1:]))

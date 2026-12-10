@@ -14,6 +14,10 @@ Each still goes to the shot whose time holds its frame, as a JPEG 640 px wide na
 the shot's middle. A still outside every shot is skipped. Sharing again replaces what the page shows (it shows the
 newest file of each shot). A failed upload is a warning, never a failure of the stage: it prints what was shared.
 
+10 Dec 2026: --sets $W/build/sets.json --set-stills <dir of set-<key>-<framing>.png> also shares the video's sets:
+sets.json (`kind=other`, the video page's Visuals › Sets reads it) and each set still as set-<key>-<framing>.jpg
+(`kind=frame`). A set that does not go up is a warning, like a shot.
+
 Exit codes: 0 done (also when nothing could be shared), 2 wrong arguments.
 """
 import argparse
@@ -108,6 +112,46 @@ def share(episode_id, picks, hub_fn, put_fn, convert=to_jpeg, log=print):
     return res
 
 
+def set_stills_in(folder):
+    """-> [(name stem, path)] for set-<key>-<framing>.png (tools/set_design.py stills names them so)."""
+    out = []
+    for name in sorted(os.listdir(folder)) if folder and os.path.isdir(folder) else []:
+        if re.fullmatch(r"set-[A-Za-z0-9_-]+\.png", name):
+            out.append((name[:-4], os.path.join(folder, name)))
+    return out
+
+
+def share_sets(episode_id, sets_path, stills, hub_fn, put_fn, convert=to_jpeg, log=print):
+    """sets.json (kind other) + one JPEG per set still (kind frame). -> {"sets": bool, "stills": n, "failed": [...]}."""
+    res = {"sets": False, "stills": 0, "failed": []}
+    if sets_path and os.path.exists(sets_path):
+        try:
+            with open(sets_path, "rb") as fh:
+                data = fh.read()
+            u = hub_fn("upload_url", {"file_name": "sets.json", "episode_id": episode_id, "kind": "other"})
+            put_fn(u["signedUrl"], data, u.get("contentType") or "application/json")
+            res["sets"] = True
+            log("shared sets.json")
+        except Exception as e:  # noqa: BLE001
+            res["failed"].append({"set": "sets.json", "error": str(e)[:200]})
+            log(f"warning: sets.json: {e}")
+    tmp = tempfile.mkdtemp(prefix="ytch-sets-")
+    try:
+        for stem, path in stills:
+            try:
+                data, ctype = convert(path, tmp)
+                ext = "jpg" if ctype == "image/jpeg" else "png"
+                u = hub_fn("upload_url", {"file_name": f"{stem}.{ext}", "episode_id": episode_id, "kind": "frame"})
+                put_fn(u["signedUrl"], data, u.get("contentType") or ctype)
+                res["stills"] += 1
+            except Exception as e:  # noqa: BLE001
+                res["failed"].append({"set": stem, "error": str(e)[:200]})
+                log(f"warning: {stem}: {e}")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return res
+
+
 def main(argv=None, hub_fn=None, put_fn=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--episode", required=True)
@@ -115,6 +159,8 @@ def main(argv=None, hub_fn=None, put_fn=None):
     ap.add_argument("--recipe")
     ap.add_argument("--plan")
     ap.add_argument("--fps", type=float, default=30)
+    ap.add_argument("--sets", help="the build's sets.json (10 Dec 2026: Visuals › Sets)")
+    ap.add_argument("--set-stills", help="the folder of set-<key>-<framing>.png (tools/set_design.py stills)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     if not (a.recipe or a.plan):
@@ -129,13 +175,17 @@ def main(argv=None, hub_fn=None, put_fn=None):
     shots = shots_of(load(a.recipe), load(a.plan))
     picks = pick(stills_in(a.stills), shots, a.fps)
     if a.dry_run:
-        print(json.dumps({"episode_id": eid, "shots": len(shots), "picks": [{"shot": s, "still": p} for s, p in picks]}, indent=1))
+        print(json.dumps({"episode_id": eid, "shots": len(shots), "picks": [{"shot": s, "still": p} for s, p in picks],
+                          "sets": a.sets, "set_stills": [st for st, _ in set_stills_in(a.set_stills)]}, indent=1))
         return 0
     if hub_fn is None or put_fn is None:
         import handoff
         hub_fn, put_fn = hub_fn or handoff.hub, put_fn or handoff.put
     res = share(eid, picks, hub_fn, put_fn)
-    print(json.dumps({"episode_id": eid, "shots": len(shots), "shared": len(res["shared"]), "failed": res["failed"]}, indent=1))
+    out = {"episode_id": eid, "shots": len(shots), "shared": len(res["shared"]), "failed": res["failed"]}
+    if a.sets or a.set_stills:
+        out["sets"] = share_sets(eid, a.sets, set_stills_in(a.set_stills), hub_fn, put_fn)
+    print(json.dumps(out, indent=1))
     return 0
 
 
