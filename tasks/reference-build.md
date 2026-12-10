@@ -337,9 +337,11 @@ fixed. Do the same here, for every chapter:
    weak. Fix any big gap first and say what you compared in the stage note.
    Then **share the stills** (4 Dec 2026: the video page's Overview › Visuals
    › Shots shows each shot's still): `python3 tools/share_stills.py --episode
-   work/episode.json --stills $W/review/pass1 --recipe $W/build/recipe.json`
+   work/episode.json --stills $W/review/pass1 --recipe $W/build/recipe.json
+   --sets $W/build/sets.json --set-stills <the set stills folder>`
    (the last pass's folder; one still per shot, a failed upload is only a
-   warning). **Then scan the whole timeline** (6 Dec 2026: one still per shot
+   warning; 10 Dec 2026: `--sets`/`--set-stills` fill the page's Visuals ›
+   Sets with the sets you designed and their wide / medium / close stills). **Then scan the whole timeline** (6 Dec 2026: one still per shot
    missed six empty stretches between them): `python3 tools/stills_review.py
    scan --project $W/project --composition <Comp> --out $W/review/scan
    --recipe $W/build/recipe.json --build $W/build` (a small frame every

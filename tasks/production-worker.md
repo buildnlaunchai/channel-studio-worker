@@ -1747,8 +1747,10 @@ A legacy card (no final plan) works as before: see the end of this section.
   video page's Overview › Visuals › Shots shows them as they are made): keep
   them as `still-<frame>.png` in one folder (as `tools/stills_review.py shoot`
   names them) and run `python3 tools/share_stills.py --episode
-  work/episode.json --stills <folder> --plan <the plan file>`. A still that
-  does not go up is a warning only.
+  work/episode.json --stills <folder> --plan <the plan file> --sets
+  $W/build/sets.json --set-stills <the set stills folder>` (10 Dec 2026: the
+  sets go to the page's Visuals › Sets). A still that does not go up is a
+  warning only.
 - **Sound effects** (see "Sound" below): the plan's `sfx[]` cues only (key
   actions, reveals, transitions), filled by `tools/sfx.py fill` once the
   timing is known, **only with ElevenLabs sounds**: the sound type's own
