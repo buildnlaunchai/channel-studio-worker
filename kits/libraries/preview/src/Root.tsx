@@ -11,7 +11,7 @@ import { CLOSEUP_SETS, RigCloseups, closeupSize } from './Closeups';
 import { ExpressionSheet, RIG_FOOT_FRAMES, RIG_FRAMES, RigActionSheet, RigFinalSheet, RigFootCheck, RigPreview, expressionSheetSize, rigActionSheetSize, rigFinalSheetSize } from './Rig';
 import { FIGURES_FRAMES, FiguresFaces, FiguresPreview, FiguresSheet } from './Figures';
 import { LOCATION_REEL, LOCATION_STILL, LocationReel, LocationStill, locationReelFrames, type LocationProps } from './Location';
-import { ACTION_STILL, ActionStill, type ActionStillProps, CHARACTER_SHEET, CharacterReel, CharacterSheet, CharacterThumb, LipSyncStrip, REEL, SvgSheet, reelFrames, stripSize, type ReelProps, type SheetProps, type StripProps, type ThumbProps } from './Character';
+import { ACTION_STILL, ActionStill, type ActionStillProps, CHARACTER_SHEET, CharacterReel, CharacterSheet, CharacterThumb, LipSyncStrip, MOVE_SHEET, MoveSheet, type MoveSheetProps, REEL, SvgSheet, reelFrames, stripSize, type ReelProps, type SheetProps, type StripProps, type ThumbProps } from './Character';
 
 export const RemotionRoot: React.FC = () => (
     <>
@@ -21,6 +21,7 @@ export const RemotionRoot: React.FC = () => (
         <Composition id="MotionPreview" component={MotionPreview} durationInFrames={MOTION_FRAMES} fps={30} width={1920} height={1080} />
         <Composition id="FiguresPreview" component={FiguresPreview} durationInFrames={FIGURES_FRAMES} fps={30} width={1920} height={1080} />
         {/* contract 28: a new character's still preview, thumbnails, lip-sync strip (render-character.mjs passes the props) */}
+        <Still id="MoveSheet" component={MoveSheet} {...MOVE_SHEET} defaultProps={{ library: 'caparison-rigs', moves: [] } as MoveSheetProps} />
         <Still id="CharacterSheet" component={CharacterSheet} {...CHARACTER_SHEET} defaultProps={{ library: 'caparison-rigs' } as SheetProps} />
         <Still id="ActionStill" component={ActionStill} {...ACTION_STILL} defaultProps={{ library: 'caparison-rigs', action: 'point' } as ActionStillProps} />
         <Composition id="CharacterReel" component={CharacterReel} width={REEL.width} height={REEL.height} fps={REEL.fps} durationInFrames={300}

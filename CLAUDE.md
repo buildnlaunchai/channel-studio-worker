@@ -1005,6 +1005,8 @@ bin/hub finish_run run_id=$RUN result="..." episodes_touched='["<id>"]'
   its props: plan, prompt, build).
 - `tasks/repertory-describe.md` — 081 (12 Dec 2026): a `repertory_describe <idea>` job: a person described their own
   new Repertory character (their words, up to 3 pictures); you write its name, roles, tags, description and look.
+- `tasks/character-move.md` — 083 (12 Dec 2026): a `character_move <id>` job: "Tell Claude how it moves" on a built
+  character; you write free pose moves (`tools/character_move.py check | fetch | stills`) and the Hub plays them live.
 - `tasks/studio-sample.md` — Try a sample (contracts 23 and 24): a ~30 s test
   clip of one Guide version, made like a reference video's sample stop;
   `tools/progress.py sample` reports its steps and stops on Cancel.

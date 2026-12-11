@@ -75,6 +75,8 @@ TOOLS = {
     "style_draft_save": "draft_id result={look, figures, motion, ...}  or  error=...   (Snowy Studio Admin)",
     "repertory_describe_get": "idea_id   (081: a person's own new character: their words, up to 3 reference picture URLs, names already taken; tasks/repertory-describe.md)",
     "repertory_describe_save": "idea_id result={name, roles, tags, description, look}  or  error=...   (081: what Claude wrote for that character; tasks/repertory-describe.md)",
+    "character_move_get": "move_id   (083: a person's words about how a built character moves, the character (its manifest_url), the test before; tasks/character-move.md)",
+    "character_move_save": "move_id moves=@moves.json note=...  or  error=...   (083: Claude's free pose moves, checked by tools/character_move.py check)",
     "list_channels": "",
     "get_channel": "channel_id",
     "list_competitors": "channel_id",
@@ -244,6 +246,7 @@ WRITE_TOOLS = {
     "repertory_ideas_add", "repertory_demand", "repertory_usage",
     # 081 (repertory_describe_get is a read)
     "repertory_describe_save",
+    "character_move_save",
     # 052 (character_style_progress is safe to repeat; character_style_get is a read)
     "character_style_claim", "character_style_save", "character_style_fail",
     # 056

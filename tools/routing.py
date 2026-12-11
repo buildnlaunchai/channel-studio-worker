@@ -26,6 +26,7 @@ ROUTES = {
     "character_style": "tasks/character-style.md", # 052 (3 Dec 2026): draw a Character style sheet from a person's pictures
     "character_build": "tasks/character-build.md", # contract 28 (§3.19): a New character build (upload, openai, library; Freestyle removed 3 Dec 2026)
     "repertory_describe": "tasks/repertory-describe.md",  # 081 (12 Dec 2026): a person's own new character, described in their words
+    "character_move": "tasks/character-move.md",  # 083 (12 Dec 2026): "Tell Claude how it moves" on a built character
 }
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RX = re.compile(rf"\A({'|'.join(ROUTES)}) ({UUID})\Z", re.I)

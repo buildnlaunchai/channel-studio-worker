@@ -15,7 +15,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { AbsoluteFill, Img, continueRender, delayRender, staticFile, useCurrentFrame } from 'remotion';
 import { getLibrary, libraryAsset } from '../../LibraryRig';
 import {
-    RHUBARB_SHAPES, RigActor, RigFigure, applyAffine, characterActions, planMoves, type Move, blinkIndex, isBlinking, isFrames, isRig, lipSyncFor, rigOf, rigPose, type AssetUrl, type ImgLike, type MouthCue, type RigManifest, type Viseme,
+    RHUBARB_SHAPES, RigActor, RigFigure, applyAffine, characterActions, planMoves, type Move, blinkIndex, isBlinking, isFrames, isRig, lipSyncFor, rigOf, rigPose, type AssetUrl, type ImgLike, type MouthCue, type RigManifest, type Viseme, movesFromPlan,
 } from '../../rig-core';
 
 const INK = '#2F2C28';
@@ -429,6 +429,32 @@ export const ActionStill: React.FC<ActionStillProps> = (props) => {
                     <Tile key={f} label={`frame ${f}`} w={560} h={620} fit>
                         <Fig src={props} view={view} action={props.action} actionFrame={f} frame={f} height={600} uid={`a-${f}`} />
                     </Tile>
+                ))}
+            </div>
+        </AbsoluteFill>
+    );
+};
+
+/** 12 Dec 2026 (083, "Tell Claude how it moves"): six moments of a move test, the same moves the Hub plays. */
+export type MoveSheetProps = CharacterSource & { moves: unknown[]; seconds?: number[]; title?: string };
+export const MOVE_SHEET = { width: 2400, height: 1440 };
+export const MoveSheet: React.FC<MoveSheetProps> = (props) => {
+    const { m, assetUrl, parts } = resolve(props);
+    const fps = 30;
+    const moves = movesFromPlan(props.moves as never, fps);
+    const end = Math.max(1, ...(props.moves as Array<{ at_s?: number; for_s?: number }>).map((x) => (x.at_s || 0) + (x.for_s || 1)));
+    const secs = props.seconds && props.seconds.length ? props.seconds.slice(0, 6) : [0.1, 0.2, 0.4, 0.6, 0.8, 0.98].map((u) => +(u * end).toFixed(2));
+    return (
+        <AbsoluteFill style={{ background: '#EDE7DA', padding: 24 }}>
+            <div style={{ font: `700 40px ${FONT}`, color: INK }}>{props.title || m.name}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 14 }}>
+                {secs.map((s) => (
+                    <div key={s} style={{ position: 'relative', width: 770, height: 640, background: '#F6F1E7', overflow: 'hidden', border: `2px solid ${INK}` }}>
+                        <div style={{ position: 'absolute', left: 0, right: 0, top: 560, bottom: 0, background: '#E2DACB' }} />
+                        <RigActor manifest={m} frame={Math.round(s * fps)} uid={`mv${Math.round(s * 100)}`} fps={fps} assetUrl={assetUrl} Img={RemotionImg}
+                            parts={parts} moves={moves} stageWidth={770} floorY={560} height={430} seed={3} />
+                        <div style={{ position: 'absolute', left: 12, top: 8, font: `700 26px ${FONT}`, color: INK }}>{s.toFixed(1)} s</div>
+                    </div>
                 ))}
             </div>
         </AbsoluteFill>
