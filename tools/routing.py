@@ -27,6 +27,8 @@ ROUTES = {
     "character_build": "tasks/character-build.md", # contract 28 (§3.19): a New character build (upload, openai, library; Freestyle removed 3 Dec 2026)
     "repertory_describe": "tasks/repertory-describe.md",  # 081 (12 Dec 2026): a person's own new character, described in their words
     "character_move": "tasks/character-move.md",  # 083 (12 Dec 2026): "Tell Claude how it moves" on a built character
+    "repertory_public_check": "tasks/repertory-public-check.md",  # 084: Claude checks a Make public request
+    "repertory_copy_files": "tasks/repertory-copy-files.md",  # 084: an approved shared copy gets its own files
 }
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RX = re.compile(rf"\A({'|'.join(ROUTES)}) ({UUID})\Z", re.I)
