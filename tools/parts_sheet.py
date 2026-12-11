@@ -664,6 +664,30 @@ def unbridge(items, lab, bands, min_frac=0.1):
     return None
 
 
+ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]
+
+
+def row_problem(words, want, members, info):
+    """A row that did not come out as `want` parts, in words a person can act on (12 Dec 2026): what the row should
+    hold, what Claude saw, the piece that looks like two parts drawn touching, and what to do in ChatGPT."""
+    found = info["found"]
+    head = f"{words[:1].upper()}{words[1:]}: Claude needs {want} separate parts in this row and found {found}."
+    if found < want:
+        wid = [m["box"][2] - m["box"][0] for m in sorted(members, key=lambda m: m["box"][0])]
+        hint = ""
+        if len(wid) > 1:
+            k = max(range(len(wid)), key=lambda i: wid[i])
+            rest = sorted(wid[:k] + wid[k + 1:])
+            if wid[k] > 1.25 * rest[len(rest) // 2]:
+                hint = f" The {ORDINALS[k] if k < len(ORDINALS) else f'#{k + 1}'} piece from the left looks like two parts drawn touching."
+        return (head + (hint or " Two parts are probably touching, or one is missing.")
+                + " In the same ChatGPT chat, ask: \"Make the parts sheet again with clear white space around every part,"
+                " nothing touching\", then replace Parts sheet A here.")
+    return (head + " Something extra is drawn in it (a label, a shadow, a loose piece)."
+            " In the same ChatGPT chat, ask: \"Make the parts sheet again with only the parts, no labels or extra marks\","
+            " then replace Parts sheet A here.")
+
+
 def resolve_row(members, want, lab, width):
     """One row's pieces -> exactly `want` parts left to right, or None with what was found.
 
@@ -805,8 +829,7 @@ def assign(rgb, layout=None, words=None):
                     continue
         got, info = resolve_row(members, len(parts), lab, w)
         if got is None:
-            raise SheetError(f"{words.get(row, row).capitalize()}: found {info['found']} of {len(parts)} parts. "
-                             "Make the sheet again, or fix the missing part with Fix this part.")
+            raise SheetError(row_problem(words.get(row, row), len(parts), members, info))
         for p, b in zip(parts, got):
             out[p] = b
         report["rows"].append({"row": row, "parts": len(parts), "found": len(members), "joined": info["joined"],

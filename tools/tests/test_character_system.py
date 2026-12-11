@@ -248,7 +248,7 @@ class PartsSheetTest(unittest.TestCase):
         with self.assertRaises(ps.SheetError) as cm:
             ps.cut_sheet(synthetic_sheet(drop="hand-fist"))
         self.assertIn("Row 4 (hands)", str(cm.exception))
-        self.assertIn("found 3 of 4", str(cm.exception))
+        self.assertIn("and found 3", str(cm.exception))
 
     def test_bad_pictures_are_refused_in_plain_words(self):
         with self.assertRaises(ps.SheetError):
@@ -391,7 +391,7 @@ class BuildTest(unittest.TestCase):
         png_io.write_png(p, np.full((1536, 1024, 4), 255, np.uint8))
         with self.assertRaises(cb.BuildError) as cm:
             cb.from_sheet(p, self.d, "x", "X", log=lambda *_: None)
-        self.assertIn("prompt", cm.exception.suggestion)
+        self.assertIn("parts sheet again", cm.exception.suggestion)
 
 
 class FakeHub:

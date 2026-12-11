@@ -177,10 +177,10 @@ class RealSheetTest(unittest.TestCase):
     def test_a_missing_part_is_still_refused_by_row(self):
         # splitting fills a count only with two real parts drawn touching: a part that is not on the
         # sheet is never made up by cutting another in two (a side-view shoe off its leg, a mouth in half)
-        for erase, row, found in (((1418, 1512, 348, 450), "Row 7 (mouths)", "found 8 of 9"),     # mouth D
-                                  ((590, 845, 425, 555), "Row 3 (limbs)", "found 4 of 5"),       # the thigh
-                                  ((890, 1085, 805, 945), "Row 4 (hands)", "found 3 of 4"),      # the fist
-                                  ((20, 290, 218, 434), "Row 1 (body)", "found 4 of 5")):        # the three-quarter head
+        for erase, row, found in (((1418, 1512, 348, 450), "Row 7 (mouths)", "and found 8"),     # mouth D
+                                  ((590, 845, 425, 555), "Row 3 (limbs)", "and found 4"),       # the thigh
+                                  ((890, 1085, 805, 945), "Row 4 (hands)", "and found 3"),      # the fist
+                                  ((20, 290, 218, 434), "Row 1 (body)", "and found 4")):        # the three-quarter head
             with self.subTest(row):
                 img = rico()
                 y0, y1, x0, x1 = erase
