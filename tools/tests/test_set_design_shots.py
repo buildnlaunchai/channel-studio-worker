@@ -64,8 +64,8 @@ def shot(i, size, people=(), kind="story", length=5, props=()):
             "people": list(people), "props": list(props)}
 
 
-VIC = {"name": "Victor", "main": True, "box": [0.3, 0.2, 0.2, 0.7], "facing": "right"}
-VAL = {"name": "Valeria", "box": [0.6, 0.25, 0.2, 0.65], "facing": "left", "speaks": True}
+VIC = {"name": "Victor", "main": True, "box": [0.3, 0.2, 0.2, 0.7], "facing": "right", "moves": "leans on the counter, points at the ledger"}
+VAL = {"name": "Valeria", "box": [0.6, 0.25, 0.2, 0.65], "facing": "left", "speaks": True, "moves": "folds her arms, steps back"}
 
 
 class ShotCheckTest(unittest.TestCase):
@@ -84,6 +84,13 @@ class ShotCheckTest(unittest.TestCase):
         text = " ".join(rep["problems"])
         for want in ("every shot is wide", "never taller", "do not face each other", "nobody in the frame", "floats"):
             self.assertIn(want, text)
+
+    def test_nobody_only_stands_there(self):
+        still = {k: v for k, v in VIC.items() if k != "moves"}
+        rep = sc.check({"duration_s": 10, "shots": [shot(0, "medium", [still]), shot(1, "close", [VIC])]})
+        self.assertIn("nobody moves", " ".join(rep["problems"]))
+        rep = sc.check({"duration_s": 10, "shots": [dict(shot(0, "medium", [still]), still_because="she freezes"), shot(1, "close", [VIC])]})
+        self.assertNotIn("nobody moves", " ".join(rep["problems"]))
 
 
 if __name__ == "__main__":

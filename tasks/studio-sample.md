@@ -231,7 +231,7 @@ python3 tools/sample_run.py sound $SAMPLE --music-mood "<the Style's Sound in tw
    write, per shot, what does not yet look like the reference (line, colours,
    depth, light, caption, how full the frame is, how big the subject is) and
    what you change. Change it. Best: `--pass 2`, the same again.
-   `$W/build/shots.json` (per shot: size, people and boxes, texts and boxes)
+   `$W/build/shots.json` (per shot: size, people and boxes with each person's `moves`: what their body does, texts and boxes)
    lets `tools/shot_check.py` point out text out of its box and empty frames:
    advice, never a gate.
 

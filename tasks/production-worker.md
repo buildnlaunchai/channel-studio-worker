@@ -1456,7 +1456,8 @@ work/<ep>/build/sets.json --plan work/plan/final_plan.json`, draw each set in co
 `src/this-video/sets/`, reused by every scene in it; nothing from earlier videos), shoot its wide / medium / close
 stills and pass `python3 tools/set_design.py stills <dir>`. Then the scenes. Before the hand-off, write
 `work/<ep>/build/shots.json` from the composition's layout and pass `python3 tools/shot_check.py
-work/<ep>/build/shots.json --stills <the stills dir>` (fix, shoot again, then hand off). Blur is your call per shot.
+work/<ep>/build/shots.json --stills <the stills dir>` (fix, shoot again, then hand off). Each person in a shot has
+`moves` (what their body does: you decide it for the story, CLAUDE.md › People move freely). Blur is your call per shot.
 
 **Cards with a final plan** (`plan.final` set): follow its **story** exactly:
 its scenes, energy, on-screen text (exact words), SFX cues and timing. Its

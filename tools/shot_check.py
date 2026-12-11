@@ -9,7 +9,7 @@ shots.json (the build writes it from the composition's own layout: the same numb
      "shots": [{"id": "S1a", "at_s": 0, "end_s": 4.5, "size": "wide", "kind": "story" | "establishing" | "insert" | "title",
                 "still": "still-01.png",
                 "people": [{"name": "Victor", "main": true, "box": [x, y, w, h], "facing": "left" | "right" | "camera" | "away",
-                            "speaks": false}],
+                            "speaks": false, "moves": "sits down on the step, rubs his knee"}],
                 "props": [{"what": "hammer", "box": [x, y, w, h], "held_by": "Victor" | null}]}]}
 Boxes are shares of the frame (0-1, top left x, y, width, height).
 
@@ -20,6 +20,8 @@ It refuses:
   - a shot with no people longer than 3 s that is not establishing, insert or title;
   - two people in a shot where someone speaks, both facing the camera, or turned away from each other;
   - a prop over a head or face that nobody holds (it floats);
+  - a story shot longer than 3 s where nobody moves (12 Dec 2026, people move freely: each person's "moves" says what
+    their body does in the shot, decided by Claude for the story; stillness on purpose: the shot's "still_because");
   - with --stills: a washed-out or black still before the last shot;
   - with --stills: text the browser drew out of its card, box or the frame (6 Dec 2026: text-problems.json, written
     by tools/stills_review.py shoot from '@motion''s text guard);
@@ -41,6 +43,7 @@ import png_io  # noqa: E402
 VARIETY_FROM_S = 20.0
 MAIN_TALL = 0.45
 EMPTY_MAX_S = 3.0
+STILL_MAX_S = 3.0
 NO_PEOPLE_KINDS = ("establishing", "insert", "title")
 HEAD_SHARE = 0.25
 BRIGHT, DARK = 0.9, 0.04
@@ -99,6 +102,12 @@ def check(doc, stills_dir=None):
         if not people and length > EMPTY_MAX_S and s.get("kind") not in NO_PEOPLE_KINDS:
             probs.append(f"{sid}: {round(length, 1)} s with nobody in the frame: put the people in, or make it a short "
                          f"establishing / insert shot")
+        if (people and length > STILL_MAX_S and s.get("kind") not in NO_PEOPLE_KINDS
+                and not str(s.get("still_because") or "").strip()
+                and not any(str(p.get("moves") or "").strip() for p in people)):
+            probs.append(f"{sid}: {round(length, 1)} s and nobody moves: decide how the people move for the story (a pose, "
+                         f"a walk, hands that talk, sitting, reaching…) and write it in each person's \"moves\", or say "
+                         f"why stillness is the point in the shot's \"still_because\"")
         talking = any(p.get("speaks") for p in people)
         boxed = sorted([p for p in people if _box(p.get("box"))], key=lambda p: _box(p["box"])[0])
         if talking and len(boxed) >= 2:

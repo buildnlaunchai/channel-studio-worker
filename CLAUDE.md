@@ -141,7 +141,8 @@ its size, the people with their box in the frame and which way they face, who sp
 every shot the same size in a piece of 20 s or more; the main person never taller than 45 % of the frame; two
 people who talk both facing the camera or away from each other; a shot with no people longer than 3 s that is not
 an establishing or insert shot; a washed-out or black frame mid-video; a prop that floats over a head or face
-instead of sitting in a hand. Fix the shot (closer camera, turn them to each other, put the prop in the hand), shoot
+instead of sitting in a hand; a shot over 3 s where nobody moves (each person's `moves` in `shots.json` says what
+their body does, decided by you; `still_because` only when stillness is the point). Fix the shot (closer camera, turn them to each other, put the prop in the hand), shoot
 the stills again, then render.
 
 ## Snowy Studio, 4 Dec 2026: no empty frames, the craft gate, the new Review page

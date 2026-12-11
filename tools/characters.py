@@ -835,12 +835,46 @@ def check_people(plan, cast, libs_root=rl.LIBS):
         if len(names) > 1:
             problems.append(f"{sid}: {names[0]} is in this scene {len(names)} times: never the same character twice in "
                             f"one shot (a crowd is different Repertory people, or people Claude designs)")
+    # 12 Dec 2026, people move freely: Claude decides how every person on screen moves; nobody only stands there
+    problems += still_people(scenes, people)
     designs = list(new_people.values())
     # 3 Dec 2026: people Claude draws in code (`appearance: new`) need no build, so they never hold the plan back
     # hub batch 3: a hand that should hold something (a CHECK: fix it, or say in the scene why not)
     missing = sorted({p["name"] for p in people if p.get("as") == "missing"})
     return {"ok": not problems, "problems": problems, "people": people,
             "drawn_by_claude": designs, "designs_needed": designs, "holds_needed": holds_needed(plan), "missing_characters": missing}
+
+
+STILL_MOVES = {"place", "face", "expression"}
+STILL_MAX_S = 3.0
+
+
+def still_people(scenes, people):
+    """12 Dec 2026: every person seen for more than STILL_MAX_S seconds of a scene moves in it (a pose, a walk, an
+    action, a hold, a puppet recipe): Claude decides how. Stillness on purpose says why in `still_because`."""
+    out = []
+    person_of = {}
+    for s in scenes:
+        for p in s.get("characters") or []:
+            if isinstance(p, dict):
+                person_of[(s.get("id", "?"), p.get("name") or p.get("cast") or p.get("role"))] = (s, p)
+    for e in people:
+        if e.get("as") not in ("cast", "figure", "repertory", "new"):
+            continue
+        s, p = person_of.get((e["scene"], e.get("name")), (None, None))
+        if s is None:
+            continue
+        a, b = s.get("start_s"), s.get("end_s")
+        if not (_num(a) and _num(b)) or b - a <= STILL_MAX_S:
+            continue
+        if isinstance(p.get("still_because"), str) and p["still_because"].strip():
+            continue
+        moves = [m for m in (p.get("motion") or []) if isinstance(m, dict) and m.get("do") not in STILL_MOVES]
+        if not moves and not p.get("action"):
+            out.append(f"{e['scene']}: {e.get('name') or 'a person'} only stands there for {b - a:.0f} s: decide how they "
+                       f"move for the story (a `pose` with keys, walk_to, an action, a hold, hands that talk), or say why "
+                       f"stillness is the point in `still_because`")
+    return out
 
 
 def _moving(entry, person, scene, actions, problems, member=None):

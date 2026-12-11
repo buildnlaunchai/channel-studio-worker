@@ -34,5 +34,20 @@ class FreePose(unittest.TestCase):
             self.assertIn(s, src)
 
 
+class NobodyOnlyStands(unittest.TestCase):
+    def plan(self, **person):
+        return {"scenes": [{"id": "S1", "start_s": 0, "end_s": 8, "characters": [dict({"name": "Bea", "appearance": "new", "role": "baker"}, **person)]}]}
+
+    def test_a_person_who_only_stands_is_named(self):
+        p = c.still_people(self.plan()["scenes"], [{"scene": "S1", "name": "Bea", "as": "new"}])
+        self.assertIn("only stands there", p[0])
+
+    def test_a_move_or_a_reason_is_enough(self):
+        for person in ({"motion": [{"at_s": 0, "do": "place", "x": 0.5}, SWIM]}, {"still_because": "she freezes in shock"}):
+            self.assertEqual(c.still_people(self.plan(**person)["scenes"], [{"scene": "S1", "name": "Bea", "as": "new"}]), [])
+        only_face = {"motion": [{"at_s": 0, "do": "place", "x": 0.5}, {"at_s": 1, "do": "expression", "expression": "sad"}]}
+        self.assertTrue(c.still_people(self.plan(**only_face)["scenes"], [{"scene": "S1", "name": "Bea", "as": "new"}]))
+
+
 if __name__ == "__main__":
     unittest.main()
