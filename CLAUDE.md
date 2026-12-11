@@ -93,6 +93,22 @@ object again in the set. Use one whenever the story has a person driving, cyclin
 a gun up (a gun only when the Guide and the story call for it); `puppet` only to add a small change (a head tilt,
 eyes shut). `tools/characters.py people` checks them.
 
+**People move freely (12 Dec 2026, wins over every fixed list of actions).** No character is limited to its stored
+actions and expressions. You decide, shot by shot, how each person moves for what the story needs: hands that talk,
+a walk, a run, a stumble, sitting on the floor, reaching for a shelf, swimming, riding a horse, lying under a
+blanket, ducking, climbing, hugging. A rig character takes a **free pose** move: `{"at_s", "do": "pose", "for_s"?,
+"x"? (it travels there), "view"?, "keys": [{"t_s", "angles"?: {bone: degrees}, "reach"?: [{"end": "hand_r|hand_l|
+foot_r|foot_l", "at": [x, y], "from": "hip|shoulder|ground"}], "body"?: {"turn", "dx", "dy"}, "states"?: {slot:
+state}, "ease"?: "ease|linear|hold", "still"?}]}` (rig-core `FreePoseKey`: distances in BODY HEIGHTS, x > 0 in
+front of them, y > 0 down; the hips and shoulder move with `body`, `ground` stays on the floor; angles are clamped
+to what a body can do). Start a pose with an empty key `{"t_s": 0}` so it eases in from what they were doing; 3-8
+keys a move; plant hands and feet with `reach` (a foot `from: "ground"` stays on the floor). The scene draws what
+the body uses (the horse, the water, the blanket, the ladder) in the Guide's look, at its depth, and moves it with
+the body. Walks, runs, `hold`, `face`, expressions and the puppet recipes are still there: use whichever reads
+best. `tools/characters.py people` checks the keys; then LOOK at the stills of every posed shot
+(`tools/stills_review.py`) and fix a broken body, a floating foot, a hand through a prop, before the render. A
+person drawn in code moves just as freely. This applies to full videos, reference videos and Studio samples.
+
 **A story about people shows people.** Off screen only for a voice-only narrator. Never leave the frame empty of
 people because a character is missing: draw them (rule d).
 

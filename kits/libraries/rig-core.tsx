@@ -196,6 +196,76 @@ export type Puppet = {
     weight?: number;
 };
 
+/**
+ * 12 Dec 2026: a FREE pose key. Claude moves a rig character any way a shot needs (swim strokes, riding, lying under a
+ * blanket, a reach, a stumble): no fixed list of actions. Keys are eased into each other. Unlike a Puppet given in
+ * figure units, a pose key's distances are in BODY HEIGHTS: `reach[].at` from `reach[].from` (the hips by default;
+ * shoulder, or ground = under the hips on the floor), x > 0 in front of the character (the way it faces in a side
+ * view; to its left in the drawing facing us), y > 0 down; `body.dx`/`body.dy` too. Angles are degrees on top of
+ * the rest pose (clamped to what a body can do: POSE_LIMITS).
+ */
+export type FreePoseKey = Omit<Puppet, 'reach' | 'weight'> & {
+    /** when (frames from the start of the move; movesFromPlan turns `t_s` seconds into this) */
+    t: number;
+    /** how the move gets here from the key before: eased (default), linear, or held then jumps (a snap) */
+    ease?: 'ease' | 'linear' | 'hold';
+    reach?: Array<{ end: 'hand_r' | 'hand_l' | 'foot_r' | 'foot_l'; at: Pt; from?: 'hip' | 'shoulder' | 'ground'; bend?: 1 | -1 }>;
+};
+
+/** How far each kind of bone may turn from rest (degrees): a free pose never breaks a body. */
+export const POSE_LIMITS: Array<[RegExp, number]> = [
+    [/^head/, 70], [/^neck/, 45], [/^(torso|chest|spine)/, 110], [/^(pelvis|hips?)$/, 60],
+    [/^(forearm|shin)/, 160], [/^(hand|foot)/, 85], [/^(upper_arm|thigh)/, 180],
+];
+export const clampPoseAngle = (bone: string, deg: number): number => {
+    const lim = (POSE_LIMITS.find(([re]) => re.test(bone)) || [null, 180])[1];
+    return Math.max(-lim, Math.min(lim, deg));
+};
+
+const easeOf = (u: number, kind: FreePoseKey['ease']): number => (kind === 'linear' ? u : kind === 'hold' ? (u < 1 ? 0 : 1) : u * u * (3 - 2 * u));
+
+/** The free pose at a frame of a pose move (keys in body heights; L turns them into figure units). */
+export const freePoseAt = (keys: FreePoseKey[], frame: number, L: Pick<PuppetLandmarks, 'hip' | 'shoulder' | 'ground' | 'H'>, fwd: 1 | -1 = 1): Puppet => {
+    const ks = [...keys].sort((a, b) => a.t - b.t);
+    if (!ks.length) return {};
+    let i = 0;
+    while (i < ks.length - 1 && ks[i + 1].t <= frame) i++;
+    const A = ks[i];
+    const B = i < ks.length - 1 && frame > A.t ? ks[i + 1] : A;
+    const u = B === A ? 0 : easeOf(Math.min(1, Math.max(0, (frame - A.t) / Math.max(1, B.t - A.t))), B.ease);
+    const mix = (a = 0, b = 0) => a + (b - a) * u;
+    const angles: Record<string, number> = {};
+    for (const bone of new Set([...Object.keys(A.angles || {}), ...Object.keys(B.angles || {})])) {
+        angles[bone] = clampPoseAngle(bone, mix(A.angles?.[bone], B.angles?.[bone]));
+    }
+    const H = L.H;
+    const bd = (k: 'turn' | 'dx' | 'dy') => mix(A.body?.[k], B.body?.[k]);
+    const body = A.body || B.body ? { turn: bd('turn'), dx: bd('dx') * H * fwd, dy: bd('dy') * H } : undefined;
+    // the hips and the shoulder move with the body; the ground stays where it is
+    const moved = (p: Pt): Pt => (body ? [p[0] + body.dx, p[1] + body.dy] : p);
+    const anchor = (from?: string): Pt => (from === 'shoulder' ? moved(L.shoulder) : from === 'ground' ? [L.hip[0], L.ground] : moved(L.hip));
+    const reach: NonNullable<Puppet['reach']> = [];
+    const ends = new Set([...(A.reach || []).map((r) => r.end), ...(B.reach || []).map((r) => r.end)]);
+    for (const end of ends) {
+        const ra = (A.reach || []).find((r) => r.end === end); const rb = (B.reach || []).find((r) => r.end === end);
+        const pa = ra ? ptAdd(anchor(ra.from), [ra.at[0] * H * fwd, ra.at[1] * H]) : null;
+        const pb = rb ? ptAdd(anchor(rb.from), [rb.at[0] * H * fwd, rb.at[1] * H]) : null;
+        // the same hand or foot in both keys glides between them; in one key only, it lets go at the middle
+        if (pa && pb) reach.push({ end, at: [mix(pa[0], pb[0]), mix(pa[1], pb[1])], ...((u < 0.5 ? ra : rb)!.bend ? { bend: (u < 0.5 ? ra : rb)!.bend } : {}) });
+        else if (pa && u < 0.5) reach.push({ end, at: pa, ...(ra!.bend ? { bend: ra!.bend } : {}) });
+        else if (pb && u >= 0.5) reach.push({ end, at: pb, ...(rb!.bend ? { bend: rb!.bend } : {}) });
+    }
+    const side = u < 0.5 ? A : B;
+    return {
+        ...(Object.keys(angles).length ? { angles } : {}),
+        ...(side.states ? { states: side.states } : {}),
+        ...(reach.length ? { reach } : {}),
+        ...(side.front ? { front: side.front } : {}),
+        ...(body ? { body } : {}),
+        ...((A.still || B.still) ? { still: true } : {}),
+    };
+};
+
 export class RigError extends Error {}
 
 const FADE = 6;
@@ -3369,8 +3439,11 @@ export type Move =
         x?: number }
     /** 4 Dec 2026 (rig libraries): a puppet pose from PUPPET_RECIPES (aim_gun, shoot_gun, drive, ride_bike, sit, sleep)
      *  for `frames`, its props drawn with it; `x` = where a ride ends (driving or cycling across); `puppet` adds to it. */
-    | { at: number; do: 'puppet'; recipe: string; frames?: number; x?: number; puppet?: Puppet };
-export const MOVE_KINDS = ['place', 'enter', 'exit', 'walk_to', 'run_to', 'face', 'action', 'expression', 'hold', 'puppet'] as const;
+    | { at: number; do: 'puppet'; recipe: string; frames?: number; x?: number; puppet?: Puppet }
+    /** 12 Dec 2026 (rig libraries): a FREE pose: keys Claude writes for this shot (FreePoseKey), eased into each other and
+     *  in and out of what the figure did before; `x` = where it has travelled to by the end; `view` side | front | … */
+    | { at: number; do: 'pose'; keys: FreePoseKey[]; frames?: number; x?: number; view?: string };
+export const MOVE_KINDS = ['place', 'enter', 'exit', 'walk_to', 'run_to', 'face', 'action', 'expression', 'hold', 'puppet', 'pose'] as const;
 
 /** A turn: the figure flips through its middle over this many frames (never a one-frame pop). */
 export const TURN_FRAMES = 6;
@@ -3409,7 +3482,7 @@ export type MotionSeg =
     | (SegBase & { kind: 'expression'; expression: string })
     | (SegBase & { kind: 'hold'; hold: HoldKind; prop?: string; hand: Hand; len: number; surface?: number; from?: 'pocket' | 'other_hand'; other?: string;
         /** put_down: where (stage px). */ putX?: number })
-    | (SegBase & { kind: 'puppet'; x: number; face: Side; recipe: string; puppet?: Puppet; x1?: number; view?: string });
+    | (SegBase & { kind: 'puppet'; x: number; face: Side; recipe: string; puppet?: Puppet; x1?: number; view?: string; keys?: FreePoseKey[] });
 export type MotionPlan = {
     segs: MotionSeg[]; startX: number; startFace: Side; visibleAtStart: boolean;
     /** Rig libraries: the view at the start. */
@@ -3652,6 +3725,20 @@ export const planMoves = (moves: Move[], ctx: MotionContext): MotionPlan => {
                 t += len;
                 break;
             }
+            case 'pose': {
+                if (!rig) throw new RigError(`move ${i + 1}: only a rig character takes a free pose (${m.name} is not a rig)`);
+                if (!Array.isArray(mv.keys) || !mv.keys.length) throw new RigError(`move ${i + 1}: a pose needs keys`);
+                const last = Math.max(...mv.keys.map((k) => k.t));
+                const len = Math.max(PUPPET_EASE * 2, Math.round(mv.frames ?? last + PUPPET_EASE));
+                const x1 = typeof mv.x === 'number' ? W * Math.min(1, Math.max(0, mv.x)) : x;
+                if (x1 !== x) face = x1 > x ? 'right' : 'left';
+                const vw = mv.view === 'side' ? sideView : mv.view && rigOf(m, ctx.parts).rig.views[mv.view] ? mv.view : undefined;
+                segs.push({ kind: 'puppet', start: t, end: t + len, move: i, x, face, recipe: '', keys: mv.keys,
+                    ...(x1 !== x ? { x1 } : {}), ...(vw ? { view: vw } : {}) });
+                x = x1;
+                t += len;
+                break;
+            }
             default:
                 throw new RigError(`move ${i + 1}: unknown move "${(mv as { do: string }).do}" (one of ${MOVE_KINDS.join(', ')})`);
         }
@@ -3676,7 +3763,7 @@ export type ActorState = {
     /** Hub batch 3: what the hands hold (null: nothing). */
     hold: HoldState | null;
     /** 4 Dec 2026: a puppet recipe this frame (its frame in the move, the move's length, how much of it: eased in and out). */
-    puppet?: { recipe: string; frame: number; len: number; weight: number; extra?: Puppet } | null;
+    puppet?: { recipe: string; frame: number; len: number; weight: number; extra?: Puppet; keys?: FreePoseKey[] } | null;
 };
 
 /** Where the figure is and what it does at a frame. */
@@ -3700,7 +3787,7 @@ export const actorAt = (plan: MotionPlan, frame: number, height: number): ActorS
             st.x = s.x1 !== undefined ? s.x + (s.x1 - s.x) * smooth01(Math.min(1, Math.max(0, (f - PUPPET_EASE) / Math.max(1, len - 2 * PUPPET_EASE)))) : s.x;
             if (s.view) st.view = s.view;
             const w = Math.min(smooth01(Math.min(1, (f + 1) / PUPPET_EASE)), smooth01(Math.min(1, (len - f) / PUPPET_EASE)));
-            st.puppet = { recipe: s.recipe, frame: f, len, weight: p >= 0 ? w : 0, ...(s.puppet ? { extra: s.puppet } : {}) };
+            st.puppet = { recipe: s.recipe, frame: f, len, weight: p >= 0 ? w : 0, ...(s.puppet ? { extra: s.puppet } : {}), ...(s.keys ? { keys: s.keys } : {}) };
             continue;
         }
         if (s.kind === 'expression') { st.expression = s.expression; continue; }
@@ -3994,6 +4081,10 @@ export const PUPPET_RECIPES: Record<string, PuppetRecipe> = {
 /** A puppet move this frame -> the figure's puppet (with its ease) and its props, or null. */
 export const puppetShot = (m: RigManifest, parts: Record<string, string>, st: Pick<ActorState, 'puppet' | 'view'>, fps: number): PuppetShot | null => {
     if (!st.puppet || !isRig(m)) return null;
+    // 12 Dec 2026: a free pose (no recipe): Claude's own keys, no props of its own (the scene draws them)
+    if (!st.puppet.recipe && st.puppet.keys) {
+        return { puppet: { ...freePoseAt(st.puppet.keys, st.puppet.frame, puppetLandmarks(m, parts, st.view), m.facing === 'left' ? -1 : 1), weight: st.puppet.weight } };
+    }
     const rec = PUPPET_RECIPES[st.puppet.recipe];
     if (!rec) return null;
     const shot = rec.make(puppetLandmarks(m, parts, st.view), st.puppet.frame, fps);
@@ -4150,6 +4241,8 @@ export type PlanMove = {
     hold?: HoldKind; prop?: string; hand?: Hand; surface?: number; other?: string;
     /** 4 Dec 2026: a puppet move (a recipe from PUPPET_RECIPES, and anything to add to its pose). */
     recipe?: string; puppet?: Puppet;
+    /** 12 Dec 2026: a free pose's keys, each at `t_s` seconds from the start of the move (FreePoseKey otherwise). */
+    keys?: Array<Omit<FreePoseKey, 't'> & { t_s: number }>; view?: string;
 };
 export const movesFromPlan = (motion: PlanMove[], fps: number, offsetSeconds = 0): Move[] => motion.map((p) => {
     const at = Math.max(0, Math.round((p.at_s - offsetSeconds) * fps));
@@ -4168,6 +4261,8 @@ export const movesFromPlan = (motion: PlanMove[], fps: number, offsetSeconds = 0
             frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined };
         case 'puppet': return { at, do: 'puppet', recipe: p.recipe || '', frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined,
             ...(typeof p.x === 'number' ? { x: p.x } : {}), ...(p.puppet ? { puppet: p.puppet } : {}) };
+        case 'pose': return { at, do: 'pose', keys: (p.keys || []).map(({ t_s, ...k }) => ({ ...k, t: Math.round(t_s * fps) })),
+            frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined, ...(typeof p.x === 'number' ? { x: p.x } : {}), ...(p.view ? { view: p.view } : {}) };
         default: throw new RigError(`unknown move "${(p as { do: string }).do}"`);
     }
 });

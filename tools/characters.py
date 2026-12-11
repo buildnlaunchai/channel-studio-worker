@@ -116,6 +116,8 @@ MOVES = {
     "hold": (("hold",), ("prop", "hand", "for_s", "surface", "x", "from", "other")),
     # 4 Dec 2026: a puppet recipe (rig-core PUPPET_RECIPES) for for_s seconds, its props drawn with it; x = where a ride ends
     "puppet": (("recipe",), ("for_s", "x", "puppet")),
+    # 12 Dec 2026: a FREE pose (rig-core FreePoseKey): keys Claude writes for the shot; no fixed list of actions
+    "pose": (("keys",), ("for_s", "x", "view")),
 }
 # rig-core PUPPET_RECIPES: name -> it travels (x allowed). Keep in step with kits/libraries/rig-core.tsx.
 PUPPET_RECIPES = {"aim_gun": False, "shoot_gun": False, "drive": True, "ride_bike": True, "sit": False, "sleep": False}
@@ -522,6 +524,53 @@ def _check_puppet(mv, w, member):
     return p
 
 
+POSE_ENDS = ("hand_r", "hand_l", "foot_r", "foot_l")
+POSE_KEY_FIELDS = {"t_s", "ease", "angles", "states", "reach", "front", "body", "still"}
+
+
+def _check_pose(mv, w, member):
+    """A free pose (12 Dec 2026): 1-40 keys at t_s seconds (rising), angles per bone, reach a hand or foot to a point in
+    BODY HEIGHTS from the hips (or the shoulder, or the ground), the body turned and moved (body heights)."""
+    p = []
+    if (member or {}).get("kind") not in (None, "rig"):
+        p.append(f"{w}: only a rig character takes a free pose; draw that moment in code instead")
+    keys = mv.get("keys")
+    if not isinstance(keys, list) or not 1 <= len(keys) <= 40:
+        return p + [f"{w}: keys is a list of 1-40 pose keys ({{t_s, angles, reach, body, states}})"]
+    last = -1.0
+    for j, k in enumerate(keys):
+        kw = f"{w} key {j + 1}"
+        if not isinstance(k, dict):
+            p.append(f"{kw}: a key is an object"); continue
+        if set(k) - POSE_KEY_FIELDS:
+            p.append(f"{kw}: unknown fields {sorted(set(k) - POSE_KEY_FIELDS)} (a key has {', '.join(sorted(POSE_KEY_FIELDS))})")
+        t = k.get("t_s")
+        if not _num(t) or t < 0 or t < last:
+            p.append(f"{kw}: t_s (seconds from the start of the move) must be a number, rising key by key")
+        else:
+            last = t
+        if k.get("ease", "ease") not in ("ease", "linear", "hold"):
+            p.append(f"{kw}: ease is ease, linear or hold")
+        for b, v in (k.get("angles") or {}).items():
+            if not PUPPET_BONES.match(str(b)) or not _num(v) or not -180 <= v <= 180:
+                p.append(f"{kw}: angles {b!r} must be a bone (torso, head, upper_arm_r…) and -180 to 180 degrees")
+        for r in k.get("reach") or []:
+            at = r.get("at") if isinstance(r, dict) else None
+            if (not isinstance(r, dict) or r.get("end") not in POSE_ENDS or not isinstance(at, list) or len(at) != 2
+                    or not all(_num(x) and -3 <= x <= 3 for x in at) or r.get("from", "hip") not in ("hip", "shoulder", "ground")):
+                p.append(f"{kw}: reach is {{end: hand_r|hand_l|foot_r|foot_l, at: [x, y] in body heights (-3..3), from: hip|shoulder|ground}}")
+        body = k.get("body")
+        if body is not None and (not isinstance(body, dict) or set(body) - {"turn", "dx", "dy"}
+                                 or not all(_num(v) for v in body.values())):
+            p.append(f"{kw}: body is {{turn: degrees, dx, dy: body heights}}")
+        for sk, sv in (k.get("states") or {}).items():
+            if not re.match(r"\A[a-z][a-z0-9_]{0,30}\Z", str(sk)) or not isinstance(sv, str):
+                p.append(f"{kw}: states {sk!r} must be a slot (eye, mouth, hand_r…) and a state name")
+    if "view" in mv and not (isinstance(mv["view"], str) and re.match(r"\A[a-z][a-z0-9_-]{0,30}\Z", mv["view"])):
+        p.append(f"{w}: view is a view id (side, front, three-quarter…)")
+    return p
+
+
 def check_motion(motion, who, scene=None, actions=None, member=None):
     """One person's `motion` -> (normalized moves, problems). `actions` = the actions it may
     use (None = any: checked later against its library); `scene` = {start_s, end_s} to keep
@@ -581,6 +630,8 @@ def check_motion(motion, who, scene=None, actions=None, member=None):
             problems.extend(_check_hold(mv, w, member))
         if do == "puppet":
             problems.extend(_check_puppet(mv, w, member))
+        if do == "pose":
+            problems.extend(_check_pose(mv, w, member))
         if do == "action":
             if not isinstance(mv["action"], str) or not rl.TYPE_ID.match(mv["action"]):
                 problems.append(f"{w}: action must be an action id (e.g. wave)")

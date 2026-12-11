@@ -136,7 +136,11 @@ Everything below still applies; the note decides these four things (it wins over
   code — never a rig, draft or proposal, never the nearest cast member. Sets: Set design first (`tools/set_design.py`),
   nothing reused from other videos; shots pass `tools/shot_check.py` before the render. Every
   speaking person's mouth follows `lipSyncFor(line, fps, start)` (Rhubarb,
-  else word times) — `tasks/production-worker.md` › New characters in a
+  else word times). **People move freely** (`CLAUDE.md` › People move freely):
+  in every shot decide how each person moves for the story (free `pose` keys:
+  sit, reach, lie down, ride, swim, climb…; walks; hands that talk; `hold`),
+  never only standing with an expression; look at the posed stills before
+  rendering — `tasks/production-worker.md` › New characters in a
   script, Lip sync.
 - The **hook** follows the hook owner's analysis (its timings: first line by
   `first_voice_s`, the hook ending by about `hook_end_s`), the build-up and

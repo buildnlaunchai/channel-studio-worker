@@ -1,5 +1,7 @@
 import React from 'react';
 import { Composition, Still } from 'remotion';
+import { FREE_POSE_FRAMES, FreePosePreview } from './FreePose';
+
 import { getLibrary, libraryIds } from '../../LibraryRig';
 import { PartSheet, sheetSize } from './Sheets';
 import { CAST_FRAMES, CastPreview, LIBRARIES_FRAMES, LibrariesPreview } from './Preview';
@@ -15,6 +17,7 @@ export const RemotionRoot: React.FC = () => (
     <>
         <Composition id="LibrariesPreview" component={LibrariesPreview} durationInFrames={LIBRARIES_FRAMES} fps={30} width={1920} height={1080} />
         <Composition id="CastPreview" component={CastPreview} durationInFrames={CAST_FRAMES} fps={30} width={1080} height={1920} />
+        <Composition id="FreePosePreview" component={FreePosePreview} durationInFrames={FREE_POSE_FRAMES} fps={30} width={1920} height={1080} />
         <Composition id="MotionPreview" component={MotionPreview} durationInFrames={MOTION_FRAMES} fps={30} width={1920} height={1080} />
         <Composition id="FiguresPreview" component={FiguresPreview} durationInFrames={FIGURES_FRAMES} fps={30} width={1920} height={1080} />
         {/* contract 28: a new character's still preview, thumbnails, lip-sync strip (render-character.mjs passes the props) */}

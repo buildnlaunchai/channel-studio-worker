@@ -101,7 +101,7 @@ const main = async () => {
             });
         } else {
             await renderStill({
-                composition, serveUrl, output: s.out, inputProps: props, imageFormat: 'png', scale: jobs.scale || 1,
+                composition, serveUrl, output: s.out, inputProps: props, imageFormat: 'png', scale: jobs.scale || 1, frame: s.frame || 0,
                 browserExecutable: chrome, chromiumOptions: chrome ? { gl: 'swiftshader' } : {}, overwrite: true,
             });
         }

@@ -7,7 +7,8 @@ checks it; `tasks/style-analyze.md` routes here).
 **8 Dec 2026, reference first: this file is the whole job.** Of `CLAUDE.md`
 only the hard rules, the safety rules and the Hub cheat sheet apply to a
 sample; its long production sections (sets, shot planner, cast rules, look
-packs, Repertory, puppet moves) are for full videos and do NOT apply here.
+packs, Repertory) are for full videos and do NOT apply here. **People move freely** (`CLAUDE.md` ›
+People move freely) DOES apply: a sample is where the person sees it.
 
 ## What you make, and how to think about it
 
@@ -154,7 +155,10 @@ in American English, ~70–80 spoken words. Write `$W/script.md` by voice mode:
 
 People: when the story needs a person, use the channel's cast character
 (`characters.json`, `<LibraryActor>` with `castActor` and `lipSync`), else
-draw them in code in the Style. Animals, objects and places you draw in code
+draw them in code in the Style. **Move them the way the story needs, not only
+their stored actions** (`CLAUDE.md` › People move freely): free `pose` moves
+with keys (sit, reach, lie down, ride, swim, duck…), walks, gestures while
+they talk, and look at the stills of every posed shot before the render. Animals, objects and places you draw in code
 in the Style.
 
 ## 3. Voice and sound
