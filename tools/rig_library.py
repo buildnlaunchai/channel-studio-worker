@@ -929,7 +929,7 @@ def rig_pose(rig, view_id, sizes, angles=None, states=None, mirror=None, offset=
             img = _mul(img, _rot((90.0 - aim) * (-1 if flip else 1)))
         wide = hip_widen(rig, view_id, sizes) if bid == "pelvis" else 1.0      # hub batch 6: the hips as wide as facing us
         img = _mul(img, _mul(_sc((-sx if flip else sx) * wide, sy), _tr(-pivot[0], -pivot[1])))
-        # a bone's own clip has no fade (the hips' fade facing away from us: _taper_hips)
+        # a bone's own clip has no fade (facing away from us the hips end in a V: _taper_hips)
         out[bid] = {"frame": frame, "piece": piece, "image": img, "scale": (sx, sy), "pivot": pivot,
                     "clip": bone.get("clip", rig["pieces"].get(piece, {}).get("clip")),
                     "fade": 0 if ("clip" in bone or bid == "pelvis") else rig["pieces"].get(piece, {}).get("fade", 0)}
@@ -938,6 +938,7 @@ def rig_pose(rig, view_id, sizes, angles=None, states=None, mirror=None, offset=
     return out
 
 
+INK_LINE = (27, 26, 31)   # rig-core INK_LINE: a cut edge inked in the built characters' dark ink
 THIGH_INSET = 0.12   # the share of a thigh piece's width outside its fill (ink, cut margin): the hips end inside it
 
 
@@ -948,46 +949,90 @@ def _inv(m):
 
 
 def hip_fade(rig, piece, sizes=None):
-    """The hips' fade at the crotch cut, in their px: the build's own (autorig stores 12 % of their height); none when it
-    stored none (rig-core hipFade)."""
-    return float(rig["pieces"].get(piece, {}).get("fade") or 0.0)
+    """The hips' band at the crotch cut, in their px (rig-core hipFade): the build's stored `fade`, else 12 % of the
+    piece; 0 when the hips have no crotch cut."""
+    pd = rig["pieces"].get(piece, {})
+    c = pd.get("clip")
+    if not c or not isinstance(c[0], (int, float)):
+        return 0.0
+    if pd.get("fade"):
+        return float(pd["fade"])
+    h = (sizes or {}).get(piece, pd.get("size") or (0, 0))[1]
+    return max(3.0, 0.12 * float(h))
+
+
+def thigh_span(pd, w, y):
+    """Where a thigh is really drawn across at row y of its piece (rig-core thighSpan): its measured `edges`, else the
+    width less THIGH_INSET each side."""
+    e = pd.get("edges") or []
+    if e:
+        k = 0
+        while k < len(e) - 1 and e[k + 1][0] <= y:
+            k += 1
+        A, B = e[k], e[min(len(e) - 1, k + 1)]
+        t = max(0.0, min(1.0, (y - A[0]) / (B[0] - A[0]))) if B[0] > A[0] else 0.0
+        return (A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t)
+    return (THIGH_INSET * w, (1 - THIGH_INSET) * w)
 
 
 def _taper_hips(rig, view, out, sizes):
-    """Hub batch 6 (as rig-core taperHips): hips cut straight at the crotch, in a view that does not face us, keep the
-    soft fade into the thighs (a hard cut edge showed across the jeans without it), and their corners in that fade band
-    taper to the thighs' outer edges for this pose: the fade lies over the legs, nothing see-through hangs past a
-    swinging leg, and above the band the hips keep their own drawn sides at full width."""
+    """As rig-core taperHips (12 Dec 2026): hips cut straight at the crotch, in a view that does not face us, end in an
+    opaque V over the legs (no see-through fade): full width above the band, then in to the thighs' drawn outer edges
+    for this pose and down to the crotch between the hip joints."""
     pel = out.get("pelvis")
     c = pel and pel.get("clip")
     if not c or not isinstance(c[0], (int, float)):
         return
     x0, y0, x1, y1 = c
-    fade = hip_fade(rig, pel["piece"], sizes)
-    yt = max(y0, y1 - fade)                         # the top of the fade band
-    pel["fade"], pel["fade_to"] = fade, y1
+    band = hip_fade(rig, pel["piece"], sizes)
+    yt = max(y0, y1 - band)
+    pel["fade"], pel["fade_to"] = 0, None
     legs = [(b, out[b["id"]]) for b in view["bones"] if b["id"] in ("thigh_r", "thigh_l") and b.get("at") and b["id"] in out]
-    if len(legs) < 2 or not fade or not yt < y1:
+    if len(legs) < 2 or not band or not yt < y1:
         return
     inv = _inv(pel["image"])
-    xs = []
+    xs, joints = [], []
     for _, p in legs:
         if p["piece"] not in sizes:
             return
         w, h = sizes[p["piece"]]
+        pd = rig["pieces"].get(p["piece"], {})
+        joints.append(apply_affine(inv, p["frame"][4], p["frame"][5])[0])
         top, bot = p["pivot"][1], p["pivot"][1] + 0.6 * max(1.0, h - p["pivot"][1])
-        for ex in (THIGH_INSET * w, (1 - THIGH_INSET) * w):
-            A = apply_affine(inv, *apply_affine(p["image"], ex, top))
-            B = apply_affine(inv, *apply_affine(p["image"], ex, bot))
+        sT, sB = thigh_span(pd, w, top), thigh_span(pd, w, bot)
+        for i in (0, 1):
+            A = apply_affine(inv, *apply_affine(p["image"], sT[i], top))
+            B = apply_affine(inv, *apply_affine(p["image"], sB[i], bot))
             if abs(B[1] - A[1]) < 1e-6:
                 continue
-            t = (y1 - A[1]) / (B[1] - A[1])
+            t = (yt - A[1]) / (B[1] - A[1])
             xs.append(A[0] + t * (B[0] - A[0]))
     if len(xs) < 2:
         return
     L, R = max(x0, min(xs)), min(x1, max(xs))
     if R > L:
-        pel["clip"] = [[x0, y0], [x1, y0], [x1, yt], [R, y1], [L, y1], [x0, yt]]
+        M = max(L + 1, min(R - 1, (joints[0] + joints[1]) / 2))
+        ys = max(y0, yt - band)                     # the sides taper in from one band higher: a slope, never a ledge
+        pel["clip"] = [[x0, y0], [x1, y0], [x1, ys], [R, yt], [M, y1], [L, yt], [x0, ys]]
+        pw, ph = sizes.get(pel["piece"], (100, 100))
+        pel["ink"] = [[[x0, ys], [L, yt]], [[x1, ys], [R, yt]]]   # the sloped sides inked where the hips are drawn
+        pel["ink_width"] = max(2.0, 0.03 * min(pw, ph))
+
+
+def ink_piece(im, b):
+    """12 Dec 2026 (as rig-core): a placed piece's `ink` lines drawn on its RGBA picture (PIL), shown only where the
+    picture was drawn before its clip (its own alpha), so a cut side reads as its outline."""
+    import numpy as np
+    from PIL import Image as _Image, ImageDraw as _Draw
+    if not b.get("ink"):
+        return im
+    base = im.copy()
+    lines = _Image.new("RGBA", im.size, (0, 0, 0, 0))
+    for p0, p1 in b["ink"]:
+        _Draw.Draw(lines).line([tuple(p0), tuple(p1)], fill=INK_LINE + (255,), width=max(1, int(round(b.get("ink_width", 3)))))
+    a = np.asarray(lines)[..., 3].astype(float) * (np.asarray(b["_alpha"]) / 255.0 if "_alpha" in b else 1.0)
+    lines.putalpha(_Image.fromarray(a.astype(np.uint8)))
+    return _Image.alpha_composite(base, lines)
 
 
 def clip_contains(clip, x, y):
@@ -1807,6 +1852,9 @@ def load_rig(folder, rel):
             _number(p["fade"], f"{where}: pieces.{pid}.fade", 1, 200)
         for c in p.get("contacts", []):
             _pt(c, f"{where}: pieces.{pid}.contacts")
+        for e in p.get("edges", []):
+            if not (isinstance(e, list) and len(e) == 3 and all(isinstance(v, (int, float)) for v in e) and e[1] <= e[2]):
+                raise RigError(f"{where}: pieces.{pid}.edges is a list of [y, x0, x1] rows")
     for sid, s in slots.items():
         if not TYPE_ID.match(sid) or not isinstance(s, dict) or "{state}" not in str(s.get("pattern", "")):
             raise RigError(f"{where}: slots.{sid} needs a pattern with {{state}}")

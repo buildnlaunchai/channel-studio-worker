@@ -440,9 +440,9 @@ Guide; at most say in the summary or stage note which character plays whom.
 - **Hips and legs** (hub batch 6): in three-quarter, hips with their own
   drawn bottom (shorts, a skirt) are as wide against the torso as facing us
   (rig-core `hipWiden`); hips cut straight at the crotch (jeans) are never
-  wider than the legs' span there (`hipFit`) and keep the build's fade into
-  the thighs, their corners in that band tapered to the legs in each pose
-  (`taperHips`); a leg is never longer than at rest (`LEG_GIVE` ≤ 1). Built
+  wider than the legs' span there (`hipFit`) and (12 Dec 2026) end OPAQUE in a V
+  over the legs, their sloped sides inked and tapered to the thighs' drawn edges in each pose (`taperHips`,
+  `thighSpan`, the thigh's measured `edges`): no see-through fade at the waist; a leg is never longer than at rest (`LEG_GIVE` ≤ 1). Built
   at draw time: no rebuild.
 - **The Repertory** (ERP v44): shared CUSTOM characters (each its own fixed look,
   built from a parts sheet like any character) that any channel may use for

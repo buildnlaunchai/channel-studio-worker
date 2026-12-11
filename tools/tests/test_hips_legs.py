@@ -77,7 +77,7 @@ def _in_polygon(x, y, poly):
 def compose(cdir, view, pose, look="now", k=1.6, canvas=(700, 900), origin=(350, 0)):
     """The legs, hips and torso of a pose, drawn: premultiplied RGBA floats, the placed bones and the px matrix.
     look = "now" (rig_library as it is), "main" (main 3bfa3fe: the hips at their stored width, cut straight at the
-    crotch with the build's fade, no taper) or "solid" (phase 2 before v2: the cut drawn solid, no fade)."""
+    crotch with the build's fade, no taper) or "solid" (phase 2 before v2: cut straight across, solid, no fade)."""
     rig = rc.load_rig(cdir)
     sizes = rc.piece_sizes(cdir)
     ang = pose.get("angles", pose)
@@ -101,7 +101,7 @@ def compose(cdir, view, pose, look="now", k=1.6, canvas=(700, 900), origin=(350,
             pc = rig["pieces"].get(b["piece"], {})
             clip, fd, end = pc.get("clip", clip), pc.get("fade", 0), None
         if bid == "pelvis" and look == "solid":
-            fd = 0
+            clip, fd = rig["pieces"].get(b["piece"], {}).get("clip", clip), 0   # cut straight across, solid
         if clip:
             ys, xs = np.mgrid[0:im.shape[0], 0:im.shape[1]]
             if isinstance(clip[0], (int, float)):
@@ -111,8 +111,13 @@ def compose(cdir, view, pose, look="now", k=1.6, canvas=(700, 900), origin=(350,
                 m = _in_polygon(xs + 0.5, ys + 0.5, clip).astype(float)
             if fd and end is not None:
                 m = m * np.clip((end - ys) / float(fd), 0.0, 1.0)
+            a0 = im[..., 3].copy()
             im = im.copy()
             im[..., 3] *= m
+        if b.get("ink") and look == "now":
+            from PIL import Image as _I
+            pim = rl.ink_piece(_I.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8), "RGBA"), {**b, "_alpha": (a0 * 255).astype(np.uint8)})
+            im = np.asarray(pim).astype(float) / 255.0
         a, bb, c, d, e, f = rl._mul(K, b["image"])
         det = a * d - bb * c
         inv = (d / det, -bb / det, -c / det, a / det, (c * f - d * e) / det, (bb * e - a * f) / det)
@@ -171,14 +176,14 @@ class HipJointPixels(unittest.TestCase):
     def setUpClass(cls):
         cls.cdir = tre.built(tre.RICO8, "rico")
 
-    def test_no_seam_at_the_joint_at_least_as_smooth_as_main(self):
-        # v2: phase 2 drew the crotch cut solid: a hard flat edge across the jeans in Walk, Run and Point
+    def test_no_seam_at_the_joint_far_below_a_hard_cut(self):
+        # 12 Dec 2026: the hips end opaque in a V over the legs (the fade showed as a smudge at the waist). The cut follows
+        # the legs, so no line runs across them: its seam stays far below the old straight hard cut's
         for name, pose in POSES:
             with self.subTest(name):
-                main = seam_strength(*compose(self.cdir, "three-quarter", pose, "main"), self.cdir)
+                solid = seam_strength(*compose(self.cdir, "three-quarter", pose, "solid"), self.cdir)
                 now = seam_strength(*compose(self.cdir, "three-quarter", pose), self.cdir)
-                self.assertLessEqual(now, max(SEAM_MARGIN[0] * main, main + SEAM_MARGIN[1]),
-                                     f"{name}: seam {now:.4f} vs main {main:.4f}")
+                self.assertLessEqual(now, 0.5 * solid, f"{name}: seam {now:.4f} vs the hard cut {solid:.4f}")
 
     def test_the_seam_check_sees_a_hard_cut(self):
         for name, pose in POSES:
@@ -217,17 +222,22 @@ class HipJointPixels(unittest.TestCase):
         self.assertGreaterEqual(rl.hip_widen(rig, "three-quarter", sizes), 1.0)               # never narrower than built
         self.assertEqual(rl.hip_widen(rig, "front", sizes), 1.0)
 
-    def test_the_thighs_never_fade_and_the_hips_fade_only_into_them(self):
+    def test_nothing_fades_the_hips_end_in_a_v(self):
         rig, sizes = rc.load_rig(self.cdir), rc.piece_sizes(self.cdir)
-        self.assertGreater(rig["pieces"]["hips"].get("fade", 0), 0)            # autorig stores the fade again
+        self.assertGreater(rig["pieces"]["hips"].get("fade", 0), 0)            # autorig still stores the band
+        self.assertTrue(rig["pieces"]["thigh"].get("edges"))                    # and where the thigh is drawn
+        clip = rig["pieces"]["hips"]["clip"]
         for name, pose in POSES:
             P = rl.rig_pose(rig, "three-quarter", sizes, pose["angles"], nudge=pose.get("nudge"))
             self.assertFalse(P["thigh_r"]["fade"] or P["thigh_l"]["fade"], name)
-            self.assertEqual(P["pelvis"]["fade"], rig["pieces"]["hips"]["fade"], name)
-            self.assertIsInstance(P["pelvis"]["clip"][0], list, f"{name}: the fade lies inside the taper to the legs")
-            self.assertEqual(P["pelvis"]["fade_to"], rig["pieces"]["hips"]["clip"][3])
+            self.assertFalse(P["pelvis"]["fade"], f"{name}: the hips never fade (opaque)")
+            poly = P["pelvis"]["clip"]
+            self.assertEqual(len(poly), 7, f"{name}: the hips end in a V")
+            self.assertAlmostEqual(max(p[1] for p in poly), clip[3], 6)          # the V's point is the crotch cut
+            self.assertEqual(len(P["pelvis"]["ink"]), 2, f"{name}: the sloped sides are inked")
         F = rl.rig_pose(rig, "front", sizes)
         self.assertFalse(F["pelvis"]["fade"])                                    # facing us: cut, as built
+        self.assertFalse(F["pelvis"].get("ink"))
 
     def test_the_cutters_thigh_top_is_solid(self):
         # the top of a thigh piece: a drawn cap, anti-aliased over 1-2 px, never a feathered (soft) band

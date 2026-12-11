@@ -4,8 +4,8 @@
 // Seen on Linda Brooks (Side Hustle Math): in three-quarter (Walk, Run, Point) the hips/shorts were much narrower than
 // the jacket and a planted thigh could stretch to 112 %. v2: phase 2 drew the crotch cut solid, a hard edge across
 // Rico's jeans. For EVERY rig: hips with their own drawn bottom are as wide against the torso as facing us; hips cut at
-// the crotch are never wider than the legs' span there and fade into the thighs only inside a taper to the legs (as the
-// build stored); the thighs never fade; a leg is never longer than at rest (Point: exactly as at rest).
+// the crotch are never wider than the legs' span there and end opaque in a V over the legs (12 Dec 2026: no fade);
+// the thighs never fade; a leg is never longer than at rest (Point: exactly as at rest).
 import { assert, assertAlmostEquals, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
     hipFit, hipWiden, LEG_GIVE, naturalGaitTrack, rigFrameState, rigPose, type CutoutRig, type GaitTrack, type RigManifest,
@@ -119,7 +119,7 @@ Deno.test('the legs keep their joints: only the hips piece is wider', () => {
     }
 });
 
-Deno.test('the thighs never fade; the hips fade only into the thighs (inside a taper to the legs), only as the build stored', () => {
+Deno.test('nothing fades: the hips end opaque in a V over the legs (12 Dec 2026), facing us cut as built', () => {
     for (const w of people) {
         const r = w.rig;
         for (const view of Object.keys(r.views)) {
@@ -129,12 +129,13 @@ Deno.test('the thighs never fade; the hips fade only into the thighs (inside a t
                 const placed = rigPose(r, st.view, { angles: st.angles, grow: st.grow as Record<string, [number, number]>, nudge: st.nudge });
                 for (const b of ['thigh_r', 'thigh_l']) if (placed[b]) assert(!placed[b].fade, `${w.name} ${st.view}: ${b} fades`);
                 const pel = placed.pelvis;
-                const stored = r.pieces[pel.piece].fade || 0;
-                if (r.views[st.view].faces === 'camera') assert(!pel.fade, `${w.name}: facing us the hips are cut, as built`);
-                else if (pel.fade) {
-                    assertEquals(pel.fade, stored, `${w.name}: the build's own fade`);
-                    assert(Array.isArray(pel.clip![0]), `${w.name} ${st.view} ${action || 'standing'}: a fade only inside the taper to the legs`);
-                    assertEquals(pel.fadeTo, (r.pieces[pel.piece].clip as number[])[3]);
+                assert(!pel.fade, `${w.name} ${st.view} ${action || 'standing'}: the hips never fade`);
+                const pc = r.pieces[pel.piece].clip;
+                if (r.views[st.view].faces !== 'camera' && pc && typeof pc[0] === 'number' && Array.isArray(pel.clip![0])) {
+                    const poly = pel.clip as [number, number][];
+                    assertEquals(poly.length, 7, `${w.name}: the hips end in a V`);
+                    assertEquals(Math.max(...poly.map((p) => p[1])), (pc as number[])[3]);
+                    assertEquals(pel.ink!.length, 2, `${w.name}: the sloped sides are inked`);
                 }
             }
         }

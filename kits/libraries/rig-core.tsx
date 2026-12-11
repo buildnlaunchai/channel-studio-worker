@@ -599,7 +599,9 @@ const FramesFigure = (props: RigFigureProps): React.ReactElement => {
 /** A clip, in the piece's pixels: a rect [x0, y0, x1, y1] or a polygon [[x, y], …]. */
 export type RigClip = Box | Pt[];
 /** `fade`: the bottom `fade` px of a rect clip fade out (a join that blends into the piece under it). */
-export type RigPieceDef = { file: string; size: Pt; scale?: number | Pt; pivot?: Pt; aim?: number; clip?: RigClip; fade?: number; contacts?: Pt[] };
+export type RigPieceDef = { file: string; size: Pt; scale?: number | Pt; pivot?: Pt; aim?: number; clip?: RigClip; fade?: number; contacts?: Pt[];
+    /** 12 Dec 2026, a thigh: where it is really drawn across, [y, x0, x1] per row band (tools/autorig.py measures it). */
+    edges?: Array<[number, number, number]> };
 /** A bone: its joint is the point `at` on its parent's piece; it draws a piece, or a slot's piece for the slot's state. */
 export type RigBoneDef = {
     id: string; parent?: string; at?: Pt; piece?: string; pivot?: Pt; rot?: number; slot?: string; side?: string; mirror?: boolean;
@@ -717,6 +719,9 @@ const sidesOf = <T,>(o: Record<string, T> | undefined, away: boolean): Record<st
     Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [sideOf(k, away), v]));
 
 export type PlacedBone = { frame: Affine; image: Affine; piece: string; clip?: RigClip; fade?: number;
+    /** 12 Dec 2026: cut edges inked (piece px) where the piece is drawn: the hips' sloped sides read as their outline. */
+    ink?: Array<[Pt, Pt]>; inkWidth?: number;
+
     /** Hub batch 6: where a polygon clip's `fade` ends (piece px, y): the tapered hips fade into the thighs. */
     fadeTo?: number };
 
@@ -826,7 +831,7 @@ export const rigPose = (rig: CutoutRig, viewId: string, opts: {
         let image = frame;
         if (pd && pd.aim !== undefined) image = mulAffine(image, rot((90 - pd.aim) * (flip ? -1 : 1)));
         image = mulAffine(image, mulAffine(sc((flip ? -scale[0] : scale[0]) * wide, scale[1]), tr(-pivot[0], -pivot[1])));
-        // a bone's own clip has no fade (facing us the hips are cut there); facing away, taperHips fades the hips
+        // a bone's own clip has no fade (facing us the hips are cut there); facing away, taperHips cuts the hips in a V
         out[b.id] = { frame, image, piece, scale, pivot, clip: b.clip || (pd && pd.clip), fade: b.clip || b.id === 'pelvis' ? undefined : pd && pd.fade };
     }
     if (view.faces !== 'camera') taperHips(rig, view, out);
@@ -842,51 +847,80 @@ const invAffine = (m: Affine): Affine => {
 
 /** The share of a thigh piece's width taken as its fill (its ink and the cut margin outside): the hips end inside it. */
 export const THIGH_INSET = 0.12;
+/** The line colour a cut edge is inked in (the built characters' dark ink). */
+export const INK_LINE = '#1b1a1f';
 
-/** The hips' fade at the crotch cut (their px): the build's own (tools/autorig.py stores 12 % of their height); none
- *  when it stored none (Mira's hips, cut and solid under her coat, stay exactly as they were). */
+/** The hips' band at the crotch cut (their px): the build's own stored `fade` (tools/autorig.py stored 12 % of their
+ *  height), else 12 % of the piece; 0 when the hips have no crotch cut (Mira's hips, solid under her coat). */
 export const hipFade = (rig: CutoutRig, piece: string): number => {
     const pd = rig.pieces[piece];
-    return pd && pd.fade ? pd.fade : 0;
+    if (!pd || !pd.clip || typeof pd.clip[0] !== 'number') return 0;
+    return pd.fade ? pd.fade : Math.max(3, 0.12 * pd.size[1]);
+};
+
+/** 12 Dec 2026: where a thigh is really drawn across, at a row of its piece (px): the build's measured `edges`
+ *  ([y, x0, x1] rows, tools/autorig.py), else the piece's width less THIGH_INSET each side (older builds). */
+export const thighSpan = (pd: RigPieceDef, y: number): [number, number] => {
+    const e = pd.edges;
+    if (e && e.length) {
+        let k = 0;
+        while (k < e.length - 1 && e[k + 1][0] <= y) k++;
+        const A = e[k], B = e[Math.min(e.length - 1, k + 1)];
+        const t = B[0] > A[0] ? Math.max(0, Math.min(1, (y - A[0]) / (B[0] - A[0]))) : 0;
+        return [A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
+    }
+    const w = pd.size[0];
+    return [THIGH_INSET * w, (1 - THIGH_INSET) * w];
 };
 
 /**
- * Hub batch 6: in a view that does not face us, hips cut straight at the crotch (a built rig's shorts, their hems cut
- * off) keep their soft fade into the thighs — without it the cut showed as a hard flat edge across the jeans (v2) —
- * and their corners in that fade band taper to the thighs' outer edges for THIS pose: the fade lies over the legs,
- * nothing see-through hangs past a swinging thigh, and above the band the hips keep their own drawn (inked) sides.
- * Facing us the legs stand under the corners (the build's own cut, no fade). Hips without a straight crotch cut
- * (drawn shorts, a skirt) keep their own drawn bottom.
+ * In a view that does not face us, hips cut straight at the crotch (a built rig's shorts, their hems cut off) end in
+ * a V over the legs, fully opaque (12 Dec 2026: the see-through fade showed as a smudge at the waist on every built
+ * character, the thighs' own lines showing through it). Above the band the hips keep their own drawn (inked) sides;
+ * in the band their bottom runs from the thighs' outer edges (as really drawn, for THIS pose) down to the crotch
+ * between the legs, so nothing hangs past a swinging leg and no flat cut runs across the legs.
+ * Facing us the legs stand under the corners (the build's own straight cut). Hips without a crotch cut keep theirs.
  */
 const taperHips = (rig: CutoutRig, view: RigViewDef, out: Record<string, PlacedBone & { scale: Pt; pivot: Pt }>) => {
     const pel = out.pelvis;
     const c = pel && pel.clip;
     if (!c || typeof c[0] !== 'number') return;
     const [x0, y0, x1, y1] = c as Box;
-    const fade = hipFade(rig, pel.piece);
-    const yt = Math.max(y0, y1 - fade);                                 // the top of the fade band
-    pel.fade = fade;
-    pel.fadeTo = y1;
+    const band = hipFade(rig, pel.piece);
+    const yt = Math.max(y0, y1 - band);                                 // the top of the band
+    pel.fade = undefined;
+    pel.fadeTo = undefined;
     const legs = ['thigh_r', 'thigh_l'].map((id) => [view.bones.find((b) => b.id === id), out[id]] as const).filter(([b, p]) => b && b.at && p);
-    if (legs.length < 2 || !fade || !(yt < y1)) return;
+    if (legs.length < 2 || !band || !(yt < y1)) return;
     const inv = invAffine(pel.image);
     const xs: number[] = [];
+    const joints: number[] = [];
     for (const [, p] of legs) {
         const pd = rig.pieces[p.piece];
         if (!pd) return;
-        const w = pd.size[0], top = p.pivot[1], bot = p.pivot[1] + 0.6 * Math.max(1, pd.size[1] - p.pivot[1]);
-        for (const ex of [THIGH_INSET * w, (1 - THIGH_INSET) * w]) {
-            const A = applyAffine(inv, ...applyAffine(p.image, ex, top));
-            const B = applyAffine(inv, ...applyAffine(p.image, ex, bot));
+        joints.push(applyAffine(inv, p.frame[4], p.frame[5])[0]);
+        const top = p.pivot[1], bot = p.pivot[1] + 0.6 * Math.max(1, pd.size[1] - p.pivot[1]);
+        const sT = thighSpan(pd, top), sB = thighSpan(pd, bot);
+        for (const i of [0, 1]) {
+            const A = applyAffine(inv, ...applyAffine(p.image, sT[i], top));
+            const B = applyAffine(inv, ...applyAffine(p.image, sB[i], bot));
             if (Math.abs(B[1] - A[1]) < 1e-6) continue;
-            const t = (y1 - A[1]) / (B[1] - A[1]);
+            const t = (yt - A[1]) / (B[1] - A[1]);                       // where the leg's edge crosses the band's top
             xs.push(A[0] + t * (B[0] - A[0]));
         }
     }
     if (xs.length < 2) return;
     const L = Math.max(x0, Math.min(...xs)), R = Math.min(x1, Math.max(...xs));
     if (!(R > L)) return;
-    pel.clip = [[x0, y0], [x1, y0], [x1, yt], [R, y1], [L, y1], [x0, yt]];
+    // the crotch: between the two hip joints, kept inside the legs' span
+    const M = Math.max(L + 1, Math.min(R - 1, (joints[0] + joints[1]) / 2));
+    // the sides taper in to the legs from one band higher (a gentle slope, never a ledge), then the V runs down to the crotch
+    const ys = Math.max(y0, yt - band);
+    pel.clip = [[x0, y0], [x1, y0], [x1, ys], [R, yt], [M, y1], [L, yt], [x0, ys]];
+    // the sloped sides are inked like the drawing's own outline, only where the hips are drawn (masked by their picture)
+    const pd = rig.pieces[pel.piece];
+    pel.ink = [[[x0, ys], [L, yt]], [[x1, ys], [R, yt]]];
+    pel.inkWidth = Math.max(2, 0.03 * (pd ? Math.min(pd.size[0], pd.size[1]) : 100));
 };
 
 const deg = (m: Affine) => (Math.atan2(m[1], m[0]) * 180) / Math.PI;
@@ -3232,12 +3266,28 @@ const RigCutoutFigure = (props: RigFigureProps): React.ReactElement => {
         const fadeEnd = c && typeof c[0] === 'number' ? (c as Box)[3] : b.fadeTo;
         const fade = b.fade && c && fadeEnd !== undefined
             ? `linear-gradient(to bottom, #000 ${fadeEnd - b.fade}px, transparent ${fadeEnd}px)` : undefined;
-        return (
+        const img = (
             <Img key={bid} src={assetUrl(pd.file)} alt="" style={{
                 position: 'absolute', left: 0, top: 0, width: pw, height: ph, maxWidth: 'none', transformOrigin: '0 0',
                 transform: `matrix(${M.map((v) => +v.toFixed(5)).join(',')})`, clipPath: clip,
                 maskImage: fade, WebkitMaskImage: fade, maskSize: fade ? `${pw}px ${ph}px` : undefined, maskRepeat: fade ? 'no-repeat' : undefined,
             }} />
+        );
+        if (!b.ink || !b.ink.length) return img;
+        // 12 Dec 2026: the cut sides inked in the drawing's line colour, in the piece's space, shown only where the piece
+        // is drawn (masked by its own picture), so the line follows the cut and never hangs in the air
+        const url = assetUrl(pd.file);
+        return (
+            <React.Fragment key={bid}>
+                {img}
+                <svg width={pw} height={ph} viewBox={`0 0 ${pw} ${ph}`} aria-hidden style={{
+                    position: 'absolute', left: 0, top: 0, overflow: 'visible', transformOrigin: '0 0',
+                    transform: `matrix(${M.map((v) => +v.toFixed(5)).join(',')})`,
+                    maskImage: `url("${url}")`, WebkitMaskImage: `url("${url}")`, maskSize: `${pw}px ${ph}px`, WebkitMaskSize: `${pw}px ${ph}px`,
+                    maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }}>
+                    {b.ink.map(([a, z], i) => <line key={i} x1={a[0]} y1={a[1]} x2={z[0]} y2={z[1]} stroke={INK_LINE} strokeWidth={b.inkWidth || 3} strokeLinecap="round" />)}
+                </svg>
+            </React.Fragment>
         );
     });
     // hub batch 3: a held prop at the hand, drawn under the hands in front of the body (a carried box) or over the hand

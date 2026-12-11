@@ -393,6 +393,7 @@ def compose(cdir, view, angles=None, states=None, mirror=None, k=1.0, debug=Fals
             raise CutError(f"{bid}: no piece {b['piece']}")
         im = Image.open(path).convert("RGBA")
         clip = b.get("clip")
+        alpha0 = im.getchannel("A") if b.get("ink") else None
         if clip:
             m = Image.new("L", im.size, 0)
             if isinstance(clip[0], (int, float)):
@@ -406,6 +407,8 @@ def compose(cdir, view, angles=None, states=None, mirror=None, k=1.0, debug=Fals
                 mm = mm * np.clip((end - ys) / float(b["fade"]), 0.0, 1.0)
             a = Image.fromarray((np.asarray(im)[..., 3] * mm).astype(np.uint8))
             im.putalpha(a)
+        if alpha0 is not None:
+            im = rl.ink_piece(im, {**b, "_alpha": alpha0})
         a, bb, c, d, e, f = rl._mul(K, b["image"])
         det = a * d - bb * c
         inv = (d / det, -c / det, (c * f - d * e) / det, -bb / det, a / det, (bb * e - a * f) / det)

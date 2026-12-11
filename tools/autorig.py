@@ -792,6 +792,18 @@ def drawn_size(rgba):
     return [int(x1 - x0 + 1), int(y1 - y0 + 1)]
 
 
+def drawn_edges(mask, step=8):
+    """12 Dec 2026: a piece's drawn span per row band -> [[y, x0, x1], …] (px; rows with nothing drawn left out), so
+    rig-core ends the hips exactly at the legs' real outer edges (rig-core thighSpan)."""
+    m = np.asarray(mask) > 0.5
+    out = []
+    for y in range(0, m.shape[0], step):
+        xs = np.flatnonzero(m[y])
+        if xs.size:
+            out.append([int(y), int(xs[0]), int(xs[-1])])
+    return out
+
+
 def measure(pieces, drawn_neck=False, neck_show=None):
     """{part: RGBA} (cut from a sheet) -> {part: {"size": [w, h], "joints": {…}}} for the parts that have joints.
     `drawn_neck`: a person gave the torsos WITH their necks (Upload rig's torso picture): the neck is always the
@@ -808,6 +820,7 @@ def measure(pieces, drawn_neck=False, neck_show=None):
             out[p]["drawn"] = drawn_size(pieces[p])          # the drawing inside the piece's margin (brows sit by it)
     for p in ("upper-arm", "thigh"):
         out[p]["joints"] = limb_joints(masks[p])
+    out["thigh"]["edges"] = drawn_edges(masks["thigh"])     # 12 Dec 2026: where the leg is drawn (the hips' V ends there)
     out["forearm"]["joints"] = limb_joints(masks["forearm"], cuff=True)
     for p in ("shin-front", "shin-side", SHIN_BACK):
         if p in pieces:
@@ -1845,12 +1858,14 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
             e = {"pivot": _r(J[p]["wrist"]), "aim": 90}
         if p.startswith("shin-"):
             e = {"contacts": [_r(J[p]["heel"]), _r(J[p]["toe"])]}
+        if p == "thigh" and parts[p].get("edges"):
+            e = {**e, "edges": parts[p]["edges"]}
         pieces[p] = e
     hpj = J["hips"]
     if hpj.get("crotch") and hpj["crotch"] < size["hips"][1] - 2:
-        # the hips end just below the crotch (drawn as shorts, their leg hems would cross the thighs) and fade into the
-        # thighs there, so no edge or step shows across the legs (hub batch 6: rig-core keeps that fade over the thighs
-        # only, tapering the hips' corners to the legs in three-quarter, so nothing see-through hangs past a leg)
+        # the hips end just below the crotch (drawn as shorts, their leg hems would cross the thighs); `fade` is the
+        # band above that cut where, facing away, rig-core ends them in an opaque V over the legs (12 Dec 2026: no
+        # see-through fade any more; the name is kept for older builds)
         pieces["hips"] = {"clip": [0, 0, size["hips"][0], round(hpj["crotch"], 1)],
                           "fade": round(max(3.0, 0.12 * size["hips"][1]), 1)}
     for p in parts:
