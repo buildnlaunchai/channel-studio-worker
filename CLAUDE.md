@@ -985,6 +985,8 @@ bin/hub finish_run run_id=$RUN result="..." episodes_touched='["<id>"]'
   (also copied into the Hub's preview), `LocationScene.tsx` in Remotion.
   `tools/custom_action.py` — Add an action (a character's new action with
   its props: plan, prompt, build).
+- `tasks/repertory-describe.md` — 081 (12 Dec 2026): a `repertory_describe <idea>` job: a person described their own
+  new Repertory character (their words, up to 3 pictures); you write its name, roles, tags, description and look.
 - `tasks/studio-sample.md` — Try a sample (contracts 23 and 24): a ~30 s test
   clip of one Guide version, made like a reference video's sample stop;
   `tools/progress.py sample` reports its steps and stops on Cancel.

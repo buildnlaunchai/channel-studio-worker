@@ -97,6 +97,7 @@ for all active channels.
    write them. No API: you write them yourself, here.
    ```bash
    bin/hub repertory_ideas > work/rep_ideas.json      # "Unknown tool" = the Hub has no v45 yet: skip this step, say so
+   # 081: "home": false = this is not the admins' workspace (the shared Repertory is theirs): skip the rest of step 4
    python3 tools/repertory_ideas.py context work/rep_ideas.json              # the Library, the queue, top demand, coverage
    python3 tools/repertory_ideas.py gaps work/rep_ideas.json --limit 12      # empty cells: family x age x gender x skin tone
    ```

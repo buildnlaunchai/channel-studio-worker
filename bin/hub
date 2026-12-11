@@ -73,6 +73,8 @@ TOOLS = {
     "quick_cast_add": "episode_id people=[{key, name, role, age?, look, personality?, speech_style?}]  (Snowy Studio: a Quick Start story's people)",
     "style_draft_get": "draft_id   (Snowy Studio Admin: a Quick Start style to draft from its references)",
     "style_draft_save": "draft_id result={look, figures, motion, ...}  or  error=...   (Snowy Studio Admin)",
+    "repertory_describe_get": "idea_id   (081: a person's own new character: their words, up to 3 reference picture URLs, names already taken; tasks/repertory-describe.md)",
+    "repertory_describe_save": "idea_id result={name, roles, tags, description, look}  or  error=...   (081: what Claude wrote for that character; tasks/repertory-describe.md)",
     "list_channels": "",
     "get_channel": "channel_id",
     "list_competitors": "channel_id",
@@ -171,7 +173,7 @@ TOOLS = {
     "render_job_poll": "job_id claim_id  (state waiting | done {output_key, output_url, seconds} | render_here {moved, reason} | stop; best: tools/render_job.py wait)",
     # contract 25: characters (docs/WORKER_CONTRACT.md §3.16)
     "repertory": "channel_id  (ERP v44: the Guide switch supporting_repertory + repertory_restyle (channel | original) and, when on, the shared Repertory characters the channel does not cast: {character_id, name, roles, tags, description, look, library, parts, rig}; best: tools/repertory.py fetch <channel_id> --out $W/repertory.json)",
-    "repertory_ideas": "  (ERP v45: Library › Repertory › Ideas for the daily ideas routine: {library, ideas, demand (each role: count, idea_id), counts, style_ref}; then python3 tools/repertory_ideas.py context|gaps $W/rep_ideas.json; also: bin/hub repertory-ideas)",
+    "repertory_ideas": "  (ERP v45: Library › Repertory › Ideas for the daily ideas routine: {library, ideas, demand (each role: count, idea_id), counts, style_ref, home (081: false = not the admins' workspace: add no ideas)}; then python3 tools/repertory_ideas.py context|gaps $W/rep_ideas.json; also: bin/hub repertory-ideas)",
     "repertory_ideas_add": "rows=[{name, roles, tags, description, look, reason, source: demand|coverage|variant, demand_role?, variant_of_character?, variant_of_idea?, priority?, prompt?}]  (ERP v45: at most 20; write the file with python3 tools/repertory_ideas.py check; the same name as an idea or a Library character is skipped)",
     "repertory_demand": "plan_ref=episode:<id> channel_id [episode_id] roles=[{role, description}]  (ERP v45: the supporting roles nobody plays; replaces this plan's own; python3 tools/repertory_ideas.py record does it)",
     "repertory_usage": "plan_ref=episode:<id> channel_id [episode_id] uses=[{character_id, role}]  (ERP v45: who played in this plan; replaces this plan's own; tools/repertory_ideas.py record)",
@@ -240,6 +242,8 @@ WRITE_TOOLS = {
     "save_lessons",
     # v45 (repertory_ideas is a read)
     "repertory_ideas_add", "repertory_demand", "repertory_usage",
+    # 081 (repertory_describe_get is a read)
+    "repertory_describe_save",
     # 052 (character_style_progress is safe to repeat; character_style_get is a read)
     "character_style_claim", "character_style_save", "character_style_fail",
     # 056
