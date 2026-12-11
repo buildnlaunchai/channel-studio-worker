@@ -25,17 +25,20 @@ it public and an admin approves it.
    - `look` (at most 1,000 characters): how to draw them, in the form the pack prompts expect: `a <age>-year-old
      <noun>, <build>, <skin> skin, <hair and face>; wearing <every piece of clothing with its colour>; <props they
      carry>`. Concrete and visual, full body, one outfit. No brand names or logos, no text on clothes.
-   **Original characters only.** If the words or a picture show a real person (a celebrity, a politician, someone's
-   photo) or a famous character (Marvel, DC, Disney, anime, games…), design an original character who could play
-   the same kind of role, with a different face, hair and outfit: never their likeness, costume or name. Say so in
-   the `description` only if it matters ("an original street magician"). If the ask is nothing but a copy of a real
-   person or a famous character, save an error instead (step 4) that says it in one plain line and suggests
-   describing an original one.
+   **Original characters only, and never a refusal for it.** If the words or a picture show a real person (a
+   celebrity, a politician, someone's photo) or a famous character (Marvel, DC, Disney, anime, games…), the person wants
+   that KIND of character: design an original one of the same kind and keep what they liked about it (the role, the
+   energy, the build, a type of outfit such as "a powered armor suit", the mood), and change everything that would make
+   it recognisable: a different name, face, hair, colour scheme, silhouette, helmet or mask shape, emblem and props
+   (none of the famous character's signature details). Example: a picture of a famous armored hero becomes "a young
+   engineer in a bulky teal-and-silver work exosuit with round shoulder lamps". Then save it as usual (step 4), and
+   start the `description` with "An original …" so the person sees it is their own character, not a copy.
 4. Save:
    write `work/desc_save.json` = `{"idea_id": "<id>", "result": {"name": …, "roles": […], "tags": […],
    "description": …, "look": …}}` and run `bin/hub repertory_describe_save @work/desc_save.json`. The Hub
    checks the lengths; fix and save again if it refuses. When the words are too thin to draw anyone at all, or the
    pictures can't be opened and the words are not enough, save `error="<one plain line: what is missing>"`: the
-   person sees it and describes again.
+   person sees it and describes again. Never save an error because of a famous character or a real person: make the
+   original version instead (step 3).
 
 Nothing else: no build, no pictures made, no commit. The person copies the prompts, makes the pictures and builds it.
