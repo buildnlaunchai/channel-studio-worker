@@ -194,6 +194,11 @@ export type Puppet = {
     still?: boolean;
     /** how much of the pose (0-1; default 1): a puppet move eases in and out with it */
     weight?: number;
+    /** 12 Dec 2026: props fixed to a bone (a cup in the hand, reins, a sword, a hat on the head): drawn on that bone,
+     *  so they move with it whatever the pose does. `prop` = a key of heldProps (the video's props) or the
+     *  character's own prop; `at` = where on the bone's piece (0-1 of it; default its middle: a hand's palm);
+     *  `angle` on top of the bone's; `behind` = drawn under that bone (a shield behind the arm). */
+    attach?: Array<{ prop: string; bone: string; at?: Pt; angle?: number; size?: Pt; grip?: Pt; behind?: boolean }>;
 };
 
 /**
@@ -261,6 +266,7 @@ export const freePoseAt = (keys: FreePoseKey[], frame: number, L: Pick<PuppetLan
         ...(side.states ? { states: side.states } : {}),
         ...(reach.length ? { reach } : {}),
         ...(side.front ? { front: side.front } : {}),
+        ...((A.attach || B.attach) ? { attach: (u < 0.5 ? A.attach || B.attach : B.attach || A.attach) } : {}),
         ...(body ? { body } : {}),
         ...((A.still || B.still) ? { still: true } : {}),
     };
@@ -2432,6 +2438,27 @@ export const rigFrameState = (m: RigManifest, opts: {
         held = hp.placements;
         if (hp.front.length) front = [...front.filter((b) => !hp.front.includes(b)), ...hp.front];
     }
+    // 12 Dec 2026: props fixed to a bone by a pose (attach): placed on the bone as the pose left it
+    if (pup && pup.attach && pup.attach.length && (pup.weight ?? 1) > 0.5 && rig.views[view]) {
+        const vbA = rig.views[view];
+        const PA = rigPose(rig, view, { angles, states, mirror, grow, offset: [dx, vbA.shift + dy] });
+        const fam = m.families[Object.keys(m.families)[0]];
+        for (const a of pup.attach) {
+            const pb = PA[a.bone];
+            const bone = vbA.bones.find((b) => b.id === a.bone);
+            const pd = bone ? rig.pieces[rigPieceOf(rig, bone, states)] : undefined;
+            if (!pb || !pd) continue;
+            const loc: Pt = a.at || [0.5, a.bone.startsWith('hand') ? 0.55 : 0.5];
+            const at = applyAffine(pb.image, loc[0] * pd.size[0], loc[1] * pd.size[1]);
+            const angle = (Math.atan2(pb.frame[1], pb.frame[0]) * 180) / Math.PI + (a.angle || 0);
+            const own = rig.props && rig.props[a.prop];
+            const size: Pt = a.size || (opts.propSize && opts.propSize(a.prop))
+                || (own ? [own.size[0] / fam.view[3], own.size[1] / fam.view[3]] : [0.12, 0.12]);
+            const grip: Pt = a.grip || (opts.propGrip && opts.propGrip(a.prop)) || (own && own.grip) || [0.5, 0.5];
+            held.push({ prop: a.prop, at, angle, opacity: 1, under: a.behind ? [a.bone] : [], size, grip,
+                ...(a.behind ? {} : { after: a.bone }), released: false });
+        }
+    }
     // the face: the expression's eyes, brows and mouth; a blink; the mouth while speaking
     const face = rig.face;
     const exprId = opts.expression && face && (face.expressions[opts.expression] || EXPRESSION_RULES[opts.expression]) ? opts.expression : 'neutral';
@@ -2488,7 +2515,7 @@ export const rigFrameState = (m: RigManifest, opts: {
     }
     if (pup && pup.states) Object.assign(states, pup.states);       // a puppet's eyes and hands win over the face
     // `held` only when a hold is given: a figure that holds nothing is exactly what it was before
-    return { view, angles, states, mirror, grow, front, dy, dx, show, gait: !!gait, ...(opts.hold ? { held } : {}), ...(nudge ? { nudge } : {}) } as {
+    return { view, angles, states, mirror, grow, front, dy, dx, show, gait: !!gait, ...(opts.hold || held.length ? { held } : {}), ...(nudge ? { nudge } : {}) } as {
         view: string; angles: Record<string, number>; states: Record<string, string>; mirror: Record<string, boolean>; grow: Record<string, Pt>;
         front: string[]; dy: number; dx: number; show: string[]; gait: boolean; held?: HeldPlacement[]; nudge?: Record<string, Pt>;
     };

@@ -99,12 +99,13 @@ a walk, a run, a stumble, sitting on the floor, reaching for a shelf, swimming, 
 blanket, ducking, climbing, hugging. A rig character takes a **free pose** move: `{"at_s", "do": "pose", "for_s"?,
 "x"? (it travels there), "view"?, "keys": [{"t_s", "angles"?: {bone: degrees}, "reach"?: [{"end": "hand_r|hand_l|
 foot_r|foot_l", "at": [x, y], "from": "hip|shoulder|ground"}], "body"?: {"turn", "dx", "dy"}, "states"?: {slot:
-state}, "ease"?: "ease|linear|hold", "still"?}]}` (rig-core `FreePoseKey`: distances in BODY HEIGHTS, x > 0 in
+state}, "attach"?: [{"prop", "bone", "at"?, "angle"?, "behind"?}], "ease"?: "ease|linear|hold", "still"?}]}` (rig-core `FreePoseKey`: distances in BODY HEIGHTS, x > 0 in
 front of them, y > 0 down; the hips and shoulder move with `body`, `ground` stays on the floor; angles are clamped
 to what a body can do). Start a pose with an empty key `{"t_s": 0}` so it eases in from what they were doing; 3-8
 keys a move; plant hands and feet with `reach` (a foot `from: "ground"` stays on the floor). The scene draws what
 the body uses (the horse, the water, the blanket, the ladder) in the Guide's look, at its depth, and moves it with
-the body. Walks, runs, `hold`, `face`, expressions and the puppet recipes are still there: use whichever reads
+the body; a small thing in the hand or on the body (a cup, reins, a sword, a hat) is `attach`ed to its bone (a prop
+of the video's `heldProps`), so it moves with that bone in any pose. Walks, runs, `hold`, `face`, expressions and the puppet recipes are still there: use whichever reads
 best. `tools/characters.py people` checks the keys; then LOOK at the stills of every posed shot
 (`tools/stills_review.py`) and fix a broken body, a floating foot, a hand through a prop, before the render. A
 person drawn in code moves just as freely. This applies to full videos, reference videos and Studio samples.

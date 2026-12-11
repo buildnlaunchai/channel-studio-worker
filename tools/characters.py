@@ -525,7 +525,7 @@ def _check_puppet(mv, w, member):
 
 
 POSE_ENDS = ("hand_r", "hand_l", "foot_r", "foot_l")
-POSE_KEY_FIELDS = {"t_s", "ease", "angles", "states", "reach", "front", "body", "still"}
+POSE_KEY_FIELDS = {"t_s", "ease", "angles", "states", "reach", "front", "body", "still", "attach"}
 
 
 def _check_pose(mv, w, member):
@@ -559,6 +559,10 @@ def _check_pose(mv, w, member):
             if (not isinstance(r, dict) or r.get("end") not in POSE_ENDS or not isinstance(at, list) or len(at) != 2
                     or not all(_num(x) and -3 <= x <= 3 for x in at) or r.get("from", "hip") not in ("hip", "shoulder", "ground")):
                 p.append(f"{kw}: reach is {{end: hand_r|hand_l|foot_r|foot_l, at: [x, y] in body heights (-3..3), from: hip|shoulder|ground}}")
+        for a in k.get("attach") or []:
+            if (not isinstance(a, dict) or not PROP_KEY.match(str(a.get("prop") or "")) or not PUPPET_BONES.match(str(a.get("bone") or ""))
+                    or set(a) - {"prop", "bone", "at", "angle", "size", "grip", "behind"}):
+                p.append(f"{kw}: attach is {{prop: a prop key, bone: hand_r|head|torso…, at?, angle?, size?, grip?, behind?}}")
         body = k.get("body")
         if body is not None and (not isinstance(body, dict) or set(body) - {"turn", "dx", "dy"}
                                  or not all(_num(v) for v in body.values())):
