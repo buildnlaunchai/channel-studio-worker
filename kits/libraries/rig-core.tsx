@@ -272,6 +272,103 @@ export const freePoseAt = (keys: FreePoseKey[], frame: number, L: Pick<PuppetLan
     };
 };
 
+/**
+ * 12 Dec 2026: a SCENE PROP a free pose brings with it: whatever the body uses (a horse, a bicycle, a boat, a bed with
+ * its blanket, a ladder, a chair), drawn by Claude in the character's style as SVG shapes and moving with the pose.
+ * `layer` back = behind the character (the horse's far side, the bed), front = over it (the near legs, the blanket).
+ * Placed by its bottom middle at `at` (BODY HEIGHTS from `from`: the ground under the hips by default, or the hips;
+ * x > 0 in front of the character), `w` body heights wide, its drawing in a `box` [w, h] of its own units. `pieces`
+ * are its parts (a body, each leg, the head), each turning about its `pivot` (box units) on its own keys; `keys`
+ * move the whole prop (dx, dy in body heights, rot in degrees). `loop` (frames) repeats the keys (a gallop).
+ */
+export type ScenePropKey = { t: number; dx?: number; dy?: number; rot?: number };
+export type ScenePropPiece = { svg: string; pivot?: Pt; keys?: ScenePropKey[]; loop?: number };
+export type SceneProp = {
+    id: string; layer: 'back' | 'front'; from?: 'ground' | 'hip'; at: Pt; w: number; box: Pt;
+    pieces: ScenePropPiece[]; keys?: ScenePropKey[]; loop?: number;
+};
+
+const SVG_TAGS = new Set(['g', 'path', 'circle', 'ellipse', 'rect', 'polygon', 'polyline', 'line']);
+const SVG_ATTRS: Record<string, string> = {
+    d: 'd', cx: 'cx', cy: 'cy', r: 'r', rx: 'rx', ry: 'ry', x: 'x', y: 'y', width: 'width', height: 'height', points: 'points',
+    x1: 'x1', y1: 'y1', x2: 'x2', y2: 'y2', fill: 'fill', stroke: 'stroke', 'stroke-width': 'strokeWidth',
+    'stroke-linejoin': 'strokeLinejoin', 'stroke-linecap': 'strokeLinecap', opacity: 'opacity', 'fill-opacity': 'fillOpacity',
+    'stroke-opacity': 'strokeOpacity', transform: 'transform', 'fill-rule': 'fillRule',
+};
+const SVG_VALUE = /^[#a-zA-Z0-9 .,\-+()%]{0,20000}$/;
+const svgCache = new Map<string, React.ReactNode>();
+/** Claude's SVG shapes -> React elements, ONLY shapes, colours and transforms (no script, link, text, style, url()):
+ *  anything else in the string is dropped. Cached by the string. */
+export const safeSvg = (svg: string): React.ReactNode => {
+    const hit = svgCache.get(svg);
+    if (hit !== undefined) return hit;
+    type El = { tag: string; props: Record<string, string>; kids: El[] };
+    const root: El = { tag: 'g', props: {}, kids: [] };
+    const stack: El[] = [root];
+    const re = /<\s*(\/)?\s*([a-zA-Z]+)([^<>]*?)(\/)?\s*>/g;
+    let m: RegExpExecArray | null;
+    let depth = 0;
+    while ((m = re.exec(String(svg || '').slice(0, 60000)))) {
+        const [, close, rawTag, attrs, self] = m;
+        const tag = rawTag.toLowerCase();
+        if (!SVG_TAGS.has(tag)) continue;
+        if (close) { if (stack.length > 1 && stack[stack.length - 1].tag === tag) stack.pop(); continue; }
+        const props: Record<string, string> = {};
+        const ar = /([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+        let a: RegExpExecArray | null;
+        while ((a = ar.exec(attrs))) {
+            const k = SVG_ATTRS[a[1].toLowerCase()];
+            const v = (a[2] ?? a[3] ?? '').trim();
+            if (k && SVG_VALUE.test(v) && !/url|script|expression/i.test(v)) props[k] = v;
+        }
+        const el: El = { tag, props, kids: [] };
+        stack[stack.length - 1].kids.push(el);
+        if (!self && tag === 'g' && depth < 12) { stack.push(el); depth++; }
+    }
+    let n = 0;
+    const make = (e: El): React.ReactNode => React.createElement(e.tag, { key: n++, ...e.props }, ...e.kids.map(make));
+    const out = make(root);
+    if (svgCache.size > 400) svgCache.clear();
+    svgCache.set(svg, out);
+    return out;
+};
+
+const propKeyAt = (keys: ScenePropKey[] | undefined, frame: number, loop?: number): { dx: number; dy: number; rot: number } => {
+    if (!keys || !keys.length) return { dx: 0, dy: 0, rot: 0 };
+    const ks = [...keys].sort((a, b) => a.t - b.t);
+    let f = frame;
+    if (loop && loop > 0) f = ((frame % loop) + loop) % loop;
+    let i = 0;
+    while (i < ks.length - 1 && ks[i + 1].t <= f) i++;
+    const A = ks[i], B = i < ks.length - 1 && f > A.t ? ks[i + 1] : A;
+    const u = B === A ? 0 : easeOf(Math.min(1, Math.max(0, (f - A.t) / Math.max(1, B.t - A.t))), 'ease');
+    const mix = (a = 0, b = 0) => a + (b - a) * u;
+    return { dx: mix(A.dx, B.dx), dy: mix(A.dy, B.dy), rot: mix(A.rot, B.rot) };
+};
+
+/** A free pose's scene props this frame, in the figure's units: [behind the character, over it]. */
+export const scenePropsAt = (props: SceneProp[] | undefined, frame: number, L: Pick<PuppetLandmarks, 'hip' | 'ground' | 'H'>, fwd: 1 | -1 = 1): [React.ReactNode, React.ReactNode] => {
+    const draw = (layer: 'back' | 'front') => (props || []).filter((p) => p.layer === layer).map((p) => {
+        const H = L.H;
+        const base: Pt = p.from === 'hip' ? L.hip : [L.hip[0], L.ground];
+        const k = propKeyAt(p.keys, frame, p.loop);
+        const ax = base[0] + (p.at[0] + k.dx) * H * fwd, ay = base[1] + (p.at[1] + k.dy) * H;
+        const [bw, bh] = p.box;
+        const sc = (p.w * H) / Math.max(1, bw);
+        return (
+            <g key={p.id} data-prop={p.id} transform={`translate(${ax} ${ay}) rotate(${k.rot * fwd}) scale(${sc * fwd} ${sc}) translate(${-bw / 2} ${-bh})`}>
+                {p.pieces.map((pc, i) => {
+                    const q = propKeyAt(pc.keys, frame, pc.loop ?? p.loop);
+                    const pv = pc.pivot || [bw / 2, bh / 2];
+                    return <g key={i} transform={`translate(${q.dx} ${q.dy}) rotate(${q.rot} ${pv[0]} ${pv[1]})`}>{safeSvg(pc.svg)}</g>;
+                })}
+            </g>
+        );
+    });
+    const b = draw('back'), f = draw('front');
+    return [b.length ? <g>{b}</g> : null, f.length ? <g>{f}</g> : null];
+};
+
 export class RigError extends Error {}
 
 const FADE = 6;
@@ -3519,7 +3616,7 @@ export type Move =
     | { at: number; do: 'puppet'; recipe: string; frames?: number; x?: number; puppet?: Puppet }
     /** 12 Dec 2026 (rig libraries): a FREE pose: keys Claude writes for this shot (FreePoseKey), eased into each other and
      *  in and out of what the figure did before; `x` = where it has travelled to by the end; `view` side | front | … */
-    | { at: number; do: 'pose'; keys: FreePoseKey[]; frames?: number; x?: number; view?: string };
+    | { at: number; do: 'pose'; keys: FreePoseKey[]; frames?: number; x?: number; view?: string; props?: SceneProp[] };
 export const MOVE_KINDS = ['place', 'enter', 'exit', 'walk_to', 'run_to', 'face', 'action', 'expression', 'hold', 'puppet', 'pose'] as const;
 
 /** A turn: the figure flips through its middle over this many frames (never a one-frame pop). */
@@ -3559,7 +3656,7 @@ export type MotionSeg =
     | (SegBase & { kind: 'expression'; expression: string })
     | (SegBase & { kind: 'hold'; hold: HoldKind; prop?: string; hand: Hand; len: number; surface?: number; from?: 'pocket' | 'other_hand'; other?: string;
         /** put_down: where (stage px). */ putX?: number })
-    | (SegBase & { kind: 'puppet'; x: number; face: Side; recipe: string; puppet?: Puppet; x1?: number; view?: string; keys?: FreePoseKey[] });
+    | (SegBase & { kind: 'puppet'; x: number; face: Side; recipe: string; puppet?: Puppet; x1?: number; view?: string; keys?: FreePoseKey[]; props?: SceneProp[] });
 export type MotionPlan = {
     segs: MotionSeg[]; startX: number; startFace: Side; visibleAtStart: boolean;
     /** Rig libraries: the view at the start. */
@@ -3810,7 +3907,7 @@ export const planMoves = (moves: Move[], ctx: MotionContext): MotionPlan => {
                 const x1 = typeof mv.x === 'number' ? W * Math.min(1, Math.max(0, mv.x)) : x;
                 if (x1 !== x) face = x1 > x ? 'right' : 'left';
                 const vw = mv.view === 'side' ? sideView : mv.view && rigOf(m, ctx.parts).rig.views[mv.view] ? mv.view : undefined;
-                segs.push({ kind: 'puppet', start: t, end: t + len, move: i, x, face, recipe: '', keys: mv.keys,
+                segs.push({ kind: 'puppet', start: t, end: t + len, move: i, x, face, recipe: '', keys: mv.keys, ...(mv.props ? { props: mv.props } : {}),
                     ...(x1 !== x ? { x1 } : {}), ...(vw ? { view: vw } : {}) });
                 x = x1;
                 t += len;
@@ -3840,7 +3937,7 @@ export type ActorState = {
     /** Hub batch 3: what the hands hold (null: nothing). */
     hold: HoldState | null;
     /** 4 Dec 2026: a puppet recipe this frame (its frame in the move, the move's length, how much of it: eased in and out). */
-    puppet?: { recipe: string; frame: number; len: number; weight: number; extra?: Puppet; keys?: FreePoseKey[] } | null;
+    puppet?: { recipe: string; frame: number; len: number; weight: number; extra?: Puppet; keys?: FreePoseKey[]; props?: SceneProp[] } | null;
 };
 
 /** Where the figure is and what it does at a frame. */
@@ -3864,7 +3961,7 @@ export const actorAt = (plan: MotionPlan, frame: number, height: number): ActorS
             st.x = s.x1 !== undefined ? s.x + (s.x1 - s.x) * smooth01(Math.min(1, Math.max(0, (f - PUPPET_EASE) / Math.max(1, len - 2 * PUPPET_EASE)))) : s.x;
             if (s.view) st.view = s.view;
             const w = Math.min(smooth01(Math.min(1, (f + 1) / PUPPET_EASE)), smooth01(Math.min(1, (len - f) / PUPPET_EASE)));
-            st.puppet = { recipe: s.recipe, frame: f, len, weight: p >= 0 ? w : 0, ...(s.puppet ? { extra: s.puppet } : {}), ...(s.keys ? { keys: s.keys } : {}) };
+            st.puppet = { recipe: s.recipe, frame: f, len, weight: p >= 0 ? w : 0, ...(s.puppet ? { extra: s.puppet } : {}), ...(s.keys ? { keys: s.keys } : {}), ...(s.props ? { props: s.props } : {}) };
             continue;
         }
         if (s.kind === 'expression') { st.expression = s.expression; continue; }
@@ -4160,7 +4257,10 @@ export const puppetShot = (m: RigManifest, parts: Record<string, string>, st: Pi
     if (!st.puppet || !isRig(m)) return null;
     // 12 Dec 2026: a free pose (no recipe): Claude's own keys, no props of its own (the scene draws them)
     if (!st.puppet.recipe && st.puppet.keys) {
-        return { puppet: { ...freePoseAt(st.puppet.keys, st.puppet.frame, puppetLandmarks(m, parts, st.view), m.facing === 'left' ? -1 : 1), weight: st.puppet.weight } };
+        const L = puppetLandmarks(m, parts, st.view), fwd = m.facing === 'left' ? -1 : 1;
+        const [back, front] = scenePropsAt(st.puppet.props, st.puppet.frame, L, fwd);
+        return { puppet: { ...freePoseAt(st.puppet.keys, st.puppet.frame, L, fwd), weight: st.puppet.weight },
+            ...(back ? { back } : {}), ...(front ? { front } : {}) };
     }
     const rec = PUPPET_RECIPES[st.puppet.recipe];
     if (!rec) return null;
@@ -4320,6 +4420,9 @@ export type PlanMove = {
     recipe?: string; puppet?: Puppet;
     /** 12 Dec 2026: a free pose's keys, each at `t_s` seconds from the start of the move (FreePoseKey otherwise). */
     keys?: Array<Omit<FreePoseKey, 't'> & { t_s: number }>; view?: string;
+    /** 12 Dec 2026: a pose's scene props (a horse, a boat, a blanket), their keys in seconds (t_s), loop_s */
+    props?: Array<Omit<SceneProp, 'keys' | 'pieces' | 'loop'> & { keys?: Array<Omit<ScenePropKey, 't'> & { t_s: number }>; loop_s?: number;
+        pieces: Array<Omit<ScenePropPiece, 'keys' | 'loop'> & { keys?: Array<Omit<ScenePropKey, 't'> & { t_s: number }>; loop_s?: number }> }>;
 };
 export const movesFromPlan = (motion: PlanMove[], fps: number, offsetSeconds = 0): Move[] => motion.map((p) => {
     const at = Math.max(0, Math.round((p.at_s - offsetSeconds) * fps));
@@ -4338,8 +4441,16 @@ export const movesFromPlan = (motion: PlanMove[], fps: number, offsetSeconds = 0
             frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined };
         case 'puppet': return { at, do: 'puppet', recipe: p.recipe || '', frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined,
             ...(typeof p.x === 'number' ? { x: p.x } : {}), ...(p.puppet ? { puppet: p.puppet } : {}) };
-        case 'pose': return { at, do: 'pose', keys: (p.keys || []).map(({ t_s, ...k }) => ({ ...k, t: Math.round(t_s * fps) })),
-            frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined, ...(typeof p.x === 'number' ? { x: p.x } : {}), ...(p.view ? { view: p.view } : {}) };
+        case 'pose': {
+            const pk = (ks?: Array<Omit<ScenePropKey, 't'> & { t_s: number }>) => ks && ks.map(({ t_s, ...k }) => ({ ...k, t: Math.round(t_s * fps) }));
+            const props: SceneProp[] | undefined = p.props && p.props.map(({ keys, loop_s, pieces, ...pr }) => ({ ...pr,
+                ...(keys ? { keys: pk(keys) } : {}), ...(loop_s ? { loop: Math.max(1, Math.round(loop_s * fps)) } : {}),
+                pieces: (pieces || []).map(({ keys: kk, loop_s: ls, ...pc }) => ({ ...pc, ...(kk ? { keys: pk(kk) } : {}),
+                    ...(ls ? { loop: Math.max(1, Math.round(ls * fps)) } : {}) })) }));
+            return { at, do: 'pose', keys: (p.keys || []).map(({ t_s, ...k }) => ({ ...k, t: Math.round(t_s * fps) })),
+                frames: p.for_s !== undefined ? Math.round(p.for_s * fps) : undefined, ...(typeof p.x === 'number' ? { x: p.x } : {}),
+                ...(p.view ? { view: p.view } : {}), ...(props ? { props } : {}) };
+        }
         default: throw new RigError(`unknown move "${(p as { do: string }).do}"`);
     }
 });

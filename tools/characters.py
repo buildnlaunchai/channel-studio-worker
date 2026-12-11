@@ -117,7 +117,7 @@ MOVES = {
     # 4 Dec 2026: a puppet recipe (rig-core PUPPET_RECIPES) for for_s seconds, its props drawn with it; x = where a ride ends
     "puppet": (("recipe",), ("for_s", "x", "puppet")),
     # 12 Dec 2026: a FREE pose (rig-core FreePoseKey): keys Claude writes for the shot; no fixed list of actions
-    "pose": (("keys",), ("for_s", "x", "view")),
+    "pose": (("keys",), ("for_s", "x", "view", "props")),
 }
 # rig-core PUPPET_RECIPES: name -> it travels (x allowed). Keep in step with kits/libraries/rig-core.tsx.
 PUPPET_RECIPES = {"aim_gun": False, "shoot_gun": False, "drive": True, "ride_bike": True, "sit": False, "sleep": False}
@@ -572,6 +572,105 @@ def _check_pose(mv, w, member):
                 p.append(f"{kw}: states {sk!r} must be a slot (eye, mouth, hand_r…) and a state name")
     if "view" in mv and not (isinstance(mv["view"], str) and re.match(r"\A[a-z][a-z0-9_-]{0,30}\Z", mv["view"])):
         p.append(f"{w}: view is a view id (side, front, three-quarter…)")
+    p.extend(check_scene_props(mv.get("props"), w))
+    return p
+
+
+SCENE_PROP_ID = re.compile(r"\A[a-z][a-z0-9_-]{0,40}\Z")
+SVG_TAGS = {"g", "path", "circle", "ellipse", "rect", "polygon", "polyline", "line"}
+SVG_ATTRS = {"d", "cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "points", "x1", "y1", "x2", "y2", "fill", "stroke",
+             "stroke-width", "stroke-linejoin", "stroke-linecap", "opacity", "fill-opacity", "stroke-opacity", "transform", "fill-rule"}
+SVG_MAX = 60000
+PROPS_MAX_BYTES = 400000
+
+
+def check_svg(svg, w):
+    """Claude's drawing of a scene prop: only shapes (g, path, circle, ellipse, rect, polygon, polyline, line) with
+    colour, stroke and transform attributes; no script, text, image, link, style, url() or event handler (rig-core's
+    safeSvg drops anything else anyway, so a problem here means the drawing would come out wrong)."""
+    if not isinstance(svg, str) or not svg.strip():
+        return [f"{w}: svg is the piece's drawing (SVG shapes as a string)"]
+    if len(svg) > SVG_MAX:
+        return [f"{w}: svg is {len(svg)} characters (at most {SVG_MAX}): simplify the drawing"]
+    p = []
+    for close, tag, attrs in re.findall(r"<\s*(/)?\s*([a-zA-Z]+)([^<>]*)>", svg):
+        t = tag.lower()
+        if t not in SVG_TAGS:
+            p.append(f"{w}: <{tag}> is not allowed (only {', '.join(sorted(SVG_TAGS))})"); continue
+        for a, v1, v2 in re.findall(r"([a-zA-Z:-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", attrs):
+            v = v1 or v2
+            if a.lower() not in SVG_ATTRS or re.search(r"url|script|expression", v, re.I):
+                p.append(f"{w}: <{t} {a}=…> is not allowed (shapes, fill, stroke, opacity, transform only)")
+    if re.search(r"<!|<\?|&#|javascript:", svg, re.I):
+        p.append(f"{w}: no comments, entities, doctype or links in a drawing")
+    return p[:8]
+
+
+def _prop_keys(keys, w):
+    if keys is None:
+        return []
+    if not isinstance(keys, list) or not 1 <= len(keys) <= 40:
+        return [f"{w}: keys is a list of 1-40 {{t_s, dx?, dy?, rot?}}"]
+    p, last = [], -1.0
+    for k in keys:
+        if not isinstance(k, dict) or set(k) - {"t_s", "dx", "dy", "rot"} or not all(_num(v) for v in k.values()):
+            p.append(f"{w}: a key is {{t_s, dx?, dy? (body heights), rot? (degrees)}}"); continue
+        t = k.get("t_s")
+        if not _num(t) or t < last:
+            p.append(f"{w}: t_s must rise key by key")
+        else:
+            last = t
+    return p
+
+
+def check_scene_props(props, w):
+    """A free pose's scene props (12 Dec 2026): the horse, bicycle, boat, blanket… Claude draws for the move."""
+    if props is None:
+        return []
+    if not isinstance(props, list) or len(props) > 8:
+        return [f"{w}: props is a list of at most 8 scene props"]
+    if len(json.dumps(props)) > PROPS_MAX_BYTES:
+        return [f"{w}: the props' drawings are too big (at most {PROPS_MAX_BYTES // 1000} kB): simplify them"]
+    p, ids = [], set()
+    allowed = {"id", "layer", "from", "at", "w", "box", "pieces", "keys", "loop_s"}
+    for i, pr in enumerate(props):
+        pw = f"{w} prop {i + 1}"
+        if not isinstance(pr, dict):
+            p.append(f"{pw}: a prop is an object"); continue
+        if set(pr) - allowed:
+            p.append(f"{pw}: unknown fields {sorted(set(pr) - allowed)}")
+        pid = str(pr.get("id") or "")
+        if not SCENE_PROP_ID.match(pid) or pid in ids:
+            p.append(f"{pw}: id is a short unique name (horse-far, boat…)")
+        ids.add(pid)
+        if pr.get("layer") not in ("back", "front"):
+            p.append(f"{pw}: layer is back (behind the character) or front (over it)")
+        if pr.get("from", "ground") not in ("ground", "hip"):
+            p.append(f"{pw}: from is ground or hip")
+        at, box = pr.get("at"), pr.get("box")
+        if not (isinstance(at, list) and len(at) == 2 and all(_num(x) and -3 <= x <= 3 for x in at)):
+            p.append(f"{pw}: at is [x, y] in body heights (-3..3)")
+        if not (_num(pr.get("w")) and 0.05 <= pr["w"] <= 6):
+            p.append(f"{pw}: w is its width in body heights (0.05-6)")
+        if not (isinstance(box, list) and len(box) == 2 and all(_num(x) and 1 <= x <= 5000 for x in box)):
+            p.append(f"{pw}: box is [width, height] of its drawing's own units")
+        if pr.get("loop_s") is not None and not (_num(pr["loop_s"]) and 0.1 <= pr["loop_s"] <= 20):
+            p.append(f"{pw}: loop_s is 0.1-20 seconds")
+        p.extend(_prop_keys(pr.get("keys"), pw))
+        pieces = pr.get("pieces")
+        if not isinstance(pieces, list) or not 1 <= len(pieces) <= 24:
+            p.append(f"{pw}: pieces is a list of 1-24 drawn parts ({{svg, pivot?, keys?, loop_s?}})"); continue
+        for j, pc in enumerate(pieces):
+            cw = f"{pw} piece {j + 1}"
+            if not isinstance(pc, dict) or set(pc) - {"svg", "pivot", "keys", "loop_s"}:
+                p.append(f"{cw}: a piece is {{svg, pivot?, keys?, loop_s?}}"); continue
+            p.extend(check_svg(pc.get("svg"), cw))
+            pv = pc.get("pivot")
+            if pv is not None and not (isinstance(pv, list) and len(pv) == 2 and all(_num(x) for x in pv)):
+                p.append(f"{cw}: pivot is [x, y] in the box's units")
+            if pc.get("loop_s") is not None and not (_num(pc["loop_s"]) and 0.1 <= pc["loop_s"] <= 20):
+                p.append(f"{cw}: loop_s is 0.1-20 seconds")
+            p.extend(_prop_keys(pc.get("keys"), cw))
     return p
 
 

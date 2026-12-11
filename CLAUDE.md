@@ -106,7 +106,14 @@ keys a move; plant hands and feet with `reach` (a foot `from: "ground"` stays on
 the body uses (the horse, the water, the blanket, the ladder) in the Guide's look, at its depth, and moves it with
 the body; a small thing in the hand or on the body (a cup, reins, a sword, a hat) is `attach`ed to its bone (a prop
 of the video's `heldProps`), so it moves with that bone in any pose. Walks, runs, `hold`, `face`, expressions and the puppet recipes are still there: use whichever reads
-best. `tools/characters.py people` checks the keys; then LOOK at the stills of every posed shot
+best. **Scene props (12 Dec 2026):** what the body uses can come WITH the pose move: `"props": [{"id", "layer": "back" |
+"front", "from"?: "ground" | "hip", "at": [x, y] (body heights), "w" (body heights), "box": [w, h], "pieces": [{"svg",
+"pivot"?, "keys"?: [{"t_s", "dx"?, "dy"?, "rot"?}], "loop_s"?}], "keys"?, "loop_s"?}]`: you draw it as SVG shapes in
+the character's style (only g, path, circle, ellipse, rect, polygon, polyline, line; fill, stroke, opacity, transform;
+rig-core `safeSvg` drops anything else), `back` behind the body, `front` over it, its parts moving on their own keys
+(a horse's legs gallop with `loop_s`), and it travels with the character. Use it in the move tester always, and in a
+video when the prop belongs to the person (their horse, bike, boat); the scene's own set still draws the place.
+`tools/characters.py people` checks the keys; then LOOK at the stills of every posed shot
 (`tools/stills_review.py`) and fix a broken body, a floating foot, a hand through a prop, before the render. A
 person drawn in code moves just as freely. This applies to full videos, reference videos and Studio samples.
 

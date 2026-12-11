@@ -19,8 +19,13 @@ can make this character do: nothing is saved on the character, and videos still 
    puppet recipes and above all free `pose` moves with keys (CLAUDE.md › People move freely: angles, `reach` in body
    heights, `body` turn/dx/dy, `attach`, `states`). Act it out like an animator: anticipation before a big move, an
    eased key every 0.3-0.8 s, overlap (the head and arms a little after the body), a settle at the end, the face
-   matching the feeling (an expression move). Something the body uses that the character does not have (a horse, a
-   bed, water) is not drawn in this test: pose the body as if it were there and say so in the note.
+   matching the feeling (an expression move). **Draw what the body uses** (12 Dec 2026): a horse, a bicycle, a boat,
+   a bed and its blanket, a ladder, a chair, water: the pose move's `props` (CLAUDE.md › Scene props), drawn by you
+   as SVG shapes in the character's own style (its ink line colour and weight, flat fills in its palette), split
+   into a `back` prop (behind the body: the horse's body, its far legs, the bed) and a `front` prop (over it: the
+   near legs, the blanket, the boat's near side), sized against the body (a horse ~1.2 body heights long), with the
+   moving parts as pieces on their own keys (legs gallop with `loop_s`, wheels turn, water bobs). Then pose the body
+   ON it (the seat height, the feet in the stirrups, the hands on the reins) and look at the stills.
 4. `python3 tools/character_move.py check work/move/moves.json --move <id> --note "<one plain line: what it does>"
    --out work/move/save.json` (fix until it passes), then LOOK:
    `python3 tools/character_move.py stills work/move/moves.json --char work/move/char --out work/move/sheet.png`
@@ -32,4 +37,4 @@ can make this character do: nothing is saved on the character, and videos still 
    `bin/hub character_move_save move_id=<id> error="…"`.
 
 The note is for the person, in plain US English (one line): what the character does, and what a video would add
-("Swings onto a horse and rides off; in a video the scene draws the horse").
+("Swings up onto a brown horse and gallops off to the right").
