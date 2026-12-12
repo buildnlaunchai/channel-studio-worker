@@ -154,7 +154,7 @@ PART_WORDS = {
     "torso-back": "the torso seen from the BACK, shoulders to waist, with the back of the neck and the collar, NO SLEEVES on the torso: it ends at the shoulder seam with a smooth rounded armhole (the sleeves are drawn ONLY on the upper arms), no head, no arms, no legs",
     "hips-back": "the hips seen from the BACK, a short piece from the waistband to just below the seat",
     "shin-back": "one lower leg with its shoe seen from the BACK (the HEEL of the shoe toward the camera, no laces and no toe showing), the knee end ROUND, the same size as the front lower leg",
-    "head-profile": "the head in SIDE VIEW (profile) facing RIGHT, down to the chin, no neck, with NO eyes, NO eyebrows and NO mouth (keep the nose and the ear)",
+    "head-profile": "the head in SIDE VIEW (profile) facing RIGHT, down to the chin, no neck: the hair, the ear, any hat and the NOSE (its tip pointing right) exactly as on the model sheet, and smooth bare skin where the eye, eyebrow and mouth go (they are separate parts)",
     "face-profile": "the same profile head WITH its neutral face (one eye, one eyebrow, closed mouth)",
     "hand-side-relaxed": "a relaxed hand seen from the SIDE, the wrist at the top",
     "hand-side-open": "an open hand seen from the SIDE, the fingers together and straight, the wrist at the top",
@@ -165,8 +165,8 @@ PART_WORDS = {
     "hand-peace": "two fingers up in a V (peace), the wrist at the top",
     "hand-stop": "an open palm facing out, the fingers together (stop, or a wave), the wrist at the top, the thumb on the LEFT side of the picture",
     "thigh-sit": "one thigh seen from the FRONT while sitting: bent toward the camera, so it looks SHORT (about a third of its standing length), both ends round, in the same trousers",
-    "head-front": "the head facing the camera, down to the chin and jaw, with NO neck, NO eyes, NO eyebrows and NO mouth (keep the nose and ears)",
-    "head-side": "the same head in three-quarter view facing right, down to the chin (no neck), with no eyes, eyebrows or mouth",
+    "head-front": "the head facing the camera, down to the chin and jaw, no neck: the hair, both ears, any hat and the NOSE exactly as on the model sheet, and smooth bare skin where the eyes, eyebrows and mouth go (they are separate parts)",
+    "head-side": "the same head in three-quarter view facing right, down to the chin (no neck), WITH its nose, ears, hair and any hat, and bare skin where the eyes, eyebrows and mouth go",
     "torso-front": "the torso facing the camera, shoulders to waist WITH the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck) and the collar exactly as on the character, NO SLEEVES on the torso: it ends at the shoulder seam with a smooth rounded armhole (the sleeves are drawn ONLY on the upper arms), no head (the neck cut flat just under the chin), no arms, no legs",
     "torso-side": "the torso in three-quarter view facing right, the same way: its neck in front of the collar's inside, cut flat just under the chin, no sleeves",
     "hips": "the hips facing the camera: a short piece from the waistband to just below the crotch (not shorts, no legs)",
@@ -204,6 +204,11 @@ PART_WORDS = {
 # 4 Dec 2026: every prompt of the pack starts with this, so it works with or without a picture of the character
 REFERENCE = """REFERENCE: if a picture of this character is attached (a drawing, a photo or a model sheet), draw THAT character exactly: the same face, hair, body shape, clothes, colors and proportions, only cleaned up into this flat 2D animation style. If no picture is attached, design the character from the words above."""
 
+
+# 12 Dec 2026: the head is copied, never redrawn (a nose left out of the sheet's heads, a hat that grew or shrank from one
+# head to the next, cost hours of rigging): every prompt of the pack says so
+SAME_HEAD = """SAME HEAD EVERY TIME (important, the heads are swapped while the character moves): the nose, the ears, the hair and any hat, cap, helmet or headscarf are copied from the model sheet at exactly the same shape, size and position on EVERY head in every picture (front, three-quarter, side, back and the heads with faces). A hat or cap is never bigger or smaller on one head than on another, and it sits at the same height on the head. Every head has its nose."""
+
 PROMPT = """Create a CHARACTER PARTS SHEET for a 2D cut-out animation rig.
 
 Character: {who}
@@ -211,6 +216,7 @@ Look: {look}
 Art style: {style}
 
 """ + REFERENCE + """ If the character's model sheet is attached, every part matches it exactly.
+""" + SAME_HEAD + """
 
 Canvas: portrait (1024 x 1536). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.
 
@@ -221,7 +227,7 @@ COVERED JOINTS (important, bare skin makes every joint show): each round joint e
 SLEEVES LIVE ON THE ARMS (important, a sleeve drawn on the torso tears away from the arm when it swings): every torso (front, three-quarter and back) is drawn WITHOUT sleeves, ending at the shoulder seam; the whole sleeve, short or long, is drawn on the upper arm, covering its round shoulder end, so the upper arm alone shows the full sleeve.
 Eight rows (and an optional ninth), each read left to right:
 
-Row 1, BODY (5 parts): 1) the head facing the camera, down to the chin and jaw, with NO neck, NO eyes, NO eyebrows and NO mouth (keep the nose and ears); 2) the same head in three-quarter view facing RIGHT, also without neck, eyes, eyebrows or mouth; 3) the torso facing the camera, shoulders to waist WITH the neck and collar exactly as on the character: the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck, the front of the collar stands around it), NO SLEEVES (the shirt body ends at the shoulder seam with a smooth rounded armhole), no head (the neck cut flat just under the chin), no arms, no legs; 4) the torso in three-quarter view facing right, the same way: its neck in front of the collar's inside, cut flat just under the chin, no sleeves; 5) the hips facing the camera: a SHORT piece from the waistband to just below the crotch (not shorts, no legs: the thighs are separate parts in row 3).
+Row 1, BODY (5 parts): 1) the head facing the camera, down to the chin and jaw, no neck: the hair, both ears, any hat and the NOSE drawn exactly as on the model sheet, with smooth bare skin where the eyes, eyebrows and mouth go (those are separate parts in rows 5 to 8; the NOSE always stays on the head); 2) the same head in three-quarter view facing RIGHT, the same way: WITH its nose, ears, hair and any hat, bare skin where the eyes, eyebrows and mouth go, no neck; 3) the torso facing the camera, shoulders to waist WITH the neck and collar exactly as on the character: the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck, the front of the collar stands around it), NO SLEEVES (the shirt body ends at the shoulder seam with a smooth rounded armhole), no head (the neck cut flat just under the chin), no arms, no legs; 4) the torso in three-quarter view facing right, the same way: its neck in front of the collar's inside, cut flat just under the chin, no sleeves; 5) the hips facing the camera: a SHORT piece from the waistband to just below the crotch (not shorts, no legs: the thighs are separate parts in row 3).
 Row 2, FACE REFERENCE (2 parts): the two heads from row 1 again, the same size, now WITH their neutral face (eyes, eyebrows, closed mouth).
 Row 3, LIMBS (5 parts), each hanging straight down: 1) one upper arm, shoulder to elbow, both ends round; 2) one forearm, elbow to wrist, the elbow end round, the sleeve cuff at the bottom; 3) one thigh, hip to knee, both ends round; 4) one lower leg with its shoe, facing the camera, the knee end round; 5) one lower leg with its shoe in side view, the toe pointing right, the knee end round.
 Row 4, HANDS (4 parts), each the character's RIGHT hand hanging beside the body as seen from the front, the wrist at the TOP (round) and the fingers toward the bottom: 1) relaxed, the back of the hand toward the viewer, the thumb on the RIGHT side of the picture; 2) pointing, the index finger pointing down, the back of the hand toward the viewer; 3) open hand, the PALM toward the viewer, fingers spread, the THUMB on the LEFT side of the picture; 4) fist.
@@ -244,6 +250,7 @@ Art style: {style}
 Canvas: landscape (1536 x 1024). Plain pure white background. No text, no labels, no numbers, no grid, no borders, no shadows.
 Row 1, FULL BODY (4 drawings, all the same height, standing straight, the arms relaxed a little away from the body, the feet slightly apart): 1) facing the camera; 2) three-quarter view facing RIGHT; 3) side view (profile) facing RIGHT; 4) seen from the BACK.
 Row 2, FACES (5 heads facing the camera, all the same size): neutral, happy (an open smile), surprised, angry, sad.
+Every view and every face has the same nose, ears, hair and the same hat (if any) at the same size: decide them once and copy them.
 The same dark outline weight and the same flat colors everywhere, and a clear gap of white between all the drawings.
 This sheet is the character's look from now on: the two parts sheets that follow are drawn from it."""
 
@@ -251,6 +258,7 @@ EXTRAS_PROMPT = """Create a SECOND CHARACTER PARTS SHEET (the extras) for the sa
 
 Character: {who}
 Match the attached pictures EXACTLY (the model sheet and the first parts sheet): the same character, the same style, colors and outline weight, and the SAME SCALE as the parts on the first parts sheet (a hand here is the size of a hand there). Nothing new about the character: only new views and new hands.
+""" + SAME_HEAD + """
 SIZE (important, the parts are fitted onto the first sheet's parts): draw every part at EXACTLY the size it has on the first parts sheet, never bigger: the back of the head exactly as tall as the front head there, the back of the torso exactly as wide as the front torso there, the back of the hips as wide as the hips there, the lower leg from behind as long as the lower leg there, the profile head as tall as the three-quarter head there, each hand the size of a hand there. This sheet has fewer parts, so the rows will NOT fill the canvas: leave the extra space plain white and never enlarge the parts to fill it.
 
 Canvas: portrait (1024 x 1536). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.
@@ -305,6 +313,49 @@ def model_prompt(name=None, look=None, style=None):
     return MODEL_PROMPT.format(who=(name or "the character").strip(), look=(look or "as described by the channel's cast card").strip(),
                                style=(style or "flat 2D cartoon with clean dark outlines, matching the channel's style images").strip())
 
+
+
+# ---------------------------------------------------------------- the same pack for Gemini (12 Dec 2026)
+# Google's own advice for Gemini image prompts (docs.cloud.google.com › Gemini image generation best practices): say what
+# the picture is FOR and the camera / framing first; describe what you want rather than what you do not ("an empty white
+# background", not "no labels"); name each earlier picture ("Image 1 is …"); keep-clauses for what must not change; set
+# the aspect ratio. OpenAI's (learn.chatgpt.com › image generation): purpose and constraints, refer to references by order,
+# repeat what must stay fixed. The ChatGPT texts above already do the second; these turn them into the first.
+GEMINI_LEAD = {
+    "model": ("Purpose: the reference model sheet of an ORIGINAL cartoon character for a 2D cut-out animated YouTube channel. "
+              "Format: one flat 2D vector-style illustration, landscape 3:2 (choose 3:2 if the tool asks), seen straight on like a "
+              "technical drawing, even studio light with no cast shadows.\n\n"),
+    "sheet": ("Purpose: a PRODUCTION parts sheet for a 2D cut-out animation rig; a program cuts every drawing out of it, so the "
+              "layout, the order of the parts and the white space between them must be exact. Format: one flat 2D vector-style "
+              "illustration, portrait 2:3 (choose 2:3 if the tool asks), seen straight on, even light with no cast shadows. "
+              "Image 1 is the model sheet made earlier in this chat: copy the character from it.\n\n"),
+    "extras": ("Purpose: the second PRODUCTION parts sheet of the same rig; a program cuts every drawing out of it. Format: one "
+               "flat 2D vector-style illustration, portrait 2:3 (choose 2:3 if the tool asks), seen straight on, even light with "
+               "no cast shadows. Image 1 is the model sheet and Image 2 is the first parts sheet, both made earlier in this chat.\n\n"),
+}
+GEMINI_SWAPS = [
+    ("Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.",
+     "The background is plain pure white and empty: the canvas holds only the drawings, with no writing of any kind, no frames and no grid lines."),
+    ("Plain pure white background. No text, no labels, no numbers, no grid, no borders, no shadows.",
+     "The background is plain pure white and empty: the canvas holds only the drawings, with no writing of any kind, no frames and no grid lines."),
+    ("Match the attached pictures EXACTLY (the model sheet and the first parts sheet)", "Match Image 1 and Image 2 EXACTLY"),
+    ("the SAME SCALE as the parts on the first parts sheet", "the SAME SCALE as the parts on Image 2"),
+    ("If the character's model sheet is attached, every part matches it exactly.", "Every part matches Image 1 exactly."),
+    ("No flat or square cut ends.", "Every one of these ends is a smooth half-circle."),
+]
+GEMINI_KEEP = {
+    "model": "\nKeep these the same in every drawing: the face, the NOSE, the ears, the hair, the hat (same size), the clothes, the colors and the outline weight.",
+    "sheet": "\nKeep from Image 1, unchanged: the face shape, the NOSE, the ears, the hair, the hat (same size and height), the clothes, the colors, the outline weight and the proportions. Check before you finish: every head has its nose, and the hat is the same size on every head.",
+    "extras": "\nKeep from Image 1 and Image 2, unchanged: the NOSE, the ears, the hair, the hat (same size and height), the clothes, the colors, the outline weight and the size of every part. Check before you finish: every head has its nose, and the hat is the same size on every head.",
+}
+
+
+def for_gemini(text, kind):
+    """A ChatGPT prompt of the pack (model | sheet | extras) as Gemini reads it best (see GEMINI_LEAD)."""
+    out = text
+    for a, b in GEMINI_SWAPS:
+        out = out.replace(a, b)
+    return GEMINI_LEAD[kind] + out + GEMINI_KEEP[kind]
 
 def extras_prompt(name=None):
     """The pack's third picture: parts sheet B (LAYOUT_EXTRAS), drawn with the model sheet and sheet A attached."""
@@ -1215,6 +1266,9 @@ def sheet_json():
             "parts": {p: PART_WORDS[p] for p in ALL_PARTS}, "mouths": [m.upper() for m in MOUTHS],
             "prompt": PROMPT, "part_prompt": PART_PROMPT, "concept_prompt": CONCEPT_PROMPT, "torso_prompt": TORSO_PROMPT,
             "model_prompt": MODEL_PROMPT, "extras_prompt": extras_prompt("{who}"),
+            # 12 Dec 2026: the same three prompts written for Gemini (the Hub's ChatGPT | Gemini switch)
+            "gemini": {"model_prompt": for_gemini(MODEL_PROMPT, "model"), "prompt": for_gemini(PROMPT, "sheet"),
+                       "extras_prompt": for_gemini(extras_prompt("{who}"), "extras")},
             "extras_rows": [{"row": r, "words": EXTRAS_ROW_WORDS[r], "parts": list(ps)} for r, ps in LAYOUT_EXTRAS],
             "defaults": {"look": "as described by the channel's cast card",
                          "style": "flat 2D cartoon with clean dark outlines, matching the channel's style images"},
