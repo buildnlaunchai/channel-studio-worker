@@ -178,6 +178,8 @@ NECK_VISIBLE = 0.05      # a neck the rig places (not drawn on the torso): this 
                          # chin and collar (ChatGPT's own Rico: 5-8 %; a jacket's collar sits close under the chin)
 DRAWN_NECK_SHOW = 0.03   # a neck drawn on the torso: this share of the head's height shows above the collar beside it
 NECK_TOP_BAND = 0.06     # a neck drawn on the torso: its top band (this share of the torso's height) is narrow and skin
+NECK_STUB_MIN = 0.10     # a head whose chin is this share of its height above its bottom has a LONG neck stub drawn on it
+NECK_STUB_KEEP = 0.10    # of which this share of its height still counts as the head (a short stretch of neck shows)
 NECK_OVERLAP_MIN = 0.04  # a drawn neck: the chin always goes at least this share of the head's height below its flat top
 NECK_COVER_MIN = 0.98    # and the head covers at least this share of the flat top's width (none of it ever shows)
 NECK_LOWER_MAX = 0.35    # the guard lowers the head at most this share of its height to cover the flat top
@@ -372,6 +374,8 @@ def head_joints_shape(m):
     y0, y1, _, _ = _rows(m)
     h = y1 - y0
     widths = m.sum(axis=1)
+    # 12 Dec 2026 (Vince): the neck's width a little above its very end (a stub's end tapers or fades in its last
+    # rows, and a narrow last row made the chin be found at the stub's end)
     neck_w = float(np.median(widths[max(y0, y1 - int(0.06 * h)):y1 + 1]))
     chin = y1 - 0.18 * h
     for y in range(y1 - int(0.04 * h), y0 + int(0.4 * h), -1):
@@ -873,6 +877,11 @@ def measure(pieces, drawn_neck=False, neck_show=None):
     # behind the collar); or part of the head (v1: seat_neck above)
     skin = skin_of(pieces["head-front"])
     drawn = {p: torso_neck(pieces[p], skin) for p in ("torso-front", "torso-side")}
+    if drawn_neck or any(drawn.values()):
+        # 12 Dec 2026 (Vince): one torso's neck found, the other's shaded darker (a three-quarter neck in shadow): both
+        # torsos of one sheet are drawn the same way, so the other is looked for with the wider tolerance; before, the
+        # head sat on top of the whole drawn neck and the neck showed twice as long as on the model sheet
+        drawn = {p: v or torso_neck(pieces[p], skin, relaxed=True) for p, v in drawn.items()}
     if drawn_neck:
         drawn = {p: v or torso_neck(pieces[p], skin, relaxed=True) for p, v in drawn.items()}
         missing = [VIEW_WORDS[p] for p, v in drawn.items() if not v]
@@ -880,6 +889,7 @@ def measure(pieces, drawn_neck=False, neck_show=None):
             raise RigBuildError(f"the torso picture: no neck found on the {' and '.join(missing)} torso (a narrow skin-colored "
                                 "neck on top, as wide as the neck, cut flat under the chin)")
     if all(drawn.values()):
+        long_stub = False
         for p, hd in (("torso-front", "head-front"), ("torso-side", "head-side")):
             out[p]["neck_drawn"] = round(drawn[p]["width"], 1)          # the drawn neck's width (not a joint)
             out[p]["neck_top"] = [round(v, 2) for v in drawn[p]["top"]]  # the middle of its flat top (not a joint)
@@ -887,6 +897,19 @@ def measure(pieces, drawn_neck=False, neck_show=None):
             lh = long_hair_chin(pieces[hd], masks[hd], skin)
             if lh is not None:
                 out[hd]["long_hair"] = round(lh, 1)
+            if lh is None:
+                # 12 Dec 2026 (Vince): a head drawn WITH a long stub of neck under the chin (the prompt asks for none)
+                # on a torso that has its own neck: the stub stood on the torso's neck and the neck showed twice as
+                # long as on the model sheet. The front head decides (its chin is the surest); then the front head
+                # keeps NECK_STUB_KEEP of its stub and the three-quarter head sits by its chin (its turned jaw covers
+                # the neck's top in every pose)
+                y0h, y1h, _, _ = _rows(masks[hd])
+                cy = out[hd]["joints"]["chin"][1]
+                if p == "torso-front":
+                    yf0, yf1, _, _ = _rows(masks["head-front"])
+                    long_stub = yf1 - out["head-front"]["joints"]["chin"][1] > NECK_STUB_MIN * (yf1 - yf0)
+                if long_stub:
+                    lh = float(min(y1h, cy + (NECK_STUB_KEEP * (y1h - y0h) if p == "torso-front" else 0.0)))
             hm_c = chin_cut(masks[hd], lh)
             out[hd]["joints"]["seat"] = head_seat(hm_c, drawn[p]["width"])
             out[p]["joints"]["neck"] = seat_on_drawn_neck(masks[p], hm_c, drawn[p], out[hd]["joints"]["seat"], neck_show)
@@ -1216,6 +1239,16 @@ def plain_joint_disc(rgba, ends=("top", "bottom")):
     disc = (_box_mean(grey, r) > 0.45) & op & zone
     if disc.sum() < 0.004 * op.sum():
         return a, 0
+    # 12 Dec 2026 (Vince): a WHITE or light grey limb (a white shirt sleeve) is itself "grey": its commonest colour away
+    # from the ends, greys included, is light and colourless, so there is no disc to paint (before, its ends were
+    # painted the colour of the sleeve's grey shading: grey bands at the shoulder, the elbow and the cuff)
+    allc = op & (mx > JOINT_INK) & ~zone
+    if allc.sum() >= 20:
+        q0 = np.round(rgb[allc] * 15).astype(int)
+        k0 = q0[:, 0] * 256 + q0[:, 1] * 16 + q0[:, 2]
+        c0 = rgb[allc][k0 == np.bincount(k0).argmax()].mean(0)
+        if c0.max() - c0.min() < JOINT_GREY_SPREAD and c0.max() > JOINT_GREY_LIGHT:
+            return a, 0
     # the limb's own colour: the commonest coloured, not-outline colour away from the ends (16 levels a channel)
     body = op & ~grey & (mx > JOINT_INK)
     core = body & ~zone if (body & ~zone).sum() >= 20 else body

@@ -220,7 +220,7 @@ Art style: {style}
 
 Canvas: portrait (1024 x 1536). Plain pure white background. No text, no labels, no numbers, no letters, no grid, no borders, no shadows on the background.
 
-Draw every part SEPARATELY, all at the SAME SCALE as the whole character, in one consistent style: the same dark outline weight and the same flat colors everywhere.
+Draw every part SEPARATELY, all at the SAME SCALE as the whole character, in one consistent style: the same dark outline weight and the same flat colors everywhere. Every part has its dark outline ALL the way around, also where a white or light part (a white shirt sleeve, a white collar) meets the white background.
 SPACING (important, the sheet is cut apart by a program): leave a clear gap of plain white, at least 30 pixels wide, between every two parts and between the rows. No part may touch or overlap another part, not even with a strand of hair, a fingertip, the tip of a shoe or an outline. Spread each row evenly across the whole width of the canvas, and keep every row on its own line.
 JOINTS (important, the parts turn around them): every limb end that meets another part is drawn ROUND, a full half-circle the width of the limb, so two parts overlap smoothly when the joint bends: the shoulder and elbow ends of the upper arm, the elbow end of the forearm, the wrist (the forearm's cuff end and the top of each hand), the hip and knee ends of the thigh, and the knee end of each lower leg. The ankle stays inside the shoe. No flat or square cut ends.
 COVERED JOINTS (important, bare skin makes every joint show): each round joint end is drawn in the SAME clothing as the rest of that limb, never as bare skin: the sleeve continues over the round shoulder and elbow ends of the upper arm and the elbow end of the forearm, and the trousers (or skirt lining, armor) continue over the round hip and knee ends of the thigh and the knee end of each lower leg. Only where this character truly wears no sleeve or trouser leg is that end skin. Never draw a grey or white disc, ball or circle on a joint end (no mannequin ball joints): the end is the limb's own clothing color. Each forearm ends in a cuff a little wider than the wrist, so the top of each hand tucks inside it and no wrist skin shows.
@@ -399,9 +399,58 @@ def whiten(rgb):
     return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
 
-def foreground(rgb):
-    """bool [h, w]: everything that is not the white paper touching the border, without specks."""
+PAPER_CLEAN = 249        # 12 Dec 2026: paper whose darkest channel is at least this almost everywhere is clean white
+PAPER_MARGIN = 4         # and then anything this much darker than the paper is art
+
+
+def paper_bg_min(rgb):
+    """The darkest channel value that still counts as the paper on this sheet. rig_cutout's BG_MIN (236) takes an
+    off-white fill for paper: Gemini draws white sleeves at 240-247 and leaves their outline off where the sleeve
+    meets the paper (Vince, 12 Dec 2026), so the sleeve was cut away and the arm came out hollow. On a sheet whose
+    paper is clean (as an image tool's always is, once whitened) the threshold goes up to just under the paper;
+    on a scanned or noisy one it stays BG_MIN."""
+    mn = rgb.min(axis=2)
+    s = max(4, min(24, mn.shape[0] // 20, mn.shape[1] // 20))           # the frame along the border: paper only
+    frame = np.concatenate([mn[:s].ravel(), mn[-s:].ravel(), mn[:, :s].ravel(), mn[:, -s:].ravel()])
+    floor = float(np.percentile(frame, 0.5))
+    if floor < PAPER_CLEAN:
+        return rc.BG_MIN
+    return int(min(252, floor - PAPER_MARGIN))
+
+
+FILL_CORE = 3            # an off-white fill is at least this thick (px) everywhere it counts; a soft edge is thinner
+FILL_MIN_AREA = 300      # and covers at least this many pixels
+FILL_CLOSE = 6           # its highlights (paper-white spots up to about twice this across) are filled in
+
+
+def paper(rgb, bg_min=None):
+    """bool [h, w]: the paper. As rig_cutout.background (every near-white pixel touching the border), except that a
+    THICK off-white area (darker than this sheet's clean paper, paper_bg_min) is art, not paper: a white sleeve whose
+    outline was left off. Thin near-white rims (soft edges, a halo) stay paper as before."""
     bg = rc.background(rgb)
+    if bg_min is None or bg_min <= rc.BG_MIN:
+        return bg
+    fill = bg & (rgb.min(axis=2) < bg_min)
+    core = ndi.binary_erosion(fill, iterations=FILL_CORE)
+    if not core.any():
+        return bg
+    lab, n = ndi.label(core)
+    sizes = ndi.sum(np.ones_like(lab), lab, range(1, n + 1))
+    core = np.isin(lab, np.where(sizes >= FILL_MIN_AREA)[0] + 1)
+    if not core.any():
+        return bg
+    art = ndi.binary_propagation(core, mask=fill)
+    # the fill's own light spots (a highlight as white as the paper) are part of it too
+    # and so are the paper-white slivers between the fill and its outline: near the fill, whatever the fill and the
+    # drawing together close in is art (only there: a gap between fingers elsewhere stays open)
+    solid = ndi.binary_fill_holes(ndi.binary_closing(art | ~bg, iterations=FILL_CLOSE))
+    art = art | (solid & ndi.binary_dilation(art, iterations=FILL_CLOSE + 2))
+    return bg & ~art
+
+
+def foreground(rgb, bg_min=None):
+    """bool [h, w]: everything that is not the white paper touching the border, without specks."""
+    bg = paper(rgb, paper_bg_min(rgb) if bg_min is None else bg_min)
     fg = ~bg
     lab, n = ndi.label(fg)
     if n:
@@ -826,14 +875,14 @@ def _fit_layout(items, lab, layout):
     return rows, bands, cost, items, lab
 
 
-def assign(rgb, layout=None, words=None):
+def assign(rgb, layout=None, words=None, bg_min=None):
     """-> ({part: blob}, label image, report): every part of the layout found on the sheet, or SheetError.
     With no layout given, the sheet is tried with each of LAYOUTS (v2, the current prompt, then v1) and
     cut with the one its rows match best (report["layout"])."""
     h, w = rgb.shape[:2]
     if h < 300 or w < 200:
         raise SheetError(f"The sheet is only {w} x {h} pixels; make it at least 1024 x 1536.")
-    fg = foreground(rgb)
+    fg = foreground(rgb, bg_min)
     if fg.mean() < 0.01:
         raise SheetError("The sheet looks empty (almost all white). Upload the parts sheet picture.")
     if fg.mean() > 0.6:
@@ -939,7 +988,7 @@ def name_extras(rgb, lab, found, extras):
     return {n: {kk: v for kk, v in b.items() if kk != "hint"} for n, b in out.items()}
 
 
-def cut_blob(rgb, lab, blob, pad=rc.PAD):
+def cut_blob(rgb, lab, blob, pad=rc.PAD, bg_min=None):
     """One found part -> float RGBA (0-1), its box on the sheet (with the margin)."""
     h, w = rgb.shape[:2]
     x0, y0, x1, y1 = blob["box"]
@@ -947,7 +996,7 @@ def cut_blob(rgb, lab, blob, pad=rc.PAD):
     crop = rgb[y0:y1, x0:x1]
     sub = lab[y0:y1, x0:x1]
     own = np.isin(sub, blob["labels"])
-    bg = rc.background(crop)
+    bg = paper(crop, bg_min)
     # what is not this part (another part reaching into the margin) is background
     keep = ndi.binary_fill_holes(ndi.binary_dilation(own, iterations=2))
     other = (sub > 0) & ~own
@@ -1010,11 +1059,12 @@ def orient(part, rgba):
 def cut_sheet(rgb, layout=None, words=None):
     """A whole sheet (uint8 RGB) -> ({part: float RGBA}, report). `words`: the rows' names for a custom layout's messages."""
     rgb = whiten(rgb)
-    found, lab, report = assign(rgb, layout, words)
+    bg_min = paper_bg_min(rgb)
+    found, lab, report = assign(rgb, layout, words, bg_min)
     pieces = {}
     report["parts"] = {}
     for part, blob in found.items():
-        rgba, box = cut_blob(rgb, lab, blob)
+        rgba, box = cut_blob(rgb, lab, blob, bg_min=bg_min)
         rgba = orient(part, rgba)
         pieces[part] = rgba
         report["parts"][part] = {"box": box, "size": [rgba.shape[1], rgba.shape[0]], "halo": round(rc.halo_score(rgba), 1)}
@@ -1195,10 +1245,11 @@ def cut_torsos(rgb, like=None):
     each new one is scaled to its body width (the jacket, not the neck), so it fits the sheet's arms and legs.
     -> ({"torso-front": RGBA, "torso-side": RGBA}, report) or SheetError."""
     rgb = whiten(rgb)
-    found, lab, rep = assign(rgb, TORSO_LAYOUT)
+    bg_min = paper_bg_min(rgb)
+    found, lab, rep = assign(rgb, TORSO_LAYOUT, bg_min=bg_min)
     out, scales = {}, {}
     for part, blob in found.items():
-        rgba, _box = cut_blob(rgb, lab, blob)
+        rgba, _box = cut_blob(rgb, lab, blob, bg_min=bg_min)
         if like and part in like:
             k = _body_w(like[part]) / max(1.0, _body_w(rgba))
             if abs(k - 1.0) > 0.01:
@@ -1236,12 +1287,13 @@ def _resize(rgba, k):
 def cut_single(rgb, part=None):
     """A picture of one part (Fix this part) -> float RGBA of the biggest drawing on it (nearby marks joined)."""
     rgb = whiten(rgb)
-    fg = foreground(rgb)
+    bg_min = paper_bg_min(rgb)
+    fg = foreground(rgb, bg_min)
     if fg.mean() < 0.002:
         raise SheetError("The picture looks empty. Upload a picture of the part on a white background.")
     items, lab = blobs(fg, max(3, 0.02 * rgb.shape[1]))
     big = max(items, key=lambda b: b["area"])
-    rgba, _ = cut_blob(rgb, lab, big)
+    rgba, _ = cut_blob(rgb, lab, big, bg_min=bg_min)
     return orient(part, rgba) if part else rgba
 
 
