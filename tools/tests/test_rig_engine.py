@@ -562,7 +562,7 @@ class PromptTest(unittest.TestCase):
         for words in ("Eight rows", "ROUND", "the shoulder and elbow ends of the upper arm", "the knee end of each lower leg",
                       "shoulders to waist WITH the neck and collar exactly as on the character", "the neck drawn IN FRONT of the collar's inside",
                       "no head (the neck cut flat just under the chin), no arms",
-                      "down to the chin and jaw, no neck: the hair, both ears, any hat and the NOSE", "Row 2, FACE REFERENCE (2 parts)",
+                      "Its face shows ONE feature: the NOSE", "Row 2, FACE REFERENCE (2 parts)",
                       "Row 5, EYES (7 parts)", "happy, squinting", "Row 6, EYEBROWS (6 parts)", "surprised, a high round arch",
                       "Row 8, EXPRESSION MOUTHS (5 parts)", "a big open smile", "a shout", "at least 30 pixels wide"):
             self.assertIn(words, t)
