@@ -59,3 +59,27 @@ class LongNeckStub(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+SHEET_A2 = os.path.join(os.path.dirname(__file__), "fixtures", "vince-gemini-sheet-a2.png")
+SHEET_B2 = os.path.join(os.path.dirname(__file__), "fixtures", "vince-gemini-sheet-b2.png")
+
+
+class GeminiPairsAndBack(unittest.TestCase):
+    """Gemini draws an angry brow as a pair, and sheet B's back view was refused over a shirt's grey shading."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.a, _ = ps.cut_sheet(ps.read_sheet(SHEET_A2))
+        cls.b, _ = ps.cut_extras(ps.read_sheet(SHEET_B2))
+
+    def test_a_pair_of_brows_becomes_one(self):
+        from scipy import ndimage as ndi
+        m = np.asarray(self.a["brow-angry"])[..., 3] > 0.5
+        lab, n = ndi.label(ndi.binary_dilation(m, iterations=3))
+        sizes = sorted(ndi.sum(m, lab, range(1, n + 1)), reverse=True)
+        self.assertTrue(len(sizes) == 1 or sizes[1] < 0.45 * sizes[0])
+
+    def test_the_back_view_colors_match(self):
+        colors = [b for b, why in ps.pack_problems(self.a, self.b) if "colors" in why]
+        self.assertEqual(colors, [])

@@ -229,10 +229,10 @@ Eight rows (and an optional ninth), each read left to right:
 
 Row 1, BODY (5 parts): 1) the head facing the camera, down to the chin and jaw, no neck: it is the row 2 head with ONLY its eyes, eyebrows and mouth taken away (those are separate parts in rows 5 to 8). Its face shows ONE feature: the NOSE, drawn in the middle of the face with the same outline, shape, size and shading as on the model sheet and in row 2. The hair, both ears and any hat stay too; 2) the same head in three-quarter view facing RIGHT, made the same way: the row 2 three-quarter head with only its eyes, eyebrows and mouth taken away, its NOSE drawn on the face (pointing right) with the ears, hair and any hat, no neck; 3) the torso facing the camera, shoulders to waist WITH the neck and collar exactly as on the character: the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck, the front of the collar stands around it), NO SLEEVES (the shirt body ends at the shoulder seam with a smooth rounded armhole), no head (the neck cut flat just under the chin), no arms, no legs; 4) the torso in three-quarter view facing right, the same way: its neck in front of the collar's inside, cut flat just under the chin, no sleeves; 5) the hips facing the camera: a SHORT piece from the waistband to just below the crotch (not shorts, no legs: the thighs are separate parts in row 3).
 Row 2, FACE REFERENCE (2 parts): the two heads from row 1 again, the same size, now WITH their neutral face (eyes, eyebrows, the same nose, closed mouth).
-Row 3, LIMBS (5 parts), each hanging straight down: 1) one upper arm, shoulder to elbow, both ends round; 2) one forearm, elbow to wrist, the elbow end round, the sleeve cuff at the bottom; 3) one thigh, hip to knee, both ends round; 4) one lower leg with its shoe, facing the camera, the knee end round; 5) one lower leg with its shoe in side view, the toe pointing right, the knee end round.
+Row 3, LIMBS (5 parts), each hanging straight down, each as long as on the standing character of the model sheet (the thigh about as long as the torso from the armpits to the waist, the lower leg with its shoe a little longer than the thigh): 1) one upper arm, shoulder to elbow, both ends round; 2) one forearm, elbow to wrist, the elbow end round, the sleeve cuff at the bottom; 3) one thigh, hip to knee, both ends round; 4) one lower leg with its shoe, facing the camera, the knee end round; 5) one lower leg with its shoe in side view, the toe pointing right, the knee end round.
 Row 4, HANDS (4 parts), each the character's RIGHT hand hanging beside the body as seen from the front, the wrist at the TOP (round) and the fingers toward the bottom: 1) relaxed, the back of the hand toward the viewer, the thumb on the RIGHT side of the picture; 2) pointing, the index finger pointing down, the back of the hand toward the viewer; 3) open hand, the PALM toward the viewer, fingers spread, the THUMB on the LEFT side of the picture; 4) fist.
-Row 5, EYES (7 parts), ONE eye each, all the same size: 1) open; 2) half closed; 3) closed (a curved line); 4) wide open; 5) happy, squinting (an upward arc, like ^); 6) sad, the upper lid drooping toward the outer corner; 7) angry, the upper lid pulled down toward the nose.
-Row 6, EYEBROWS (6 parts), ONE eyebrow each: 1) neutral; 2) raised; 3) angry, slanting down toward the nose; 4) worried, slanting up toward the nose; 5) happy, a soft high arch; 6) surprised, a high round arch.
+Row 5, EYES (7 parts), ONE single eye each (never a pair of eyes), just the eye with its lids and lashes: no eyebrow and no patch of skin around it, all the same size: 1) open; 2) half closed; 3) closed (a curved line); 4) wide open; 5) happy, squinting (an upward arc, like ^); 6) sad, the upper lid drooping toward the outer corner; 7) angry, the upper lid pulled down toward the nose.
+Row 6, EYEBROWS (6 parts), ONE single eyebrow each (never a pair, not even for the angry and worried ones): 1) neutral; 2) raised; 3) angry, slanting down toward the nose; 4) worried, slanting up toward the nose; 5) happy, a soft high arch; 6) surprised, a high round arch.
 Row 7, MOUTHS (9 parts) for lip sync, all the same size, in this order: A) closed lips pressed together (M, B, P); B) slightly open, teeth together (S, T, EE); C) open (EH); D) wide open (AA); E) rounded open (OH); F) puckered, a small O (OO, W); G) upper teeth on the lower lip (F, V); H) open with the tongue up behind the teeth (L); X) relaxed closed mouth at rest.
 Row 8, EXPRESSION MOUTHS (5 parts), the same scale as row 7: 1) a big open smile, teeth and tongue showing, the corners up; 2) a wide grin, teeth together; 3) a frown, closed, the corners down; 4) a shout, wide open, bigger than mouth D; 5) a small sad mouth, closed, the corners down.
 Row 9, EXTRAS (OPTIONAL: only what this character has, otherwise leave this row out): a hand closed in a grip around a round handle that is NOT drawn (an empty curled hand, a round hole through the fist: the video draws what it holds), the wrist at the top; the lower part of a long coat or skirt, front view, from the waist down, if the character wears one; and the object the character always carries (for example a lantern), alone, at the same scale.
@@ -1027,6 +1027,41 @@ def _lid_right_lower(rgba):
     return right > left
 
 
+PAIR_MIN = 0.45          # a second drawing at least this share of the first's size, beside it: a pair
+PAIR_GAP = 3             # px: strokes closer than this are one drawing
+
+
+def one_of_pair(part, rgba):
+    """12 Dec 2026 (Gemini): an eye or eyebrow drawn as a PAIR (both eyes, both brows of an angry face) though the
+    prompt asks for one -> the drawing on the left of the picture alone (with the small strokes on its side of the
+    gap), the left one on screen, as every eye and brow is stored. Anything else is returned as it is."""
+    if not (part.startswith("eye-") or part.startswith("brow-")):
+        return rgba
+    a = np.asarray(rgba)
+    m = a[..., 3] > 0.5
+    lab, n = ndi.label(ndi.binary_dilation(m, iterations=PAIR_GAP))
+    if n < 2:
+        return rgba
+    sizes = ndi.sum(m, lab, range(1, n + 1))
+    order = np.argsort(sizes)[::-1]
+    big1, big2 = order[0] + 1, order[1] + 1
+    if sizes[order[1]] < PAIR_MIN * sizes[order[0]]:
+        return rgba
+    cols1, cols2 = np.where((lab == big1).any(0))[0], np.where((lab == big2).any(0))[0]
+    if cols1.max() >= cols2.min() and cols2.max() >= cols1.min():
+        return rgba                                        # one above the other: a single drawing in parts
+    left, right = (cols1, cols2) if cols1.mean() < cols2.mean() else (cols2, cols1)
+    cut = (left.max() + right.min()) // 2
+    out = a.copy()
+    out[:, cut:, 3] = 0.0
+    xs = np.where((out[..., 3] > 0.5).any(0))[0]
+    ys = np.where((out[..., 3] > 0.5).any(1))[0]
+    pad = 4
+    x0, x1 = max(0, xs.min() - pad), min(a.shape[1], xs.max() + 1 + pad)
+    y0, y1 = max(0, ys.min() - pad), min(a.shape[0], ys.max() + 1 + pad)
+    return out[y0:y1, x0:x1]
+
+
 def orient(part, rgba):
     """Brows are stored as the left brow on screen: angry slants down to the right (toward the nose),
     worried up to the right. Eyes too, as the left eye on screen: an angry eye's lid comes down toward
@@ -1065,6 +1100,7 @@ def cut_sheet(rgb, layout=None, words=None):
     report["parts"] = {}
     for part, blob in found.items():
         rgba, box = cut_blob(rgb, lab, blob, bg_min=bg_min)
+        rgba = one_of_pair(part, rgba)
         rgba = orient(part, rgba)
         pieces[part] = rgba
         report["parts"][part] = {"box": box, "size": [rgba.shape[1], rgba.shape[0]], "halo": round(rc.halo_score(rgba), 1)}
@@ -1104,11 +1140,18 @@ def _colors(rgba, k=3):
     return out
 
 
+NEAR_MIN_SHARE = 0.25    # a second main color is compared only when it covers at least this share of the piece
+
+
 def _near(c1, c2, tol=0.16):
     """Two piece's main colors match: each of the first's main colors has one of the second's within tol (0-1 RGB)."""
     if not c1 or not c2:
         return True
-    return all(min(float(np.linalg.norm(a - b)) for b, _ in c2) <= tol for a, _ in c1[:2])
+    # 12 Dec 2026 (Vince, Gemini): only the colors that cover a real share of the piece are held against the other
+    # sheet (the first always): a white shirt's grey shading (12 %) or a profile's hair (14 %) missing from the front
+    # piece's short list left the whole back view out
+    main = [a for i, (a, f) in enumerate(c1[:2]) if i == 0 or f >= NEAR_MIN_SHARE]
+    return all(min(float(np.linalg.norm(a - b)) for b, _ in c2) <= tol for a in main)
 
 
 def _size(rgba):
