@@ -989,34 +989,75 @@ const taperHips = (rig: CutoutRig, view: RigViewDef, out: Record<string, PlacedB
     pel.fadeTo = undefined;
     const legs = ['thigh_r', 'thigh_l'].map((id) => [view.bones.find((b) => b.id === id), out[id]] as const).filter(([b, p]) => b && b.at && p);
     if (legs.length < 2 || !band || !(yt < y1)) return;
-    const inv = invAffine(pel.image);
-    const xs: number[] = [];
-    const joints: number[] = [];
-    for (const [, p] of legs) {
-        const pd = rig.pieces[p.piece];
-        if (!pd) return;
-        joints.push(applyAffine(inv, p.frame[4], p.frame[5])[0]);
-        const top = p.pivot[1], bot = p.pivot[1] + 0.6 * Math.max(1, pd.size[1] - p.pivot[1]);
-        const sT = thighSpan(pd, top), sB = thighSpan(pd, bot);
-        for (const i of [0, 1]) {
-            const A = applyAffine(inv, ...applyAffine(p.image, sT[i], top));
-            const B = applyAffine(inv, ...applyAffine(p.image, sB[i], bot));
-            if (Math.abs(B[1] - A[1]) < 1e-6) continue;
-            const t = (yt - A[1]) / (B[1] - A[1]);                       // where the leg's edge crosses the band's top
-            xs.push(A[0] + t * (B[0] - A[0]));
+    // 12 Dec 2026: the legs' REAL outline under the hips, in the hips' px: each thigh's drawn edges (the build's measured
+    // rows, else its width less the inset), turned with the leg for this pose, below the joint's centre (its round top is
+    // hidden under the hips). Mira Hale's rig never stepped at the waist: from the side her hips were drawn at 0.66 of
+    // their front width, over legs that walk close together. Built hips are drawn facing us, so from the side (and more
+    // in a walk or run, where the legs gather under the body) they stood out past the legs like a box.
+    const legOutline = (inv: Affine) => {
+        const pts: Pt[] = [], js: number[] = [];
+        for (const [, p] of legs) {
+            const pd = rig.pieces[p.piece];
+            if (!pd) return null;
+            js.push(applyAffine(inv, p.frame[4], p.frame[5])[0]);
+            const rows = pd.edges && pd.edges.length ? pd.edges.map((e) => e[0])
+                : Array.from({ length: 9 }, (_, i) => (i / 8) * 0.7 * pd.size[1]);
+            for (const y of rows) {
+                if (y < p.pivot[1] || y > 0.7 * pd.size[1]) continue;
+                for (const x of thighSpan(pd, y)) pts.push(applyAffine(inv, ...applyAffine(p.image, x, y)));
+            }
+        }
+        return pts.length >= 4 && js.length === 2 ? { pts, js } : null;
+    };
+    const spanAt = (pts: Pt[]): [number, number] => {
+        const exit = pts.filter((q) => q[1] >= y1 - band && q[1] <= y1 + 2 * band);
+        const pool = exit.length ? exit : pts;
+        return [Math.min(...pool.map((q) => q[0])), Math.max(...pool.map((q) => q[0]))];
+    };
+    let inv = invAffine(pel.image);
+    let lo = legOutline(inv);
+    if (!lo) return;
+    {   // narrow the drawing itself to the legs (a little wider than them, never under 0.6 of its width), about its centre
+        const [l, r] = spanAt(lo.pts);
+        const cx = (lo.js[0] + lo.js[1]) / 2;
+        const f = Math.max(0.6, Math.min(1, (1.03 * Math.max(r - cx, cx - l) * 2) / Math.max(1, x1 - x0)));
+        if (f < 0.999) {
+            pel.image = mulAffine(pel.image, mulAffine(tr(cx, 0), mulAffine(sc(f, 1), tr(-cx, 0))));
+            inv = invAffine(pel.image);
+            lo = legOutline(inv);
+            if (!lo) return;
         }
     }
-    if (xs.length < 2) return;
-    const L = Math.max(x0, Math.min(...xs)), R = Math.min(x1, Math.max(...xs));
-    if (!(R > L)) return;
-    // the crotch: between the two hip joints, kept inside the legs' span
-    const M = Math.max(L + 1, Math.min(R - 1, (joints[0] + joints[1]) / 2));
-    // the sides taper in to the legs from one band higher (a gentle slope, never a ledge), then the V runs down to the crotch
-    const ys = Math.max(y0, yt - band);
-    pel.clip = [[x0, y0], [x1, y0], [x1, ys], [R, yt], [M, y1], [L, yt], [x0, ys]];
-    // the sloped sides are inked like the drawing's own outline, only where the hips are drawn (masked by their picture)
+    const outline = lo.pts, joints = lo.js;
+    const M0 = (joints[0] + joints[1]) / 2;
+    // and never wider than the torso's bottom just above them
+    let tx0 = x0, tx1 = x1;
+    const tor = out.torso, tpd = tor ? rig.pieces[tor.piece] : undefined;
+    if (tor && tpd) {
+        const yb = tpd.size[1];
+        const a = applyAffine(inv, ...applyAffine(tor.image, HIP_FIT_INSET * tpd.size[0], yb))[0];
+        const b = applyAffine(inv, ...applyAffine(tor.image, (1 - HIP_FIT_INSET) * tpd.size[0], yb))[0];
+        tx0 = Math.max(x0, Math.min(M0 - 1, Math.min(a, b)));
+        tx1 = Math.min(x1, Math.max(M0 + 1, Math.max(a, b)));
+    }
+    const yw = y0 + 0.25 * (yt - y0);                                   // the waistband keeps its own sides
+    // where each side meets the legs: their outer edge just under the hips' bottom (where a leg comes out)
+    const [el, er] = spanAt(outline);
+    // (always a little in from the corner: a corner left square shows as a step where the leg turns away)
+    const ins = 0.05 * (tx1 - tx0);
+    const L = Math.min(M0 - 1, Math.max(tx0 + ins, el)), R = Math.max(M0 + 1, Math.min(tx1 - ins, er));
+    // each side curves from the waistband to that point, like a seat and a belly (a round corner, never a box or a notch)
+    const curve = (xTop: number, xLeg: number): Pt[] => [0.25, 0.5, 0.75, 1].map((t) => {
+        const u = 1 - t;
+        return [u * u * xTop + 2 * u * t * xLeg + t * t * xLeg, u * u * yw + 2 * u * t * yw + t * t * yt] as Pt;
+    });
+    const left = curve(tx0, L), right = curve(tx1, R);
+    const M = Math.max(L + 1, Math.min(R - 1, M0));
+    pel.clip = [[tx0, y0], [tx1, y0], [tx1, yw], ...right, [M, y1], ...left.slice().reverse(), [tx0, yw]];
+    // the new sides are inked like the drawing's own outline, only where the hips are drawn (masked by their picture)
     const pd = rig.pieces[pel.piece];
-    pel.ink = [[[x0, ys], [L, yt]], [[x1, ys], [R, yt]]];
+    const seg = (pts: Pt[]) => pts.slice(1).map((q, i) => [pts[i], q] as [Pt, Pt]);
+    pel.ink = [...seg([[tx0, y0], [tx0, yw], ...left]), ...seg([[tx1, y0], [tx1, yw], ...right])];
     pel.inkWidth = Math.max(2, 0.03 * (pd ? Math.min(pd.size[0], pd.size[1]) : 100));
 };
 

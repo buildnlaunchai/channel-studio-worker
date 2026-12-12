@@ -447,7 +447,7 @@ Guide; at most say in the summary or stage note which character plays whom.
 - **Hips and legs** (hub batch 6): in three-quarter, hips with their own
   drawn bottom (shorts, a skirt) are as wide against the torso as facing us
   (rig-core `hipWiden`); hips cut straight at the crotch (jeans) are never
-  wider than the legs' span there (`hipFit`) and (12 Dec 2026) end OPAQUE in a V
+  wider than the legs' span there (`hipFit`), from the side are drawn only as wide as the legs below them (12 Dec 2026, like Mira Hale's rig: no box past a swinging leg) and end OPAQUE in a V
   over the legs, their sloped sides inked and tapered to the thighs' drawn edges in each pose (`taperHips`,
   `thighSpan`, the thigh's measured `edges`): no see-through fade at the waist; a leg is never longer than at rest (`LEG_GIVE` ≤ 1). Built
   at draw time: no rebuild.
