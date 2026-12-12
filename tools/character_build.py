@@ -368,6 +368,11 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
     if posed:
         _update_build(folder, neck_poses=posed, warnings=[f"{p['view']}, {p['pose']}: the neck's top shows above the chin"
                                                           for p in posed.get("bad", [])])
+    # 12 Dec 2026: what sheet B gave is said where a person looks (Claude's check), never only in the log: a back view
+    # that was left out showed as a Back tab that silently was not there
+    xs = report.get("extras_sheet")
+    if extras_path and xs is not None:
+        _update_build(folder, warnings=sheet_b_warnings(xs.get("left_out") or {}))
     return folder
 
 
@@ -513,6 +518,23 @@ def _note_neck_words(ch, neck, before, done, not_done):
         if ch.get("head_offset") and ch["head_offset"][1] < 0 and any(r["lowered"] for r in neck.values()):
             not_done.append("The head was not raised further: the chin always stays on the neck (no gap).")
     return done, not_done
+
+
+BACK_PARTS = ("head-back", "torso-back", "hips-back", "shin-back")
+
+
+def sheet_b_warnings(left_out):
+    """Parts sheet B's parts that were not used, in a person's words (the back view first: it needs all four)."""
+    out = []
+    back = {p: w for p, w in left_out.items() if p in BACK_PARTS}
+    if back:
+        why = next(iter(sorted(back.items())))[1].replace("the back view is left out (", "").rstrip(")")
+        out.append(f"No Back view: sheet B's back parts did not match sheet A ({why}). Make parts sheet B again in the same "
+                   "chat (every part at its sheet A size), then Back: pictures, replace sheet B and build again.")
+    rest = sorted(p for p in left_out if p not in BACK_PARTS)
+    if rest:
+        out.append(f"Left out from sheet B: {', '.join(rest)} (not the size of sheet A's parts). The character works without them.")
+    return out
 
 
 def _update_build(folder, warnings=(), **fields):
