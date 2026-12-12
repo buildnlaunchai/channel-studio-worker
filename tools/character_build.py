@@ -192,7 +192,7 @@ def assemble(out_root, key, name, source, parts, face, write_piece, build_id=Non
         # hub batch 6: the rig-core its still sheet is drawn with (the Hub's previews draw live with the current one)
         json.dump({"schema": SCHEMA, "source": source, "body": body, "key": key, "name": name, "library": lid, "character": cid,
                    "build_id": build_id, "parts": parts, "face": face, "warnings": manifest.get("warnings", []),
-                   "rig_core": rig_version.current(), **(extra or {})}, fh, indent=1)
+                   "rig_core": rig_version.current(), "worker": _worker_version(), **(extra or {})}, fh, indent=1)
     return folder
 
 
@@ -209,6 +209,16 @@ def build_manifest(folder):
 
 
 # ---------------------------------------------------------------- sources
+
+def _worker_version():
+    """The worker's commit (12 Dec 2026: so a build shows which cutter made it)."""
+    try:
+        import subprocess
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=os.path.dirname(os.path.abspath(__file__)),
+                              capture_output=True, text=True, timeout=5).stdout.strip() or None
+    except Exception:
+        return None
+
 
 def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, fixes=None, parts_dir=None, log=print,
                torso_path=None, changes=None, body="biped", face_input=None, extras_path=None):
@@ -337,6 +347,9 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
                                        + (f" (head lowered {r['lowered']} px)" if r["lowered"] else "") for v, r in neck.items()))
     if note is not None:
         done, not_done = _note_neck_words(ch, neck, before, done, not_done)
+    pieces, tinted = autorig.match_neck_skin(pieces)       # 12 Dec: the drawn neck in the face's own skin
+    if tinted:
+        log("neck skin matched to the face: " + ", ".join(tinted))
     pieces, plain = autorig.plain_joints(pieces)          # 4 Dec: no grey ball joints (the sheet's mannequin discs)
     if plain:
         log("grey ball joints painted in the limb's colour: " + ", ".join(plain))

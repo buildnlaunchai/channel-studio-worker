@@ -466,6 +466,52 @@ def skin_of(head_rgba):
     return np.median(px, axis=0) if px.size else np.array([0.9, 0.7, 0.55])
 
 
+NECK_TINT_MIN = 0.06     # a drawn neck this far (0-1 RGB) from the face's skin is brought to it
+
+
+def match_neck_skin(pieces):
+    """12 Dec 2026 (Vince, Gemini): a neck drawn on the torso in a darker or redder skin than the face (Gemini shades the
+    three-quarter neck) showed as a second piece under the chin. Its skin is brought to the face's: every pixel of the
+    neck patch (skin-like, connected to the torso's top) scaled channel by channel, so its own shading stays.
+    -> (new pieces, {torso part: how far its neck was, 0-1})."""
+    out, done = dict(pieces), {}
+    if "head-front" not in pieces:
+        return out, done
+    skin = np.asarray(skin_of(pieces["head-front"]), dtype=np.float64)
+    for p in ("torso-front", "torso-side", "torso-back"):
+        if p not in pieces:
+            continue
+        neck = torso_neck(pieces[p], skin, relaxed=True)
+        if not neck:
+            continue
+        a = _flat(pieces[p]).copy()
+        m = a[..., 3] > 0.5
+        y0, y1, _, _ = _rows(m)
+        rgb = a[..., :3]
+        nx, ny = neck["top"]
+        half = neck["width"] / 2.0
+        band = rgb[int(ny):int(ny + max(3, NECK_TOP_BAND * (y1 - y0))), int(max(0, nx - half * 0.6)):int(nx + half * 0.6) + 1]
+        bm = m[int(ny):int(ny + max(3, NECK_TOP_BAND * (y1 - y0))), int(max(0, nx - half * 0.6)):int(nx + half * 0.6) + 1]
+        if not bm.any():
+            continue
+        med = np.median(band[bm], axis=0)
+        far = float(np.linalg.norm(med - skin))
+        if far < NECK_TINT_MIN or far > 0.45:
+            continue
+        near = m & (np.linalg.norm(rgb - med[None, None, :], axis=2) < 0.2)
+        near[int(y0 + 0.4 * (y1 - y0)):] = False
+        lab, _ = ndi.label(near)
+        seeds = np.unique(lab[int(ny):int(ny) + 3, int(max(0, nx - half * 0.5)):int(nx + half * 0.5) + 1])
+        patch = np.isin(lab, seeds[seeds > 0])
+        if not patch.any():
+            continue
+        k = skin / np.maximum(med, 1e-3)
+        a[..., :3] = np.where(patch[..., None], np.clip(rgb * k[None, None, :], 0.0, 1.0), rgb)
+        out[p] = a
+        done[p] = round(far, 3)
+    return out, done
+
+
 def torso_neck(torso_rgba, skin, relaxed=False):
     """A neck drawn on the torso (layout v3, as Mira's cut-out: the torso with its neck and collar, cut flat
     under the chin): its top band is narrow (under half the torso) and skin colored. -> {"top": [x, y] the
@@ -1061,6 +1107,26 @@ def _into(v, band, target):
     return 1.0 if band[0] <= v <= band[1] else target / max(v, 1e-6)
 
 
+SHOE_SHARE = 0.36        # the bottom of a lower-leg piece that is the shoe (and the ankle): never stretched
+
+
+def lengthen_leg(rgba, k, shoe=False):
+    """12 Dec 2026 (Vince, Gemini draws the legs short): a leg drawn too SHORT is made longer, not bigger: its width
+    was drawn to fit the hips (scaling it up made thick trousers and clown shoes). A thigh is stretched down its
+    length; a lower leg only above its shoe, so the shoe keeps its size."""
+    a = np.asarray(rgba, dtype=np.float64)
+    if a.max() > 1.0 + 1e-6:
+        a = a / 255.0
+    h = a.shape[0]
+    if not shoe:
+        return resize_rgba_xy(a, 1.0, k)
+    keep = int(round(SHOE_SHARE * h))
+    top, bottom = a[:h - keep], a[h - keep:]
+    want = int(round(h * k)) - keep
+    top = resize_rgba_xy(top, 1.0, want / max(1, top.shape[0]))
+    return np.concatenate([np.asarray(top, dtype=np.float64), bottom], axis=0)
+
+
 def normalise(pieces):
     """{part: RGBA} cut from a sheet -> ({part: RGBA} with the arms, hands and legs at the body's scale, report).
 
@@ -1088,7 +1154,10 @@ def normalise(pieces):
     for parts, k in ((ARM_PARTS, s_arm), (LEG_PARTS + tuple(p for p in (SIT_THIGH, SHIN_BACK) if p in pieces), s_leg)):
         if abs(k - 1.0) > 1e-3:
             for p in parts:
-                out[p] = resize_rgba(pieces[p], k)
+                if k > 1.0 and parts is not ARM_PARTS and p != SIT_THIGH:
+                    out[p] = lengthen_leg(pieces[p], k, shoe=p.startswith("shin"))
+                else:
+                    out[p] = resize_rgba(pieces[p], k)
     poses = {}
     for p in [p for p in pieces if p.startswith("hand-")]:
         k = s_hand

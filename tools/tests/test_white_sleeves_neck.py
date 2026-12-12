@@ -83,3 +83,18 @@ class GeminiPairsAndBack(unittest.TestCase):
     def test_the_back_view_colors_match(self):
         colors = [b for b, why in ps.pack_problems(self.a, self.b) if "colors" in why]
         self.assertEqual(colors, [])
+
+
+class ShortLegsAndNeckSkin(unittest.TestCase):
+    def test_a_short_leg_is_made_longer_not_wider(self):
+        a, _ = ps.cut_sheet(ps.read_sheet(SHEET_A2))
+        out, rep = autorig.normalise(a)
+        self.assertGreater(rep["scales"]["leg"], 1.2)
+        for p in ("thigh", "shin-front"):
+            self.assertEqual(out[p].shape[1], a[p].shape[1])
+            self.assertGreater(out[p].shape[0], 1.2 * a[p].shape[0])
+
+    def test_a_darker_drawn_neck_takes_the_face_skin(self):
+        a, _ = ps.cut_sheet(ps.read_sheet(SHEET_A2))
+        _, done = autorig.match_neck_skin(a)
+        self.assertIn("torso-side", done)
