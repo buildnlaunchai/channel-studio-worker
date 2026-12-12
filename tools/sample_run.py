@@ -173,6 +173,14 @@ class Runner:
                               "--out", self.path("characters.json")), capture_output=True, text=True)
         if cast.returncode != 0:
             self.log("characters.py fetch failed: the clip has silhouettes or no one on screen")
+        # 13 Dec 2026: a sample casts like a video: the channel's own cast, then the shared Repertory (the character
+        # library) for everyone else, then Claude draws whoever nobody can play. Never blocks.
+        rep = self.run_fn(py("repertory.py", "fetch", st["channel"], "--out", self.path("repertory.json")),
+                          capture_output=True, text=True)
+        if rep.returncode != 0:
+            self.log("repertory.py fetch failed: people not in the cast are drawn by Claude")
+            with open(self.path("repertory.json"), "w", encoding="utf-8") as fh:
+                json.dump({"supporting_repertory": False, "repertory": []}, fh)
         # 052: the channel's accepted Character style (every person Claude draws follows it); none = design from the story
         style = None
         try:
@@ -205,6 +213,7 @@ class Runner:
                              "<DepthFinish> (pipeline/motion/README.md › Look: 2.5D Depth)."}
                    if st["look_depth"] else {}),
                 "places": self._places(st["channel"], st.get("options")),
+                "people": self._people_brief(),
                 "character_style": (f"Character style v{style.get('version')} is accepted for this channel: every person YOU draw "
                                     "follows it exactly ($W/character_style.json: spec.summary, traits, palette, rules, and spec.svg "
                                     "= the accepted sheet's drawing code; reuse its body-part groups as your model). New people, same style."
@@ -216,8 +225,31 @@ class Runner:
                 "checks": "The Guide's Style is the brief (tasks/studio-sample.md). Look at your stills next to the reference "
                           "frames (review) and fix what does not look like it before render.",
                 "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"), "character_style": self.path("character_style.json"),
-                          "characters": self.path("characters.json"), "script": self.path("script.md"),
+                          "characters": self.path("characters.json"), "repertory": self.path("repertory.json"),
+                          "script": self.path("script.md"),
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
+
+    def _people_brief(self):
+        """13 Dec 2026: who can play the people of this sample (tasks/studio-sample.md › People)."""
+        try:
+            with open(self.path("repertory.json"), encoding="utf-8") as fh:
+                rep = json.load(fh)
+        except (OSError, ValueError):
+            rep = {}
+        try:
+            with open(self.path("characters.json"), encoding="utf-8") as fh:
+                cast = json.load(fh)
+        except (OSError, ValueError):
+            cast = {}
+        n_cast = len((cast or {}).get("characters") or [])
+        lib = [r for r in (rep or {}).get("repertory") or [] if isinstance(r, dict)]
+        if not (rep or {}).get("supporting_repertory"):
+            return (f"Cast: {n_cast} character(s). This channel does not use the Repertory (Only Claude, or the switch is off): "
+                    "anyone not in the cast is drawn by you in code.")
+        names = ", ".join(f"{r.get('name')} ({', '.join((r.get('roles') or [])[:2])})" for r in lib[:30])
+        return (f"Cast: {n_cast} character(s); Repertory: {len(lib)} character(s) for everyone else ({names}). "
+                "Cast first, then the Repertory, then you draw them (tasks/studio-sample.md › People): run "
+                "tools/repertory.py people on your who-is-on-screen list, never mark someone new whom the Repertory can play.")
 
     def _improve_setup(self, imp):
         """The sample to improve: its script goes to script.md as it is, its project is unpacked in $W/project (when

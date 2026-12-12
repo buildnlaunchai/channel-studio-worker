@@ -7,7 +7,8 @@ checks it; `tasks/style-analyze.md` routes here).
 **8 Dec 2026, reference first: this file is the whole job.** Of `CLAUDE.md`
 only the hard rules, the safety rules and the Hub cheat sheet apply to a
 sample; its long production sections (sets, shot planner, cast rules, look
-packs, Repertory) are for full videos and do NOT apply here. **People move freely** (`CLAUDE.md` ›
+packs) are for full videos and do NOT apply here (13 Dec 2026: the Repertory
+DOES: see People below). **People move freely** (`CLAUDE.md` ›
 People move freely) DOES apply: a sample is where the person sees it.
 
 ## What you make, and how to think about it
@@ -153,9 +154,27 @@ in American English, ~70–80 spoken words. Write `$W/script.md` by voice mode:
   NARRATOR: …`;
 - `none`: `[visual only] S1 0–6 s: …` beats with their on-screen text.
 
-People: when the story needs a person, use the channel's cast character
-(`characters.json`, `<LibraryActor>` with `castActor` and `lipSync`), else
-draw them in code in the Style. **Move them the way the story needs, not only
+People (13 Dec 2026: a sample casts like a video; the brief's `people` says
+who is available): for every person the story needs, in this order,
+1. the channel's own cast character who IS that person (`characters.json`,
+   `<LibraryActor>` with `castActor` and `lipSync`; a cast member plays only
+   themselves);
+2. else a **Repertory** character, the shared character library
+   (`$W/repertory.json`, when its `supporting_repertory` is on): write the
+   people to `$W/people.json` (`[{"name", "kind": "new", "role", "look"}]`,
+   the cast ones `"kind": "cast", "cast_key"`) and run
+   `python3 tools/repertory.py people $W/people.json --cast $W/characters.json
+   --repertory $W/repertory.json --out $W/people.ready.json`: each one it
+   gives `kind: "repertory"` is played by that `character_id`. Copy their
+   files into the kit once it exists: `python3 tools/repertory.py fetch
+   <channel_id> --out $W/repertory.json --public $W/kit/public`, then draw them
+   with `<LibraryActor>` and `cast.ts` `repertoryActor(repertory, characterId,
+   moves)` (call them by the story's name; a speaker gets the sample's voice
+   for that line). Never mark someone `new` whom the Repertory can play;
+3. else (no switch, nobody near, a costume or animal role) draw them in code
+   in the Style.
+The same person keeps one character, and one character never plays two
+people. Say in the summary who played whom. **Move them the way the story needs, not only
 their stored actions** (`CLAUDE.md` › People move freely): free `pose` moves
 with keys (sit, reach, lie down, ride, swim, duck…), walks, gestures while
 they talk, and look at the stills of every posed shot before the render. Animals, objects and places you draw in code

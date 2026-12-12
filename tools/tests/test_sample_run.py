@@ -89,3 +89,32 @@ class TiledSampleTest(unittest.TestCase):
         out = r.render("proj")
         self.assertEqual(out["where"], "agent")
         self.assertFalse(any("render-here" in c for c in cmds))
+
+
+class SamplePeopleTest(unittest.TestCase):
+    """13 Dec 2026: a sample casts like a video (cast, then the Repertory, then Claude draws them)."""
+
+    def _runner(self, rep, cast):
+        import json
+        import tempfile
+        import sample_run
+        root = tempfile.mkdtemp()
+        r = sample_run.Runner("s1", root=root, run=lambda *a, **k: None, hub=lambda t, a: {}, log=lambda m: None)
+        import os
+        os.makedirs(r.path(), exist_ok=True)
+        with open(r.path("repertory.json"), "w") as fh:
+            json.dump(rep, fh)
+        with open(r.path("characters.json"), "w") as fh:
+            json.dump(cast, fh)
+        return r
+
+    def test_the_brief_names_the_repertory(self):
+        r = self._runner({"supporting_repertory": True, "repertory": [{"name": "Vince", "roles": ["scam caller"]}]},
+                         {"characters": []})
+        text = r._people_brief()
+        self.assertIn("Vince", text)
+        self.assertIn("repertory.py people", text)
+
+    def test_switch_off_means_claude_draws(self):
+        r = self._runner({"supporting_repertory": False, "repertory": []}, {"characters": [{"key": "a"}]})
+        self.assertIn("drawn by you", r._people_brief())
