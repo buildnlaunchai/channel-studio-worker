@@ -98,3 +98,18 @@ class ShortLegsAndNeckSkin(unittest.TestCase):
         a, _ = ps.cut_sheet(ps.read_sheet(SHEET_A2))
         _, done = autorig.match_neck_skin(a)
         self.assertIn("torso-side", done)
+
+
+class WaistUnderALooseShirt(unittest.TestCase):
+    def test_three_quarter_legs_spread_under_a_wide_torso(self):
+        import glob
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            character_build.from_sheet(SHEET_A2, d, "vince", "Vince", log=lambda *_: None)
+            m = json.load(open(glob.glob(os.path.join(d, "built-*", "parts.json"))[0]))
+            rig = list(m["parts"]["character"].values())[0]["rig"]
+            b = {x["id"]: x for x in rig["views"]["three-quarter"]["bones"]}
+            hips = json.load(open(glob.glob(os.path.join(d, "built-*", "build.json"))[0]))["parts"]["hips"]["joints"]
+            front = abs(hips["hip_l"][0] - hips["hip_r"][0])
+            side = abs(b["thigh_l"]["at"][0] - b["thigh_r"]["at"][0])
+            self.assertGreater(side / front, 0.6)

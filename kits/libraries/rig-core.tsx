@@ -835,6 +835,10 @@ const hipWidenCache = new WeakMap<CutoutRig, Record<string, number>>();
 
 /** The share of a thigh piece's width outside its drawn outline (the cut margin): the hips' fit measures inside it. */
 export const HIP_FIT_INSET = 0.06;
+/** 12 Dec 2026: from the side the hips are at least this share of the torso's bottom width (no pinched waist) ... */
+export const HIP_UNDER_TORSO = 0.92;
+/** ... widened at most this much past their drawn width for it */
+export const HIP_WIDEN_MAX = 1.35;
 
 /**
  * Hub batch 6 (v2): hips cut straight at the crotch (jeans: the hips piece blends into the thighs) are never drawn
@@ -1017,11 +1021,24 @@ const taperHips = (rig: CutoutRig, view: RigViewDef, out: Record<string, PlacedB
     let inv = invAffine(pel.image);
     let lo = legOutline(inv);
     if (!lo) return;
-    {   // narrow the drawing itself to the legs (a little wider than them, never under 0.6 of its width), about its centre
+    {   // narrow the drawing itself to the legs (a little wider than them, never under 0.6 of its width), about its centre;
+        // 12 Dec 2026 (Vince): never narrower than the torso's bottom just above (a loose shirt's hem), or the waist
+        // pinched in under the shirt like a corset: the hips start as wide as the torso and only their sides curve in
         const [l, r] = spanAt(lo.pts);
         const cx = (lo.js[0] + lo.js[1]) / 2;
-        const f = Math.max(0.6, Math.min(1, (1.03 * Math.max(r - cx, cx - l) * 2) / Math.max(1, x1 - x0)));
-        if (f < 0.999) {
+        let fTorso = 0;
+        const tor0 = out.torso, tpd0 = tor0 ? rig.pieces[tor0.piece] : undefined;
+        if (tor0 && tpd0) {
+            const yb = tpd0.size[1];
+            const a = applyAffine(inv, ...applyAffine(tor0.image, HIP_FIT_INSET * tpd0.size[0], yb))[0];
+            const b = applyAffine(inv, ...applyAffine(tor0.image, (1 - HIP_FIT_INSET) * tpd0.size[0], yb))[0];
+            fTorso = Math.abs(b - a) / Math.max(1, x1 - x0);
+        }
+        // (the torso may be wider than the hips are drawn: the three-quarter view narrows the hips by its own scale while
+        // a loose shirt keeps its width, so here the hips may widen up to HIP_WIDEN_MAX to meet it)
+        const fLegs = Math.min(1, (1.03 * Math.max(r - cx, cx - l) * 2) / Math.max(1, x1 - x0));
+        const f = Math.max(0.6, fLegs, Math.min(HIP_WIDEN_MAX, HIP_UNDER_TORSO * fTorso));
+        if (Math.abs(f - 1) > 0.001) {
             pel.image = mulAffine(pel.image, mulAffine(tr(cx, 0), mulAffine(sc(f, 1), tr(-cx, 0))));
             inv = invAffine(pel.image);
             lo = legOutline(inv);
@@ -1605,6 +1622,8 @@ const LEG_KEYS: Record<Gait, { thigh: Keys; shin: Keys; duty: number }> = {
 };
 /** Hub batch 5: a 3/4 walk gathers the hips this much toward the body's middle line (1 = both feet on one line). */
 export const HIP_GATHER = 1;
+/** 12 Dec 2026: of that, this share is a shift of the hip joints; the rest is a turn of each thigh (the hips keep their width). */
+export const HIP_GATHER_SHIFT = 0.3;
 /** Hub batch 5: the walk's body bob, top to bottom, as a share of the figure's height (low at contact, high at passing). */
 export const WALK_BOB = 0.025;
 /** Hub batch 5: the hips and the chest sway at most this many degrees either way while walking. */
@@ -1663,7 +1682,9 @@ type FootDef = { upper: string; lower: string; plant: number; contacts: Pt[]; le
 type GaitSetup = { quad: boolean; feet: FootDef[]; ground: number; L: number; stored: RigGaitDef | undefined;
     /** Hub batch 5: each hip's nudge (its parent's frame) that puts both legs under the body's middle line, so a 3/4 walk's
      *  feet land on one line and every step is the same length on screen; the figure's height (rig units). */
-    gather: Record<string, Pt>; height: number };
+    gather: Record<string, Pt>; height: number;
+    /** 12 Dec 2026: the rest of each foot's way to the middle line, by turning its thigh (degrees at full stride) */
+    tilt: Record<string, number> };
 const SETUPS = new WeakMap<CutoutRig, Map<string, GaitSetup | null>>();
 
 /** The legs a natural gait moves in a view (a person's two, or an animal's four, each foot with ground contacts). */
@@ -1702,6 +1723,7 @@ const gaitSetup = (rig: CutoutRig, view: string, kind: Gait): GaitSetup | null =
             // the hips gathered under the middle (a person seen 3/4 has its hips side by side: each foot would land on its
             // own line, one step long and the next short — a limp)
             const gather: Record<string, Pt> = {};
+            const tilt: Record<string, number> = {};
             if (!quad && feet.length === 2 && v.faces === 'side') {
                 // by the heels (a step lands heel first), so legs drawn a little differently still land on one line
                 const footX = (f: FootDef) => applyAffine(rest[f.lower].image, f.contacts[0][0], f.contacts[0][1])[0];
@@ -1709,7 +1731,17 @@ const gaitSetup = (rig: CutoutRig, view: string, kind: Gait): GaitSetup | null =
                 for (const f of feet) {
                     const bd = bones[f.upper];
                     const par = bd.parent ? rest[bd.parent].frame : null;
-                    const dx = (mx - footX(f)) * HIP_GATHER;
+                    const dxAll = (mx - footX(f)) * HIP_GATHER;
+                    // 12 Dec 2026 (Vince): moving the hip joints themselves together narrowed the hips to one thigh's width
+                    // under a wide shirt (a pinched waist): only HIP_GATHER_SHIFT of the way is a shift, the rest a turn of
+                    // the thigh (the hips stay as wide as they are, the legs meet at the feet, as a person's do)
+                    const dx = dxAll * HIP_GATHER_SHIFT;
+                    const hipF = rest[f.upper].frame, kneeF = rest[f.lower].frame;
+                    const thighLen = Math.hypot(kneeF[4] - hipF[4], kneeF[5] - hipF[5]);
+                    if (thighLen > 1) {
+                        const s0 = Math.max(-0.5, Math.min(0.5, (dxAll - dx) / thighLen));
+                        tilt[f.upper] = (-Math.asin(s0) * 180) / Math.PI;
+                    }
                     if (!par) { gather[f.upper] = [dx, 0]; continue; }
                     // world (dx, 0) in the parent's frame: the inverse of its turn and scale
                     const det = par[0] * par[3] - par[2] * par[1];
@@ -1737,7 +1769,7 @@ const gaitSetup = (rig: CutoutRig, view: string, kind: Gait): GaitSetup | null =
                     for (const f of feet) f.level = ground - soleOf(f);
                 }
             }
-            out = { quad, feet, ground, L: L / feet.length, stored, gather, height: Number.isFinite(top) ? ground - top : 2.2 * L / feet.length };
+            out = { quad, feet, ground, L: L / feet.length, stored, gather, tilt, height: Number.isFinite(top) ? ground - top : 2.2 * L / feet.length };
         }
     }
     byRig.set(key, out);
@@ -1878,6 +1910,10 @@ const poseAt = (c: GaitCtx, ph: number, amp: number, gain: number, o: BodyOpts):
     const add = (b: string, v: number) => { angles[b] = (angles[b] || 0) + v; };
     legAngles(c, ph, amp, gain, add);
     bodyAngles(c, ph, o, add);
+    for (const f of c.set.feet) {
+        const t = c.set.tilt ? c.set.tilt[f.upper] : 0;
+        if (t && amp > 0) { add(f.upper, t * amp); add(f.lower, -t * amp); }    // the shin turned back: the shoe stays level
+    }
     const nudge = nudgeOf(c, amp);
     const placed = rigPose(c.rig, c.view, { angles, nudge });
     const contacts = c.set.feet.map((f) => f.contacts.map((cp) => { const q = applyAffine(placed[f.lower].image, cp[0], cp[1]); return [q[0], q[1] + (f.level || 0)] as Pt; }));

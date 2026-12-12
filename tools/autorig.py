@@ -178,6 +178,9 @@ NECK_VISIBLE = 0.05      # a neck the rig places (not drawn on the torso): this 
                          # chin and collar (ChatGPT's own Rico: 5-8 %; a jacket's collar sits close under the chin)
 DRAWN_NECK_SHOW = 0.03   # a neck drawn on the torso: this share of the head's height shows above the collar beside it
 NECK_TOP_BAND = 0.06     # a neck drawn on the torso: its top band (this share of the torso's height) is narrow and skin
+SIDE_SPREAD = 0.55       # three-quarter: the legs' spacing, of their front spacing
+SIDE_SPREAD_MAX = 0.85   # at most this, under a wide torso
+SIDE_LEGS_UNDER = 0.75   # the legs' span under the torso: at least this share of its width
 NECK_STUB_MIN = 0.10     # a head whose chin is this share of its height above its bottom has a LONG neck stub drawn on it
 NECK_STUB_KEEP = 0.10    # of which this share of its height still counts as the head (a short stretch of neck shows)
 NECK_OVERLAP_MIN = 0.04  # a drawn neck: the chin always goes at least this share of the head's height below its flat top
@@ -1993,7 +1996,7 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
             at = list(hip)
             if view != "front":
                 c = hp["waist"][0]
-                at = [c + (hip[0] - c) * 0.55, hip[1]]
+                at = [c + (hip[0] - c) * side_spread, hip[1]]
             flip = side == "l" and view == "front"
             lean = _axis(J["thigh"]["top"], J["thigh"]["bottom"])            # a thigh drawn leaning hangs straight at rest
             # facing us the legs stand a little apart (they read as glued together straight): each thigh splayed out by
@@ -2053,6 +2056,15 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
         return bones
 
     _thigh_top_w = max(4.0, size["thigh"][0] - 2 * ps.rc.PAD)   # the thigh's width (its piece less the cut margin)
+    # 12 Dec 2026 (Vince): in three-quarter the legs stand SIDE_SPREAD of their front spacing apart; under a torso much
+    # wider than that (a loose shirt) they are spread further, so the trousers below the hem are not a pinched waist
+    side_spread = SIDE_SPREAD
+    _half = abs(J["hips"]["hip_r"][0] - J["hips"]["waist"][0])
+    _tw = max(4.0, size["torso-side"][0] - 2 * ps.rc.PAD)
+    for _ in range(3):
+        _psx = float(np.clip((2 * side_spread * _half + _thigh_top_w) / max(1.0, size["hips"][0]), 0.55, 0.8))
+        need = (SIDE_LEGS_UNDER * _tw - _thigh_top_w) / max(1.0, 2 * _half * _psx)
+        side_spread = float(np.clip(need, SIDE_SPREAD, SIDE_SPREAD_MAX))
     drawn_neck = bool(parts["torso-front"].get("neck_drawn")) and "seat" in J["head-front"] and "seat" in J["head-side"]
     neck_piece = not drawn_neck and "top" in J.get("neck", {})
     views = {}
@@ -2069,7 +2081,7 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
             # Hub batch 6: rig-core hipWiden draws the piece back out to the torso's width for that view (the
             # legs' joints stay here), so the shorts never hang narrower than the jacket
             half = abs(hp["hip_r"][0] - hp["waist"][0])
-            span = 2 * 0.55 * half + _thigh_top_w
+            span = 2 * side_spread * half + _thigh_top_w
             pel["scale"] = [round(float(np.clip(span / max(1.0, size["hips"][0]), 0.55, 0.8)), 3), 1]
         bones = [pel] + legs(v)
         bones.append({"id": "torso", "parent": "pelvis", "at": _r(hp["waist"]), "piece": torso, "pivot": _r(J[torso]["waist"])})
