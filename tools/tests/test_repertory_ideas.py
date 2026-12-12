@@ -37,7 +37,7 @@ CASES = {
          {"family": "kids", "age": "child", "gender": "male", "skin": "light"}),
         ({"name": "Walt", "roles": ["farmer"], "tags": [], "look": "a 56-year-old man, weathered tan skin"},
          {"family": "trades", "age": "middle-aged", "gender": "male", "skin": "tan"}),
-        ({"name": "Kit", "roles": ["astronaut"], "tags": ["teen"], "look": ""}, {"family": None, "age": "teen", "gender": None, "skin": None}),
+        ({"name": "Kit", "roles": ["juggler"], "tags": ["teen"], "look": ""}, {"family": None, "age": "teen", "gender": None, "skin": None}),
         ({"name": "Rose", "roles": ["grandma"], "tags": ["dark skin"], "look": ""}, {"family": "family", "age": "elder", "gender": "female", "skin": "dark"}),
     ],
     "dup": [
@@ -86,7 +86,7 @@ class Coverage(unittest.TestCase):
         lib = [{"name": "Dana", "roles": ["doctor"], "tags": ["woman", "adult", "brown skin"]}]
         ideas = [{"name": "Ben", "roles": ["doctor"], "tags": ["man", "adult", "light skin"], "status": "to_make"},
                  {"name": "Old", "roles": ["doctor"], "tags": ["man", "adult", "dark skin"], "status": "skipped"},
-                 {"name": "Kit", "roles": ["astronaut"], "tags": ["teen"], "status": "to_make"}]
+                 {"name": "Kit", "roles": ["juggler"], "tags": ["teen"], "status": "to_make"}]
         cov = ri.coverage(lib, ideas)
         cell = cov["cells"]["health"]["adult"]
         self.assertEqual(cell["female"]["brown"], {"library": ["Dana"], "ideas": []})

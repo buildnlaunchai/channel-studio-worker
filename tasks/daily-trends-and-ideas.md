@@ -104,8 +104,9 @@ for all active channels.
    Add **at most 5** ideas a run, none when 30 or more are already To make
    (say so). In this order: (a) **demand** with no idea yet (`demand`
    entries with no `idea_id`, the most needed first; skip a role needed
-   only once unless nothing else is needed); (b) **coverage gaps** (the
-   first gaps; vary family, age, gender and skin tone); (c) a **variant**
+   only once unless nothing else is needed); (b) **never coverage gaps**
+   (12 Dec 2026: an admin adds those from Admin › Characters › Coverage when
+   they choose; the daily run adds only what real videos needed); (c) a **variant**
    (`variant_of_character`) only when demand shows a Library character
    needs another outfit or look (a new sheet: there is no dress system).
    Each idea: `name` (a first name, or "Officer Reyes"), `roles` (2-4

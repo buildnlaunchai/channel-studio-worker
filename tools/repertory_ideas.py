@@ -67,13 +67,29 @@ FAMILIES = (
     ("media", "Media and tech", ("anchor", "tv", "reporter", "influencer", "creator", "vlogger", "streamer", "gamer", "hacker", "cyber",
                                  "tech", "photographer", "celebrity", "singer")),
     ("crime", "Scams and crime", ("scam", "caller", "call", "thief", "criminal", "burglar", "con", "robber")),
+    # 12 Dec 2026: the map grows (as the Hub's hubRepertoryIdeas.ts)
+    ("sports", "Sports and fitness", ("athlete", "coach", "footballer", "soccer", "basketball", "runner", "boxer", "swimmer", "tennis", "trainer",
+                                      "gym", "cyclist", "referee")),
+    ("arts", "Arts and music", ("musician", "guitarist", "drummer", "pianist", "dancer", "actor", "actress", "painter", "artist", "sculptor",
+                                "designer", "writer", "author", "poet")),
+    ("faith", "Faith and community", ("priest", "imam", "monk", "nun", "rabbi", "pastor", "volunteer", "charity", "community", "mayor",
+                                      "politician")),
+    ("history", "History and costume", ("knight", "king", "queen", "prince", "princess", "pirate", "viking", "samurai", "pharaoh", "cowboy",
+                                        "explorer", "medieval", "ancient", "victorian", "noble")),
+    ("fantasy", "Fantasy and sci-fi", ("wizard", "witch", "fairy", "elf", "dwarf", "superhero", "hero", "villain", "astronaut", "alien", "robot",
+                                       "space", "magic", "vampire")),
+    ("outdoors", "Travel and outdoors", ("tourist", "traveler", "traveller", "hiker", "ranger", "lifeguard", "sailor", "fisherman", "fisher",
+                                         "camper", "climber", "guide", "backpacker")),
 )
 FAMILY_IDS = tuple(f[0] for f in FAMILIES)
 FAMILY_LABEL = {f[0]: f[1] for f in FAMILIES}
 GROWN = ("young adult", "adult", "middle-aged")
 ALLOWED_AGES = {"kids": ("child", "teen"), "school": ("young adult", "adult", "middle-aged", "elder"),
                 "family": ("adult", "middle-aged", "elder"), "office": GROWN, "health": GROWN, "safety": GROWN, "trades": GROWN,
-                "service": GROWN, "media": GROWN, "crime": GROWN}
+                "service": GROWN, "media": GROWN, "crime": GROWN,
+                "sports": ("teen", "young adult", "adult", "middle-aged"), "arts": ("young adult", "adult", "middle-aged", "elder"),
+                "faith": ("adult", "middle-aged", "elder"), "history": ("young adult", "adult", "middle-aged", "elder"),
+                "fantasy": ("child", "young adult", "adult", "elder"), "outdoors": ("young adult", "adult", "middle-aged", "elder")}
 # what a gap idea starts from: (roles, outfit) per family (the person edits them before saving)
 GAP_DEFAULTS = {
     "kids": (("child", "student"), "a bright T-shirt, jeans and sneakers"),
@@ -86,6 +102,12 @@ GAP_DEFAULTS = {
     "service": (("shop owner", "store"), "an apron over a shirt with rolled sleeves, dark trousers, comfortable shoes"),
     "media": (("reporter", "journalist"), "a smart jacket over a shirt, dark trousers, a microphone in hand"),
     "crime": (("scam caller", "call center"), "a wrinkled shirt with a loose tie, dark trousers, a call-center headset"),
+    "sports": (("athlete", "coach"), "a tracksuit jacket over a sports T-shirt, track pants, running shoes, a whistle"),
+    "arts": (("musician", "artist"), "a denim jacket over a band T-shirt, black jeans, boots, a guitar strap over the shoulder"),
+    "faith": (("volunteer", "community"), "a bright volunteer vest over a sweater, comfortable trousers, a clipboard"),
+    "history": (("explorer", "victorian"), "a khaki explorer jacket with many pockets, a pith helmet, tall leather boots"),
+    "fantasy": (("wizard", "magic"), "a long star-patterned robe, a pointed hat, a wooden staff"),
+    "outdoors": (("hiker", "traveler"), "a rain jacket, hiking trousers, a big backpack, hiking boots"),
 }
 FIRST_NAMES = {
     "male": ("Omar", "Luis", "Kenji", "Tunde", "Felix", "Ravi", "Mateo", "Elijah", "Yusuf", "Theo", "Andre", "Sanjay", "Jonah", "Kwame", "Diego",
