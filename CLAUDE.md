@@ -1022,6 +1022,9 @@ bin/hub finish_run run_id=$RUN result="..." episodes_touched='["<id>"]'
 - `tasks/repertory-public-check.md`, `tasks/repertory-copy-files.md` — 084 (12 Dec 2026): Claude checks a Make public
   request for the admin (`repertory_public_check <id>`), and copies an approved shared character's files into its own
   folder (`repertory_copy_files <id>`, `tools/repertory_files.py copy`).
+- `tasks/perf-checkup.md` — 097 (13 Dec 2026): a `perf <id>` job: Performance (the connected YouTube channels'
+  numbers): a checkup, a person's ask, more ideas or all channels compared (`tools/perf_checkup.py facts | check`).
+  What it proposes waits for the person; nothing changes a Guide until they press Apply.
 - `tasks/studio-sample.md` — Try a sample (contracts 23 and 24): a ~30 s test
   clip of one Guide version, made like a reference video's sample stop;
   `tools/progress.py sample` reports its steps and stops on Cancel.

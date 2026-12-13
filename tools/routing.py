@@ -29,6 +29,7 @@ ROUTES = {
     "character_move": "tasks/character-move.md",  # 083 (12 Dec 2026): "Tell Claude how it moves" on a built character
     "repertory_public_check": "tasks/repertory-public-check.md",  # 084: Claude checks a Make public request
     "repertory_copy_files": "tasks/repertory-copy-files.md",  # 084: an approved shared copy gets its own files
+    "perf": "tasks/perf-checkup.md",  # 097 (13 Dec 2026): Performance: a checkup, an ask, ideas or all channels compared
 }
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RX = re.compile(rf"\A({'|'.join(ROUTES)}) ({UUID})\Z", re.I)

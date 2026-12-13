@@ -77,6 +77,8 @@ TOOLS = {
     "repertory_describe_save": "idea_id result={name, roles, tags, description, look}  or  error=...   (081: what Claude wrote for that character; tasks/repertory-describe.md)",
     "character_move_get": "move_id   (083: a person's words about how a built character moves, the character (its manifest_url), the test before; tasks/character-move.md)",
     "character_move_save": "move_id moves=@moves.json note=...  or  error=...   (083: Claude's free pose moves, checked by tools/character_move.py check)",
+    "perf_get": "job_id   (097: a Performance run: the channel's YouTube numbers (read again first), its Guide rules and lessons, what was proposed; tasks/perf-checkup.md)",
+    "perf_save": "@save.json {job_id, report, suggestions}  or  job_id error=...   (097: tools/perf_checkup.py check writes it)",
     "repertory_public_check_get": "character_id   (084: a Make public request to check: the character, its sheet, the shared library; tasks/repertory-public-check.md)",
     "repertory_public_check_save": "character_id verdict=ok|concerns notes='[\"…\"]'   (084: Claude's check, for the admin)",
     "repertory_files_get": "character_id   (084: a shared copy's files to copy into its own folder; tasks/repertory-copy-files.md)",
@@ -251,6 +253,7 @@ WRITE_TOOLS = {
     # 081 (repertory_describe_get is a read)
     "repertory_describe_save",
     "character_move_save",
+    "perf_save",
     "repertory_public_check_save",
     "repertory_files_save",
     # 052 (character_style_progress is safe to repeat; character_style_get is a read)
