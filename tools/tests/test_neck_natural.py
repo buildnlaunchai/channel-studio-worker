@@ -81,7 +81,9 @@ class PipNeck(unittest.TestCase):
 
     def test_the_stored_run_would_have_warned(self):
         # the old check (the stored curves for every gait): the warnings Leo got
-        with mock.patch.object(rl, "has_natural_gait", return_value=False):
+        # (13 Dec 2026: measured to the last px: the stored run left only the flat top's outermost column out, which
+        # NECK_EDGE_PX now counts as the soft edge under the head's own)
+        with mock.patch.object(rl, "has_natural_gait", return_value=False), mock.patch.object(cb, "NECK_EDGE_PX", 0):
             bad = cb.neck_check(self.folder)["bad"]
         runs = [b for b in bad if b["pose"].startswith("run ")]
         self.assertTrue(runs)

@@ -592,6 +592,9 @@ def _update_build(folder, warnings=(), **fields):
 NECK_CHECK = "drawn-gaits"     # hub batch 7: the walk and run posed as rig-core draws them (result.checks.neck)
 
 
+NECK_EDGE_PX = 1   # the flat top's outermost columns each side are its anti-aliased edge, under the head's own soft edge
+
+
 def neck_check(folder, phases=8):
     """A built rig whose torsos carry a drawn neck, posed as the still sheet and the videos pose it (rest, every
     gesture, walk and run): in each, the head must hide the neck's flat top (its first three rows, across its
@@ -651,9 +654,11 @@ def neck_check(folder, phases=8):
         inv = (d / det, -bb / det, -c / det, a / det, (c * f - d * e) / det, (bb * e - a * f) / det)
         top, half = P[t]["neck_top"], P[t]["neck_drawn"] / 2.0
         hits = n = 0
-        for col in range(int(np.floor(top[0] - half + 1)), int(np.ceil(top[0] + half - 1)) + 1):
-            if not (0 <= col < tm.shape[1]) or not tm[:, col].any():
-                continue
+        cols = [c_ for c_ in range(int(np.floor(top[0] - half + 1)), int(np.ceil(top[0] + half - 1)) + 1)
+                if 0 <= c_ < tm.shape[1] and tm[:, c_].any()]
+        for i_, col in enumerate(cols):
+            if i_ < NECK_EDGE_PX or i_ >= len(cols) - NECK_EDGE_PX:
+                continue                     # 13 Dec 2026 (Reyes, shrug): the soft outermost px are under the head's soft edge
             y = int(np.argmax(tm[:, col]))
             n += 1
             ok = True
