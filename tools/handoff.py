@@ -270,7 +270,13 @@ def craft_gate(build):
             probs.append(f"scan: the frame is empty {st.get('start_s')}-{st.get('end_s')} s"
                          + (f" (shots {', '.join(st.get('shots') or [])})" if st.get("shots") else "")
                          + ": put the shot's subject on screen from its first frame to its last")
+        # 13 Dec 2026: a person slid across the floor with their feet still (Horror sample 4)
+        for st in scan.get("slides") or []:
+            probs.append(f"scan: {st.get('who')} slides {st.get('by')} body heights with no walk {st.get('start_s')}-{st.get('end_s')} s"
+                         + (f" (shots {', '.join(st.get('shots') or [])})" if st.get("shots") else "")
+                         + ": move them with walk_to / run_to (or a pose or puppet move with x), never by moving the SpaceItem or div around them")
         summary["scan"] = "skipped" if scan.get("skipped") else len(scan.get("empty") or [])
+        summary["slides"] = len(scan.get("slides") or [])
     return {"ok": not probs, "problems": probs, "summary": summary}
 
 

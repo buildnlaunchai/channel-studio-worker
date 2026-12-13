@@ -136,7 +136,7 @@ export const DepthSpace: React.FC<DepthSpaceProps> = ({ sky, move, moves, keys, 
                     intersects every standing card (missing rectangles); nothing ever goes under the floor. */}
                 {(['ground', 'main'] as const).map((pass) => (
                     <Ctx.Provider key={pass} value={{ ...st, pass }}>
-                        <div style={{
+                        <div data-camera="space" style={{
                             position: 'absolute', inset: 0, transformStyle: 'preserve-3d',
                             transformOrigin: `50% ${horizonY}px 0px`, transform: worldTransform(cam),
                         }}>
@@ -155,7 +155,7 @@ const SkyAtInfinity: React.FC<{ cam: SpaceCam; st: SpaceState; children: React.R
     const k = cam.P / st.P0;
     const b = Math.round(st.width * 0.6);
     return (
-        <div style={{ position: 'absolute', left: -b, top: -b, width: st.width + 2 * b, height: st.height + 2 * b,
+        <div data-camera="sky" style={{ position: 'absolute', left: -b, top: -b, width: st.width + 2 * b, height: st.height + 2 * b,
             transformOrigin: `${st.width / 2 + b}px ${st.horizonY + b}px`, transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) rotate(${cam.roll.toFixed(3)}deg) scale(${k.toFixed(5)})` }}>
             <div style={{ position: 'absolute', left: b, top: b, width: st.width, height: st.height, overflow: 'visible' }}>{children}</div>
         </div>

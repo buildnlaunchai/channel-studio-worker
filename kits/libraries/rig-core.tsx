@@ -2649,6 +2649,15 @@ export const rigFrameState = (m: RigManifest, opts: {
     // 12 Dec 2026: props fixed to a bone by a pose (attach): placed on the bone as the pose left it
     if (pup && pup.attach && pup.attach.length && (pup.weight ?? 1) > 0.5 && rig.views[view]) {
         const vbA = rig.views[view];
+        // 13 Dec 2026: a hand that has a prop fixed to it closes on it (its grip hand, else its fist), unless the
+        // pose names that hand's state itself
+        for (const a of pup.attach) {
+            if (!a.bone.startsWith('hand') || (pup.states && pup.states[a.bone])) continue;
+            const bd = vbA.bones.find((b) => b.id === a.bone);
+            const sl = bd && bd.slot ? rig.slots[bd.slot] : undefined;
+            if (sl && sl.states.includes('grip')) states[a.bone] = 'grip';
+            else if (sl && sl.states.includes('fist')) states[a.bone] = 'fist';
+        }
         const PA = rigPose(rig, view, { angles, states, mirror, grow, offset: [dx, vbA.shift + dy] });
         const fam = m.families[Object.keys(m.families)[0]];
         for (const a of pup.attach) {
@@ -2662,9 +2671,12 @@ export const rigFrameState = (m: RigManifest, opts: {
             const own = rig.props && rig.props[a.prop];
             const size: Pt = a.size || (opts.propSize && opts.propSize(a.prop))
                 || (own ? [own.size[0] / fam.view[3], own.size[1] / fam.view[3]] : [0.12, 0.12]);
-            const grip: Pt = a.grip || (opts.propGrip && opts.propGrip(a.prop)) || (own && own.grip) || [0.5, 0.5];
-            held.push({ prop: a.prop, at, angle, opacity: 1, under: a.behind ? [a.bone] : [], size, grip,
-                ...(a.behind ? {} : { after: a.bone }), released: false });
+            const grip: Pt = a.grip || (opts.propGrip && opts.propGrip(a.prop)) || (own && own.grip) || (inHand0(a.bone) ? [ONE_HAND_GRIP_X, 0.55] : [0.5, 0.5]);
+            // 13 Dec 2026: a prop fixed to a HAND sits in it, the fingers in front (drawn just under the hand); a
+            // prop on another bone (a hat, a sword on the back) is drawn over it unless `behind`
+            const inHand = a.bone.startsWith('hand');
+            held.push({ prop: a.prop, at, angle, opacity: 1, under: a.behind || inHand ? [a.bone] : [], size, grip,
+                ...(a.behind || inHand ? {} : { after: a.bone }), released: false });
         }
     }
     // the face: the expression's eyes, brows and mouth; a blink; the mouth while speaking
@@ -2799,6 +2811,9 @@ export const holdKindFor = (kind: HoldKind, prop: PropKind): HoldKind => {
 export const FORESHORTEN = 0.4;
 /** Facing us, the forearm of a hand holding a phone up to look at it is drawn this much shorter (it points at us). */
 export const FORESHORTEN_LOOK = 0.5;
+/** 13 Dec 2026: where a hand holds a prop that names no grip (0-1 across it): near its edge, so most of it shows. */
+export const ONE_HAND_GRIP_X = 0.22;
+const inHand0 = (bone: string): boolean => bone.startsWith('hand');
 const PHONE_KINDS = new Set<HoldKind>(['phone_ear', 'phone_dial', 'phone_look', 'phone_handset']);
 const AT_HEAD = new Set<HoldKind>(['phone_ear', 'phone_handset']);
 /** Where a held prop is this frame (rig units), its turn (degrees), how visible (0-1) and which bones it is drawn under. */
@@ -3127,7 +3142,9 @@ export const holdPose = (rig: CutoutRig, view: string, angles: Record<string, nu
         const sl = handSlot(h);
         if (!sl || kind === 'none' || kind === 'put_down') return null;
         if (sl.states.includes('grip')) return 'grip';
-        return PHONE_KINDS.has(kind) && sl.states.includes('fist') ? 'fist' : null;
+        // 13 Dec 2026: a cup, a torch, a book held in one hand closes the hand too (an open palm under a cup read as
+        // the cup floating over the hand); only a carried box keeps the hands open, flat under it
+        return (PHONE_KINDS.has(kind) || kind === 'hold' || kind === 'take_out') && sl.states.includes('fist') ? 'fist' : null;
     };
     const handStates: Record<string, string> = {};
     const u = Math.min(1, Math.max(0, (hold.frame + 1) / Math.max(1, hold.len)));
@@ -3312,8 +3329,13 @@ export const holdPose = (rig: CutoutRig, view: string, angles: Record<string, nu
         }
         placements.push({
             prop, at, angle, opacity, size: size(prop),
-            grip: two ? [0.5, 0.5] : hold.kind === 'put_down' ? [0.5, 1] : (opts.propGrip && opts.propGrip(prop)) || [0.5, 0.6], under: two ? frontHands.slice() : [],
-            after: two ? undefined : after(hand), released: hold.kind === 'put_down' && u >= PUT_RELEASE,
+            // 13 Dec 2026: with no grip of its own, a prop in one hand is held near its edge (a mug by its side, a torch
+            // by its end), so the fist covers a part of it and the rest shows, never the fist over its middle
+            grip: two ? [0.5, 0.5] : hold.kind === 'put_down' ? [0.5, 1] : (opts.propGrip && opts.propGrip(prop)) || [ONE_HAND_GRIP_X, 0.55],
+            // 13 Dec 2026 (Horror sample 4: the dad's tea cup sat on top of his hand): one hand holds a prop with its
+            // fingers in FRONT of it: the prop is drawn just under the hand (over the forearm), so the hand wraps it
+            under: two ? frontHands.slice() : [after(hand)],
+            after: undefined, released: hold.kind === 'put_down' && u >= PUT_RELEASE,
         });
     }
     const other0 = active ? hold.other : prev.other;
@@ -4413,9 +4435,12 @@ export const RigActor = (props: RigActorProps): React.ReactElement | null => {
             </svg>
         );
     }
+    // 13 Dec 2026: data-moving says this frame's travel is the body's own (a walk or run, or a pose or puppet move that
+    // carries it); LibraryRig's trace reports it, so a person slid across the floor by the video's code is caught
     const body = (
         <div style={{ position: 'absolute', left: st.x - w / 2, top: floorY - go, width: w, height, transform, transformOrigin: `${w / 2}px ${go}px`, ...style }}
-            data-gait={st.gait || undefined} data-action={st.action || undefined}>
+            data-gait={st.gait || undefined} data-action={st.action || undefined} data-rig-actor=""
+            data-moving={st.gait ? 'gait' : st.puppet ? 'puppet' : undefined}>
             {shot && shot.back && layer && layer(shot.back, 'puppet-back')}
             <RigFigure {...fig} fps={fps} height={height} flip={st.face !== native} puppet={shot ? shot.puppet : fig.puppet}
                 timeline={stepped ? timeline : poseTimelineOf(plan, fig.parts, timeline)}

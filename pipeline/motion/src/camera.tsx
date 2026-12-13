@@ -108,7 +108,7 @@ export const Camera: React.FC<{
 export const Layer: React.FC<{ depth?: number; blur?: number; children: React.ReactNode; style?: React.CSSProperties }> = ({ depth = 1, blur = 0, children, style }) => {
     const c = useCamera();
     return (
-        <div style={{ position: 'absolute', left: 0, top: 0, width: c.w, height: c.h, transformOrigin: '0 0', transform: layerTransform(c, depth), filter: blur ? `blur(${blur}px)` : undefined, ...style }}>
+        <div data-camera="layer" style={{ position: 'absolute', left: 0, top: 0, width: c.w, height: c.h, transformOrigin: '0 0', transform: layerTransform(c, depth), filter: blur ? `blur(${blur}px)` : undefined, ...style }}>
             {children}
         </div>
     );

@@ -13,8 +13,8 @@
 // Character, drawn in code from its Look (look-figure.ts; the spec comes
 // from characters.json → figures). The same rig-core draws it, so it
 // blinks, talks, sways, changes pose and moves like a library character.
-import React, { useId } from 'react';
-import { Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import React, { useId, useLayoutEffect, useRef } from 'react';
+import { getRemotionEnvironment, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { LIBRARIES, LIBRARY_FILES } from './libraries.generated';
 import { RigActor, RigError, RigFigure, type AssetUrl, type ImgLike, type RigActorProps, type RigFigureProps, type RigManifest } from './rig-core';
 import { figureManifest, type FigureSpec } from './look-figure';
@@ -59,20 +59,59 @@ export const libraryAsset = (id: string): AssetUrl => (file: string) => {
     return url;
 };
 
+
+// 13 Dec 2026 (Horror sample 4: a girl slid across the corn field with her feet still): while Remotion renders, every
+// character reports where it stands in its WORLD (the stage, a SpaceItem, a layer: everything up to the camera, which
+// is left out) and whether its own body is moving it this frame (a walk, a run, a pose or puppet move). A "[ytch-rig]"
+// console line; tools/stills_review.py scan collects them and calls a person who travels with no walk a slide.
+// It only reads the page; any error inside it is swallowed.
+const STOP = '[data-camera],[data-plane]';
+const px = (v: string): number => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+export const rigWorldPos = (el: HTMLElement): { x: number; y: number; h: number } => {
+    let x = 0, y = 0;
+    for (let e: HTMLElement | null = el; e && e !== document.body && !e.matches(STOP); e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        if (cs.position === 'absolute' || cs.position === 'relative') { x += px(cs.left); y += px(cs.top); }
+        if (cs.transform && cs.transform !== 'none') {
+            try { const m = new DOMMatrix(cs.transform); x += m.m41; y += m.m42; } catch { /* not a matrix */ }
+        }
+    }
+    return { x, y, h: el.offsetHeight || 0 };
+};
+const rendering = (): boolean => { try { return getRemotionEnvironment().isRendering; } catch { return false; } };
+const RigTrace: React.FC<{ who: string; uid: string; frame: number }> = ({ who, uid, frame }) => {
+    const ref = useRef<HTMLSpanElement>(null);
+    useLayoutEffect(() => {
+        try {
+            if (!rendering() || !ref.current) return;
+            const el = ref.current.previousElementSibling as HTMLElement | null;
+            if (!el || !el.matches('[data-rig-actor],[data-view]')) return;      // not shown this frame
+            const p = rigWorldPos(el);
+            const r = el.getBoundingClientRect();
+            const mv = el.getAttribute('data-moving') || '';
+            console.warn('[ytch-rig] ' + JSON.stringify({ who, uid, frame, shown: r.width > 1 && r.height > 1,
+                x: Math.round(p.x), y: Math.round(p.y), h: Math.round(p.h), moving: mv || null }));
+        } catch { /* the trace never breaks a render */ }
+    });
+    return <span ref={ref} data-rig-trace="" style={{ display: 'none' }} />;
+};
+const traced = (node: React.ReactElement | null, who: string, uid: string, frame: number): React.ReactElement =>
+    <>{node}<RigTrace who={who} uid={uid} frame={frame} /></>;
+
 const RemotionImg: ImgLike = ({ src, alt, style }) => <Img src={src} alt={alt} style={style} />;
 
 export const LibraryRig: React.FC<LibraryRigProps> = ({ library, ...rest }) => {
     const frame = useCurrentFrame();
     const { fps } = useVideoConfig();
     const uid = useId();
-    return <RigFigure manifest={getLibrary(library)} frame={frame} uid={uid} fps={fps} assetUrl={libraryAsset(library)} Img={RemotionImg} {...rest} />;
+    return traced(<RigFigure manifest={getLibrary(library)} frame={frame} uid={uid} fps={fps} assetUrl={libraryAsset(library)} Img={RemotionImg} {...rest} />, library, uid, frame);
 };
 
 export const LibraryActor: React.FC<LibraryActorProps> = ({ library, ...rest }) => {
     const frame = useCurrentFrame();
     const { fps } = useVideoConfig();
     const uid = useId();
-    return <RigActor manifest={getLibrary(library)} frame={frame} uid={uid} fps={fps} assetUrl={libraryAsset(library)} Img={RemotionImg} {...rest} />;
+    return traced(<RigActor manifest={getLibrary(library)} frame={frame} uid={uid} fps={fps} assetUrl={libraryAsset(library)} Img={RemotionImg} {...rest} />, library, uid, frame);
 };
 
 export type FigureRigProps = Omit<RigFigureProps, 'manifest' | 'frame' | 'uid'> & {
@@ -85,12 +124,12 @@ export const FigureRig: React.FC<FigureRigProps> = ({ spec, ...rest }) => {
     const frame = useCurrentFrame();
     const { fps } = useVideoConfig();
     const uid = useId();
-    return <RigFigure manifest={figureManifest(spec)} frame={frame} uid={uid} fps={fps} {...rest} />;
+    return traced(<RigFigure manifest={figureManifest(spec)} frame={frame} uid={uid} fps={fps} {...rest} />, 'figure', uid, frame);
 };
 
 export const FigureActor: React.FC<FigureActorProps> = ({ spec, ...rest }) => {
     const frame = useCurrentFrame();
     const { fps } = useVideoConfig();
     const uid = useId();
-    return <RigActor manifest={figureManifest(spec)} frame={frame} uid={uid} fps={fps} {...rest} />;
+    return traced(<RigActor manifest={figureManifest(spec)} frame={frame} uid={uid} fps={fps} {...rest} />, 'figure', uid, frame);
 };

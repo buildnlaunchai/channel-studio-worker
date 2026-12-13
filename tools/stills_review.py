@@ -26,6 +26,9 @@ scan    — 6 Dec 2026 (the Bezos video failed QC on six empty stretches its one
           copies it to build/scan.json when --build is given. Exit 1 = empty stretches: fix those shots (the subject
           on screen from the shot's first frame to its last), scan again. When the scan cannot run here it writes
           {ok: true, skipped: "<why>"} and exits 0: QC still checks the render.
+          13 Dec 2026: every character also reports where it stands in its world ("[ytch-rig]", LibraryRig's trace);
+          a person who moves more than a tenth of their height in one step with no walk, run, pose or puppet move
+          carrying them SLIDES (scan.json `slides`; exit 1): move them with their own body, never the box around them.
 compare — two folders of stills of the same frames side by side, labelled (before/after proofs).
 """
 import argparse
@@ -127,7 +130,8 @@ try {
     if (f > last) continue;
     const output = `${job.out}/scan-${String(f).padStart(6, '0')}.jpeg`;
     await renderStill({composition, serveUrl: job.site, output, frame: f, inputProps: job.props, scale: job.scale,
-                       imageFormat: 'jpeg', jpegQuality: 70, puppeteerInstance: browser});
+                       imageFormat: 'jpeg', jpegQuality: 70, puppeteerInstance: browser,
+                       onBrowserLog: (l) => { const t = String((l && l.text) || ''); if (t.includes('[ytch-rig] ')) console.log(t.slice(t.indexOf('[ytch-rig] '))); }});
     console.log(`[ytch-scan] ${f}`);
   }
 } finally {
@@ -159,15 +163,75 @@ def shots_at(t, recipe=None, plan=None):
     return out
 
 
-def scan_result(shares, fps, every, recipe=None, plan=None):
-    """shares: {frame: content share} -> the scan report (empty stretches with their shots)."""
+RIG_MARK = "[ytch-rig] "
+SLIDE_BODY = 0.1          # a person whose feet move this much of their height in one scan step with no walk slides
+SLIDE_GAP_S = 0.6         # only steps this close in time are compared (the same shot)
+
+
+def rig_trace(output):
+    """The characters' trace lines in a scan's output -> [{who, uid, frame, x, y, h, shown, moving}] (13 Dec 2026)."""
+    out = []
+    for line in (output or "").splitlines():
+        i = line.find(RIG_MARK)
+        if i < 0:
+            continue
+        try:
+            d = json.loads(line[i + len(RIG_MARK):].strip())
+        except ValueError:
+            continue
+        if isinstance(d, dict) and "uid" in d and "frame" in d:
+            out.append(d)
+    return out
+
+
+def slides(trace, fps=30):
+    """A person who travels across their world with no walk, run, pose or puppet move carrying them: the video's code
+    moved the figure (a SpaceItem's x, a div's left) and its feet stood still. -> [{who, start_s, end_s, by}] where
+    `by` is how far it slid, in body heights (13 Dec 2026, Horror sample 4)."""
+    by_uid = {}
+    for d in trace:
+        if d.get("shown") and (d.get("h") or 0) > 0:
+            by_uid.setdefault((d.get("uid"), d.get("who")), {})[int(d["frame"])] = d
+    found = []
+    for (uid, who), frames in by_uid.items():
+        fs = sorted(frames)
+        cur = None
+        for a, b in zip(fs, fs[1:]):
+            A, B = frames[a], frames[b]
+            h = max(A["h"], B["h"])
+            slid = (b - a) <= SLIDE_GAP_S * fps and not A.get("moving") and not B.get("moving") \
+                and abs(B["x"] - A["x"]) > SLIDE_BODY * h
+            if slid:
+                d = abs(B["x"] - A["x"]) / h
+                if cur and cur["_end"] == a:
+                    cur["_end"], cur["by"] = b, cur["by"] + d
+                else:
+                    cur = {"who": who, "_start": a, "_end": b, "by": d}
+                    found.append(cur)
+            else:
+                cur = None
+    return [{"who": c["who"], "start_s": round(c["_start"] / fps, 2), "end_s": round(c["_end"] / fps, 2),
+             "by": round(c["by"], 2)} for c in found]
+
+
+def scan_result(shares, fps, every, recipe=None, plan=None, trace=None):
+    """shares: {frame: content share} -> the scan report (empty stretches with their shots; 13 Dec 2026: people who
+    slide across the floor with no walk)."""
     import frame_check
     frames = sorted(shares)
     empty = [shares[f] < frame_check.EMPTY_SHARE for f in frames]
     found = frame_check.stretches(empty, 1.0 / every)
     for st in found:
         st["shots"] = sorted(set(shots_at(st["start_s"], recipe, plan) + shots_at(st["end_s"] - 0.01, recipe, plan)))
-    rep = {"ok": not found, "every_s": every, "frames": len(frames), "empty": found}
+    slid = slides(trace or [], fps)
+    for st in slid:
+        st["shots"] = sorted(set(shots_at(st["start_s"], recipe, plan) + shots_at(st["end_s"] - 0.01, recipe, plan)))
+    rep = {"ok": not found and not slid, "every_s": every, "frames": len(frames), "empty": found, "slides": slid}
+    if slid:
+        rep["do_slides"] = ("a person moves across the floor with their feet still: move them only with their own body "
+                            "(motion walk_to / run_to, or a pose or puppet move with x), never by animating the "
+                            "SpaceItem's x or a div's left around them; a camera you wrote yourself goes on a div "
+                            "with data-camera; then scan again")
     if found:
         rep["do"] = ("put each shot's subject (its people, chart, document, map or object) on screen from the shot's first "
                      "frame to its last: no entrance that starts late, no exit that leaves early, no gap between beats; "
@@ -176,20 +240,22 @@ def scan_result(shares, fps, every, recipe=None, plan=None):
 
 
 def scan(project, composition, out, every=0.5, entry=None, props=None, recipe=None, plan=None, fps=30,
-         duration_s=None, scale=0.25, run=subprocess.run, log=print):
+         duration_s=None, scale=0.25, run=subprocess.run, log=print, frames=None):
     """-> the scan report. Never raises for a scan that cannot run: {ok: True, skipped: why} (QC still checks)."""
     import frame_check
     os.makedirs(out, exist_ok=True)
     entry = entry or next((e for e in ("src/index.ts", "src/index.tsx", "src/index.js") if os.path.exists(os.path.join(project, e))), None)
     if not entry:
         return {"ok": True, "skipped": f"no Remotion entry point in {project}"}
+    if frames is not None:
+        duration_s = duration_s or (max(frames) + 1) / fps
     if not duration_s:
         ends = [float(x.get("end_s") or 0) for x in ((recipe or {}).get("shots") or [])]
         ends += [float(x.get("end_s") or 0) for x in (((plan or {}).get("plan", plan) or {}).get("scenes") or [])]
         duration_s = max(ends) if ends else 0
     if duration_s <= 0:
         return {"ok": True, "skipped": "the video's length is unknown (pass --recipe, --plan or --duration)"}
-    frames = scan_frames(int(round(duration_s * fps)), fps, every)
+    frames = list(frames) if frames is not None else scan_frames(int(round(duration_s * fps)), fps, every)
     tmp = tempfile.mkdtemp(prefix="ytch-scan-")
     script = os.path.join(project, ".ytch-scan.mjs")
     try:
@@ -214,8 +280,9 @@ def scan(project, composition, out, every=0.5, entry=None, props=None, recipe=No
                     continue
         if r.returncode != 0 and len(shares) < len(frames) * 0.9:
             return {"ok": True, "skipped": "the scan could not render: " + (r.stderr or r.stdout or "")[-300:]}
-        rep = scan_result(shares, fps, every, recipe, plan)
-        log(f"scan: {len(shares)} frames, {len(rep['empty'])} empty stretch(es)")
+        trace = rig_trace(r.stdout or "")
+        rep = scan_result(shares, fps, every, recipe, plan, trace=trace)
+        log(f"scan: {len(shares)} frames, {len(rep['empty'])} empty stretch(es), {len(rep['slides'])} slide(s)")
         return rep
     finally:
         for p in (script,):

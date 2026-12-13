@@ -534,6 +534,44 @@ class Runner:
                 "next": "Open the sheet and every still, write the notes, fix the project"
                         + (f", then review --pass {pass_no + 1}." if pass_no < BEST_PASSES else ", then render.")}
 
+    PEOPLE_RE = re.compile(r"<(LibraryActor|LibraryRig|FigureActor|FigureRig)\b|castActor\(")
+
+    def _people_motion(self, project, lo, hi):
+        """13 Dec 2026 (Horror sample 4: a girl slid across a field with her feet still): before the render, a small
+        frame every 0.5 s of the window, the characters' own trace read (LibraryRig), and a person who travels with no
+        walk, run, pose or puppet move carrying them stops the render (exit 4, with the times). Only when the project
+        draws rig characters; a scan that cannot run here never stops the sample."""
+        src = os.path.join(project, "src")
+        uses = False
+        for root, _dirs, files in os.walk(src):
+            for f in files:
+                if f.endswith((".tsx", ".ts")):
+                    try:
+                        with open(os.path.join(root, f), encoding="utf-8") as fh:
+                            if self.PEOPLE_RE.search(fh.read()):
+                                uses = True
+                                break
+                    except OSError:
+                        continue
+            if uses:
+                break
+        if not uses:
+            return None
+        import stills_review
+        self.progress("building", part=0.9, detail="Checking how the people move")
+        rep = stills_review.scan(project, "Sample", self.path("review", "motion"), every=0.5, run=self.run_fn, log=self.log,
+                                 frames=list(range(lo, hi + 1, 15)), scale=0.2)
+        with open(self.path("review", "motion", "motion.json"), "w") as fh:
+            json.dump(rep, fh, indent=1)
+        sl = rep.get("slides") or []
+        if sl:
+            where = "; ".join(f"{x['who']} {x['start_s'] - lo / 30:.1f}-{x['end_s'] - lo / 30:.1f} s of the sample" for x in sl[:6])
+            raise Exit(NEEDS, f"A person slides across the floor with their feet still ({where}): move them with their own "
+                              "body (motion walk_to / run_to, or a pose or puppet move with x), never by animating the "
+                              "SpaceItem's x or a div's left around them; a camera you wrote yourself goes on a div with "
+                              "data-camera. Then render again.")
+        return rep
+
     # ---- assets (9 Dec 2026, art first)
     def assets(self, project, pass_no=1):
         """Render the project's `Assets` composition (one frame per main subject, drawn big on its backdrop; the list in
@@ -680,6 +718,7 @@ class Runner:
                 self.log("Shot check (advice, not a gate):\n" + (getattr(chk, "stdout", "") or "")[-1500:])
         self._depth(project, st)
         lo, hi = self.window()
+        self._people_motion(project, lo, hi)
         self.progress("rendering")
         cmd = py("render_job.py", "bundle", "--project", project, "--composition", "Sample", "--frames", f"{lo}-{hi}",
                  "--quality", st["quality"], "--out", self.path("bundle.tgz"), "--json", self.path("render.json"),

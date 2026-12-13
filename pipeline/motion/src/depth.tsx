@@ -101,7 +101,7 @@ export const DepthStage: React.FC<{
                         </defs>
                     </svg>
                 ) : null}
-                <AbsoluteFill style={{ transform: stageT, transformOrigin: `${plan.focus.x * 100}% ${plan.focus.y * 100}%`, transformStyle: tilt ? 'preserve-3d' : undefined }}>
+                <AbsoluteFill data-camera="stage" style={{ transform: stageT, transformOrigin: `${plan.focus.x * 100}% ${plan.focus.y * 100}%`, transformStyle: tilt ? 'preserve-3d' : undefined }}>
                     {children}
                 </AbsoluteFill>
             </AbsoluteFill>

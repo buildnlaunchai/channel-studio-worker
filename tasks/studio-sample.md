@@ -239,6 +239,24 @@ python3 tools/sample_run.py sound $SAMPLE --music-mood "<the Style's Sound in tw
 4. **Build the shots** from those pieces in `src/this-video/`. Composition
    `Sample`, 1920×1080 (1080×1920 when the Guide says vertical), everything
    driven by the frame number, never more than 3 flashes in a second.
+   **People move with their own bodies** (13 Dec 2026, Horror sample 4: a girl
+   slid across a field with her feet still, a dad's tea cup sat on top of his
+   hand):
+   - A person who goes somewhere WALKS or RUNS there: `motion` `walk_to` /
+     `run_to` (or `enter` / `exit`), or a `pose` / `puppet` move with `x` for
+     riding, swimming, crawling. Never move a character by animating the
+     `SpaceItem`'s `x`, a div's `left` or a `transform` around it: `render`
+     scans the window first and stops (exit 4, with the times) when a person
+     travels with no walk. A camera move you wrote yourself goes on a div with
+     `data-camera` so it is not taken for a slide.
+   - Something in a hand is HELD: a `hold` move (`hold` / `carry` /
+     `take_out` / `put_down` / the phone kinds) or a pose's `attach` on
+     `hand_r` / `hand_l`, with the prop in `heldProps`. The hand closes on it
+     and is drawn in front of it; never draw the cup, torch or book in the
+     scene over the hand.
+   - Every shot over 3 s where a person is on screen: their body does
+     something (a gesture on the stressed word, a turn to the other person, a
+     step, a sip, a look away), not one pointing arm held for seconds.
 5. **Look, then fix:**
 
    ```bash

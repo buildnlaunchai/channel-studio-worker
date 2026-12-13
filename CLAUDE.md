@@ -113,6 +113,11 @@ the character's style (only g, path, circle, ellipse, rect, polygon, polyline, l
 rig-core `safeSvg` drops anything else), `back` behind the body, `front` over it, its parts moving on their own keys
 (a horse's legs gallop with `loop_s`), and it travels with the character. Use it in the move tester always, and in a
 video when the prop belongs to the person (their horse, bike, boat); the scene's own set still draws the place.
+**No slides (13 Dec 2026):** a person goes somewhere only with their own body (walk_to, run_to, enter, exit, or a
+pose / puppet move with `x`), never by animating the `SpaceItem`'s x or a div around them: every LibraryRig reports
+where it stands while rendering, and `tools/stills_review.py scan` (and a sample's `render`) refuses a person who
+travels with no walk (`slides`). A camera you write yourself goes on a div with `data-camera`. A prop in a hand is a
+`hold` move or an `attach` on the hand: the hand closes on it and is drawn in front of it.
 `tools/characters.py people` checks the keys; then LOOK at the stills of every posed shot
 (`tools/stills_review.py`) and fix a broken body, a floating foot, a hand through a prop, before the render. A
 person drawn in code moves just as freely. This applies to full videos, reference videos and Studio samples.
