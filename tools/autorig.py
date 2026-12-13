@@ -185,6 +185,8 @@ NECK_STUB_MIN = 0.10     # a head whose chin is this share of its height above i
 NECK_STUB_KEEP = 0.10    # of which this share of its height still counts as the head (a short stretch of neck shows)
 NECK_OVERLAP_MIN = 0.04  # a drawn neck: the chin always goes at least this share of the head's height below its flat top
 NECK_COVER_MIN = 0.98    # and the head covers at least this share of the flat top's width (none of it ever shows)
+NECK_SPARE_LOWER = 0.03  # ... when at most this share of the head's height lower is enough
+NECK_SPARE = 3          # px each side of the flat top the head covers too (a turned head must still hide it)
 NECK_LOWER_MAX = 0.35    # the guard lowers the head at most this share of its height to cover the flat top
 
 
@@ -704,6 +706,7 @@ def drop_eye_skin(pieces):
     return out, done
 
 
+EYE_BROW_THICK = 1.3     # and the stroke at least this many times the lid line's thickness
 EYE_BROW_OVER = 0.5      # a stroke over at least this share of the white of the eye's columns is a brow drawn on it
 EYE_SPECK = 0.004        # bits of the oval's soft edge left over (under this share of the piece) are taken off
 
@@ -771,16 +774,17 @@ def clear_grip_hole(pieces):
 
 def drop_browed_eyes(pieces, cut):
     """13 Dec 2026 (Dr. Fatima, Gemini): the angry and sad eyes came with a brow drawn over them (the face then showed
-    two brows). On a sheet whose eyes were on skin ovals (`cut`, from drop_eye_skin), such an eye is left out and
-    face_extras makes it from the half-closed eye, as for a sheet that never drew it. -> (pieces, [left out])."""
+    two brows; Officer Reyes' angry eye too, on a sheet with no ovals). Such an eye is left out and face_extras makes it
+    from the half-closed eye, as for a sheet that never drew it (`cut`: the eyes that were on ovals). -> (pieces, [left out])."""
     out = dict(pieces)
-    gone = [p for p in ("eye-sad", "eye-angry") if p in cut and p in out and "eye-half" in out and brow_on_eye(out[p])]
+    # on a sheet of eyes on ovals (Gemini's style) any stroke over the eye is a brow; elsewhere only a thick one
+    gone = [p for p in ("eye-sad", "eye-angry") if p in out and "eye-half" in out and brow_on_eye(out[p], p not in cut)]
     for p in gone:
         out.pop(p)
     return out, gone
 
 
-def brow_on_eye(rgba):
+def brow_on_eye(rgba, thick=True):
     """Is a brow drawn over this eye? (Gemini, Dr. Fatima's angry and sad eyes.) Column by column, above the white of
     the eye: a stroke with a gap under it, before the lid line. A brow spans much of the eye's width; lashes do not."""
     a = _flat(rgba)
@@ -792,18 +796,28 @@ def brow_on_eye(rgba):
     sizes = ndi.sum(white, lab, range(1, n + 1))
     big = np.isin(lab, 1 + np.where(sizes >= 0.3 * sizes.max())[0])   # the white each side of the iris (no catchlight)
     cols = np.where(big.any(axis=0))[0]
-    hit = []
+    hit, lids, strokes = [], [], []
     for x in cols:
         wtop = int(np.where(big[:, x])[0][0])
         col = m[:wtop, x]
         y = wtop - 1
         while y >= 0 and col[y]:                            # up through the lid line
             y -= 1
+        lids.append(wtop - 1 - y)
         while y >= 0 and not col[y]:                        # the gap
             y -= 1
         if y >= 0:
             hit.append(x)
-    return len(hit) >= EYE_BROW_OVER * len(cols)
+            y1 = y
+            while y >= 0 and col[y]:                        # the stroke above it
+                y -= 1
+            strokes.append(y1 - y)
+    if len(hit) < EYE_BROW_OVER * len(cols):
+        return False
+    if not thick:
+        return True
+    # a brow is a thick stroke (a drawn crease over the lid, like Vince's, is a thin line)
+    return float(np.median(strokes)) >= EYE_BROW_THICK * max(1.0, float(np.median(lids)))
 
 
 NECK_TINT_MIN = 0.06     # a drawn neck this far (0-1 RGB) from the face's skin is brought to it
@@ -1059,7 +1073,10 @@ def secure_drawn_neck(parts, pieces):
         def good(c):
             return c["covered"] >= 1.0 and c["overlap"] >= need          # aim: all of the flat top under the head
 
-        c = neck_cover(tm, hm, top, width, nj, seat)
+        def cover(nj_):
+            return neck_cover(tm, hm, top, width, nj_, seat)
+
+        c = cover(nj)
         lowered = 0.0
         if not good(c):
             best = None
@@ -1067,7 +1084,7 @@ def secure_drawn_neck(parts, pieces):
             for x in (nj[0], top[0]):                                # as placed, then on the neck's middle
                 for k in range(0, int(NECK_LOWER_MAX * hh) + 1):
                     cand = [x, lowest + k]
-                    cc = neck_cover(tm, hm, top, width, cand, seat)
+                    cc = cover(cand)
                     if best is None or (good(cc), cc["covered"]) > (good(best[1]), best[1]["covered"]):
                         best = (cand, cc)
                     if good(cc):
@@ -1077,6 +1094,19 @@ def secure_drawn_neck(parts, pieces):
             lowered = round(best[0][1] - nj[1], 1)
             nj, c = [float(best[0][0]), float(best[0][1])], best[1]
             parts[t]["joints"]["neck"] = nj
+        # 13 Dec 2026 (Officer Reyes): covered exactly at rest, the head turned in a shrug, a walk or a run showed an
+        # edge of the flat top (93-97 %). When a few px lower also covers it NECK_SPARE px wider each side, the head
+        # goes there; when it would take more, it stays (a narrow chin, Rico: the head would sink into the collar)
+        if good(c):
+            for k in range(0, int(NECK_SPARE_LOWER * hh) + 1):
+                cand = [nj[0], nj[1] + k]
+                if neck_cover(tm, hm, top, width + 2 * NECK_SPARE, cand, seat)["covered"] >= 1.0:
+                    if k:
+                        nj = [float(cand[0]), float(cand[1])]
+                        c = cover(nj)
+                        lowered = round(lowered + k, 1)
+                        parts[t]["joints"]["neck"] = nj
+                    break
         rep[VIEW_WORDS[t]] = {**c, "lowered": lowered, "ok": c["covered"] >= NECK_COVER_MIN and c["overlap"] >= need,
                               "head_h": int(hh)}
     return parts, rep

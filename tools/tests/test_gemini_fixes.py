@@ -110,3 +110,13 @@ class FatimaSecondSheetTest(unittest.TestCase):
         _use, left = ps.pack_usable(a, ps.pack_fit(a, b)[0])
         self.assertEqual(left, {})
         self.assertEqual(autorig.clear_grip_hole(_use)[1], ["hand-side-grip"])
+
+
+class ReyesTest(unittest.TestCase):
+    """13 Dec 2026, Officer Reyes (Gemini): a thick brow drawn on the angry eye of a sheet with no eye ovals."""
+
+    def test_the_angry_eye_with_a_brow_is_remade(self):
+        p = cut("reyes-gemini-sheet-a.png")
+        out, done = autorig.drop_eye_skin(p)
+        self.assertEqual(done, [])
+        self.assertEqual(autorig.drop_browed_eyes(out, done)[1], ["eye-angry"])

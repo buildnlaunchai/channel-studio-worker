@@ -242,9 +242,9 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
     pieces, eyes_cut = autorig.drop_eye_skin(pieces)        # 13 Dec: eyes drawn on an oval patch of skin
     if eyes_cut:
         log(f"the skin patch around {len(eyes_cut)} eyes was taken off")
-        pieces, browed = autorig.drop_browed_eyes(pieces, eyes_cut)
-        if browed:
-            log("a brow was drawn on " + ", ".join(browed) + ": made from the half-closed eye instead")
+    pieces, browed = autorig.drop_browed_eyes(pieces, eyes_cut)
+    if browed:
+        log("a brow was drawn on " + ", ".join(browed) + ": made from the half-closed eye instead")
     pieces, hand_props = autorig.drop_hand_props(pieces)
     if hand_props:
         report.setdefault("dropped_extras", []).extend(hand_props)
