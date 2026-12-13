@@ -1362,9 +1362,11 @@ def pack_fit(sheet_a, sheet_b):
     for b, a, how, _tol in PACK_PAIRS:
         if how != "area" and b in sheet_b and a in sheet_a:
             r = _pack_ratio(sheet_a, sheet_b, b, a, how)
-            if r and abs(r - 1.0) > 0.03 and 0.5 <= r <= 2.0:
-                own[b] = r
-    if not own and abs(k - 1.0) <= 0.05:
+            if r and 0.5 <= r <= 2.0:
+                # 13 Dec 2026 (Dr. Fatima): a part ALREADY at its partner's size stays as it is; it used to get the
+                # sheet's scale (x1/1.335) and its back view was then left out as too small
+                own[b] = r if abs(r - 1.0) > 0.03 else 1.0
+    if all(r == 1.0 for r in own.values()) and abs(k - 1.0) <= 0.05:
         return sheet_b, 1.0
     out = {}
     for p, v in sheet_b.items():

@@ -69,3 +69,14 @@ class LongCoatProportionsTest(unittest.TestCase):
             pr = autorig.proportions(cut(f))
             over = pr["torso"] > autorig.LONG_COAT_TORSO * pr["head"]
             self.assertEqual(over, f.startswith("fatima"), f)
+
+
+class SheetBPartAlreadyRightTest(unittest.TestCase):
+    """13 Dec 2026: sheet B's back torso drawn at sheet A's size was shrunk with the rest of sheet B (x1/1.335)."""
+
+    def test_fatima_keeps_her_back_view(self):
+        b = ps.cut_extras(ps.read_sheet(os.path.join(FX, "fatima-gemini-sheet-b.png")))[0]
+        a = cut("fatima-gemini-sheet-a.png")
+        fitted, _k = ps.pack_fit(a, b)
+        _use, left = ps.pack_usable(a, fitted)
+        self.assertEqual(left, {})
