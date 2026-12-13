@@ -207,7 +207,7 @@ REFERENCE = """REFERENCE: if a picture of this character is attached (a drawing,
 
 # 12 Dec 2026: the head is copied, never redrawn (a nose left out of the sheet's heads, a hat that grew or shrank from one
 # head to the next, cost hours of rigging): every prompt of the pack says so
-SAME_HEAD = """SAME HEAD EVERY TIME (important, the heads are swapped while the character moves): the nose, the ears, the hair and any hat, cap, helmet or headscarf are copied from the model sheet at exactly the same shape, size and position on EVERY head in every picture (front, three-quarter, side, back and the heads with faces). A hat or cap is never bigger or smaller on one head than on another, and it sits at the same height on the head. Every head has its nose."""
+SAME_HEAD = """SAME HEAD EVERY TIME (important, the heads are swapped while the character moves): the nose, the ears, the hair and any hat, cap, helmet or headscarf are copied from the model sheet at exactly the same shape, size and position on EVERY head in every picture (front, three-quarter, side, back and the heads with faces). A hat or cap is never bigger or smaller on one head than on another, and it sits at the same height on the head. Every head has its nose. Glasses, if the character wears them, are drawn ON every head that shows the face side (the same frames, size and place), never on the eye parts."""
 
 PROMPT = """Create a CHARACTER PARTS SHEET for a 2D cut-out animation rig.
 
@@ -229,9 +229,9 @@ Eight rows (and an optional ninth), each read left to right:
 
 Row 1, BODY (5 parts): 1) the head facing the camera, down to the chin and jaw, no neck: it is the row 2 head with ONLY its eyes, eyebrows and mouth taken away (those are separate parts in rows 5 to 8). Its face shows ONE feature: the NOSE, drawn in the middle of the face with the same outline, shape, size and shading as on the model sheet and in row 2. The hair, both ears and any hat stay too; 2) the same head in three-quarter view facing RIGHT, made the same way: the row 2 three-quarter head with only its eyes, eyebrows and mouth taken away, its NOSE drawn on the face (pointing right) with the ears, hair and any hat, no neck; 3) the torso facing the camera, shoulders to waist WITH the neck and collar exactly as on the character: the neck drawn IN FRONT of the collar's inside (the back of the collar shows behind the neck, the front of the collar stands around it), NO SLEEVES (the shirt body ends at the shoulder seam with a smooth rounded armhole), no head (the neck cut flat just under the chin), no arms, no legs; 4) the torso in three-quarter view facing right, the same way: its neck in front of the collar's inside, cut flat just under the chin, no sleeves; 5) the hips facing the camera: a SHORT piece from the waistband to just below the crotch (not shorts, no legs: the thighs are separate parts in row 3).
 Row 2, FACE REFERENCE (2 parts): the two heads from row 1 again, the same size, now WITH their neutral face (eyes, eyebrows, the same nose, closed mouth).
-Row 3, LIMBS (5 parts), each hanging straight down, each as long as on the standing character of the model sheet (the thigh about as long as the torso from the armpits to the waist, the lower leg with its shoe a little longer than the thigh): 1) one upper arm, shoulder to elbow, both ends round; 2) one forearm, elbow to wrist, the elbow end round, the sleeve cuff at the bottom; 3) one thigh, hip to knee, both ends round; 4) one lower leg with its shoe, facing the camera, the knee end round; 5) one lower leg with its shoe in side view, the toe pointing right, the knee end round.
+Row 3, LIMBS (5 parts), each hanging straight down, each as long as on the standing character of the model sheet (the thigh about as long as the torso from the armpits to the waist, the lower leg with its shoe a little longer than the thigh): 1) one upper arm, shoulder to elbow, both ends round; 2) one forearm, elbow to wrist, the elbow end round, the sleeve cuff at the bottom and NO hand (the hands are row 4); 3) one thigh, hip to knee, both ends round; 4) one lower leg with its shoe, facing the camera, the knee end round; 5) one lower leg with its shoe in side view, the toe pointing right, the knee end round.
 Row 4, HANDS (4 parts), each the character's RIGHT hand hanging beside the body as seen from the front, the wrist at the TOP (round) and the fingers toward the bottom: 1) relaxed, the back of the hand toward the viewer, the thumb on the RIGHT side of the picture; 2) pointing, the index finger pointing down, the back of the hand toward the viewer; 3) open hand, the PALM toward the viewer, fingers spread, the THUMB on the LEFT side of the picture; 4) fist.
-Row 5, EYES (7 parts), ONE single eye each (never a pair of eyes), just the eye with its lids and lashes: no eyebrow and no patch of skin around it, all the same size: 1) open; 2) half closed; 3) closed (a curved line); 4) wide open; 5) happy, squinting (an upward arc, like ^); 6) sad, the upper lid drooping toward the outer corner; 7) angry, the upper lid pulled down toward the nose.
+Row 5, EYES (7 parts), ONE single eye each (never a pair of eyes), just the eye with its lids and lashes: no eyebrow, no glasses frame and no patch of skin around it, all the same size: 1) open; 2) half closed; 3) closed (a curved line); 4) wide open; 5) happy, squinting (an upward arc, like ^); 6) sad, the upper lid drooping toward the outer corner; 7) angry, the upper lid pulled down toward the nose.
 Row 6, EYEBROWS (6 parts), ONE single eyebrow each (never a pair, not even for the angry and worried ones): 1) neutral; 2) raised; 3) angry, slanting down toward the nose; 4) worried, slanting up toward the nose; 5) happy, a soft high arch; 6) surprised, a high round arch.
 Row 7, MOUTHS (9 parts) for lip sync, all the same size, in this order: A) closed lips pressed together (M, B, P); B) slightly open, teeth together (S, T, EE); C) open (EH); D) wide open (AA); E) rounded open (OH); F) puckered, a small O (OO, W); G) upper teeth on the lower lip (F, V); H) open with the tongue up behind the teeth (L); X) relaxed closed mouth at rest.
 Row 8, EXPRESSION MOUTHS (5 parts), the same scale as row 7: 1) a big open smile, teeth and tongue showing, the corners up; 2) a wide grin, teeth together; 3) a frown, closed, the corners down; 4) a shout, wide open, bigger than mouth D; 5) a small sad mouth, closed, the corners down.
@@ -349,6 +349,83 @@ GEMINI_KEEP = {
     "sheet": "\nKeep from Image 1, unchanged: the face shape, the NOSE, the ears, the hair, the hat (same size and height), the clothes, the colors, the outline weight and the proportions. Check before you finish: every head has its nose (the row 1 heads too: only their eyes, eyebrows and mouth are left off), and the hat is the same size on every head.",
     "extras": "\nKeep from Image 1 and Image 2, unchanged: the NOSE, the ears, the hair, the hat (same size and height), the clothes, the colors, the outline weight and the size of every part. Check before you finish: every head has its nose, and the hat is the same size on every head.",
 }
+
+
+# 13 Dec 2026 (Dr. Fatima): Gemini lost the details of the long ChatGPT text: the heads in a 2 x 2 block beside the
+# torsos, a hand drawn on the forearm, glasses on the heads AND around every eye, no nose on a row 1 head, sheet B's hands
+# twice the size and its thumbs up lying on its side. Its sheets get their own prompts: short lines, every row with its
+# count and what it must NOT hold, and a check list it goes through before it shows the picture.
+GEMINI_SHEET = """Purpose: a PRODUCTION parts sheet for a 2D cut-out animation rig. A program cuts every drawing out of it, so the layout, the order of the drawings and the white space between them must be exactly as written here. Format: one flat 2D vector-style illustration, portrait 2:3 (choose 2:3 if the tool asks), seen straight on, even light, no cast shadows.
+
+Image 1 is the model sheet made earlier in this chat. Copy the character from it: the same face, NOSE, ears, hair, headscarf or hat, glasses, clothes, colors, outline weight and proportions.
+Character: {who}. Look: {look}. Art style: {style}.
+
+THE LAYOUT
+- Exactly 8 rows (a 9th only if listed below), one under the other, top to bottom.
+- Each row is ONE straight line of drawings, left to right. Never stack two drawings inside a row. Never put drawings in a 2 x 2 block. Never put two rows side by side.
+- At least 30 pixels of empty white between any two drawings and between the rows. Nothing touches anything.
+- Every drawing at the same scale as the character in Image 1 (a hand here is as big as her or his hand there).
+- Every drawing has its dark outline all the way round, white clothes too.
+- The background is plain pure white and empty: only the drawings, no writing, no frames, no grid.
+
+ROW BY ROW (draw exactly this many drawings in each row)
+Row 1, 5 drawings in one line:
+ 1. The head from the front, down to the chin, no neck. It HAS its nose, ears, hair, headscarf or hat, and glasses if the character wears them. It has NO eyes, NO eyebrows and NO mouth (they are drawn alone in rows 5 to 8).
+ 2. The same head in three-quarter view facing right, made the same way: WITH its nose (pointing right), NO eyes, eyebrows or mouth.
+ 3. The torso from the front: shoulders to waist, the neck on top cut flat just under the chin. NO sleeves (it ends at the shoulder seam), no arms, no head, no legs.
+ 4. The same torso in three-quarter view facing right, no sleeves.
+ 5. The hips from the front: a short piece from the waistband to just below the crotch, no legs.
+Row 2, 2 drawings: the two heads of row 1 again at the same size, now with their full neutral face.
+Row 3, 5 drawings, each hanging straight down, every round end in the clothing color:
+ 1. Upper arm, shoulder to elbow, with the whole sleeve, both ends round.
+ 2. Forearm, elbow to wrist, ending in the sleeve cuff. NO hand on it: the cuff is the end.
+ 3. Thigh, hip to knee, both ends round.
+ 4. Lower leg with its shoe, from the front, the knee end round.
+ 5. Lower leg with its shoe from the side, the toe pointing right, the knee end round.
+Row 4, 4 drawings: the character's RIGHT hand alone (no sleeve, no arm), the wrist round at the TOP, the fingers pointing DOWN:
+ 1. relaxed, the back of the hand toward us, the thumb on the right;  2. pointing down with the index finger;  3. open, the PALM toward us, the thumb on the left;  4. a fist.
+Row 5, 7 drawings: ONE single eye each, the bare eye only: no glasses frame, no eyebrow, no skin around it, all the same size: open, half closed, closed (a curved line), wide open, happy (an upward arc like ^), sad, angry.
+Row 6, 6 drawings: ONE single eyebrow each (never a pair): neutral, raised, angry (slanting down toward the nose), worried (slanting up toward the nose), happy (a soft high arch), surprised (a high round arch).
+Row 7, 9 drawings: mouths for lip sync, all the same size, in this order: A closed lips pressed together; B slightly open, teeth together; C open; D wide open; E rounded open (OH); F puckered small O; G upper teeth on the lower lip; H open, tongue up behind the teeth; X relaxed and closed.
+Row 8, 5 drawings: expression mouths at the same scale: a big open smile; a wide grin with the teeth together; a frown; a shout, wider than D; a small sad mouth.
+Row 9 (only if the character has them): a hand closed around a round handle that is NOT drawn (a round empty hole through the fist), the wrist at the top; the object the character always carries.
+
+CHECK BEFORE YOU SHOW THE PICTURE (go through every line; if one is not true, fix the picture first):
+- The rows have 5, 2, 5, 4, 7, 6, 9 and 5 drawings, each row one straight line, no 2 x 2 block anywhere.
+- Both row 1 heads show their NOSE, and neither has eyes, eyebrows or a mouth.
+- The forearm in row 3 ends at the cuff with NO hand.
+- The torsos have no sleeves; the sleeves are only on the arm drawings.
+- Glasses are only on the heads; the eyes in row 5 have no frames.
+- No grey or white balls on any joint end.
+- No drawing touches another, and nothing is cut off by the edge."""
+
+GEMINI_EXTRAS = """Purpose: the SECOND production parts sheet of the same rig. A program cuts every drawing out of it and fits it onto the first parts sheet. Format: one flat 2D vector-style illustration, portrait 2:3 (choose 2:3 if the tool asks), seen straight on, even light, no cast shadows.
+
+Image 1 is the model sheet and Image 2 is the first parts sheet, both made earlier in this chat. Character: {who}. Copy everything from them: the same NOSE, ears, hair, headscarf or hat, glasses, clothes, colors and outline weight. Nothing new about the character, only new views and new hands.
+
+SIZE (the most important rule of this sheet)
+- Every drawing is EXACTLY as big as the same thing in Image 2, never bigger. A hand here is as big as a hand in row 4 of Image 2. The back of the head is as tall as the front head in Image 2. The back of the torso is as wide as the front torso there.
+- This sheet has fewer drawings, so it will have a lot of empty white: leave it empty. Never make the drawings bigger to fill the page.
+
+THE LAYOUT
+- Exactly 5 rows, one under the other. Each row is ONE straight line of drawings, left to right. Never stack drawings inside a row.
+- At least 30 pixels of empty white between any two drawings. Nothing touches anything.
+- Every drawing has its dark outline all the way round. The background is plain pure white and empty: no writing, no frames, no grid.
+
+ROW BY ROW
+Row 1, 4 drawings: 1. the head from the BACK (hair or headscarf, ears, no face), down to the jaw line, no neck; 2. the torso from the BACK, shoulders to waist with the back of the neck and the collar, NO sleeves; 3. the hips from the BACK, a short piece from the waistband to just below the seat; 4. one lower leg with its shoe from the BACK (the heel toward us), the knee end round.
+Row 2, 2 drawings: 1. the head in SIDE view facing right, down to the chin, no neck, WITH its nose (and glasses if worn), NO eye, NO eyebrow, NO mouth; 2. the same side head with its neutral face.
+Row 3, 4 drawings, hands seen from the SIDE, the wrist at the TOP and the fingers pointing DOWN: 1. relaxed; 2. open, the fingers together and straight; 3. closed around a round handle that is NOT drawn, so a round EMPTY HOLE goes through the fist; 4. pinching, the thumb and index finger together.
+Row 4, 4 drawings, the character's RIGHT hand HANGING like the hands in Image 2: the wrist at the TOP and the fingers AND the thumb pointing DOWN (upside down: the program turns them the right way up): 1. thumbs up (here the thumb points DOWN); 2. OK sign; 3. peace (two fingers in a V); 4. open palm facing out, the thumb on the left.
+Row 5, 1 drawing: one thigh seen from the FRONT while sitting, bent toward us so it looks short (about a third of its standing length), both ends round, in the same trousers.
+
+CHECK BEFORE YOU SHOW THE PICTURE (if one is not true, fix the picture first):
+- Each hand is the size of a hand in Image 2, not bigger.
+- In row 4 every wrist is at the TOP, the thumb of the thumbs up points DOWN, nothing lies on its side.
+- The grip hand in row 3 has a round empty hole through it.
+- The side head in row 2, drawing 1, has its nose and no eye, eyebrow or mouth.
+- The torso from the back has no sleeves.
+- No drawing touches another, nothing is cut off by the edge."""
 
 
 def for_gemini(text, kind):
@@ -1403,8 +1480,8 @@ def sheet_json():
             "prompt": PROMPT, "part_prompt": PART_PROMPT, "concept_prompt": CONCEPT_PROMPT, "torso_prompt": TORSO_PROMPT,
             "model_prompt": MODEL_PROMPT, "extras_prompt": extras_prompt("{who}"),
             # 12 Dec 2026: the same three prompts written for Gemini (the Hub's ChatGPT | Gemini switch)
-            "gemini": {"model_prompt": for_gemini(MODEL_PROMPT, "model"), "prompt": for_gemini(PROMPT, "sheet"),
-                       "extras_prompt": for_gemini(extras_prompt("{who}"), "extras")},
+            "gemini": {"model_prompt": for_gemini(MODEL_PROMPT, "model"), "prompt": GEMINI_SHEET,
+                       "extras_prompt": GEMINI_EXTRAS},
             "extras_rows": [{"row": r, "words": EXTRAS_ROW_WORDS[r], "parts": list(ps)} for r, ps in LAYOUT_EXTRAS],
             "defaults": {"look": "as described by the channel's cast card",
                          "style": "flat 2D cartoon with clean dark outlines, matching the channel's style images"},
