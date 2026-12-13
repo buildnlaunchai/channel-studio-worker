@@ -345,7 +345,7 @@ GEMINI_SWAPS = [
     ("No flat or square cut ends.", "Every one of these ends is a smooth half-circle."),
 ]
 GEMINI_KEEP = {
-    "model": "\nKeep these the same in every drawing: the face, the NOSE, the ears, the hair, the hat (same size), the clothes, the colors and the outline weight.",
+    "model": "\nKeep these the same in every drawing: the face, the NOSE, the ears, the hair, the headscarf or hat (same size), the glasses, the clothes, the colors and the outline weight.",
     "sheet": "\nKeep from Image 1, unchanged: the face shape, the NOSE, the ears, the hair, the hat (same size and height), the clothes, the colors, the outline weight and the proportions. Check before you finish: every head has its nose (the row 1 heads too: only their eyes, eyebrows and mouth are left off), and the hat is the same size on every head.",
     "extras": "\nKeep from Image 1 and Image 2, unchanged: the NOSE, the ears, the hair, the hat (same size and height), the clothes, the colors, the outline weight and the size of every part. Check before you finish: every head has its nose, and the hat is the same size on every head.",
 }
@@ -361,7 +361,7 @@ Image 1 is the model sheet made earlier in this chat. Copy the character from it
 Character: {who}. Look: {look}. Art style: {style}.
 
 THE LAYOUT
-- Exactly 8 rows (a 9th only if listed below), one under the other, top to bottom.
+- Exactly 9 rows, one under the other, top to bottom.
 - Each row is ONE straight line of drawings, left to right. Never stack two drawings inside a row. Never put drawings in a 2 x 2 block. Never put two rows side by side.
 - At least 30 pixels of empty white between any two drawings and between the rows. Nothing touches anything.
 - Every drawing at the same scale as the character in Image 1 (a hand here is as big as her or his hand there).
@@ -370,9 +370,9 @@ THE LAYOUT
 
 ROW BY ROW (draw exactly this many drawings in each row)
 Row 1, 5 drawings in one line:
- 1. The head from the front, down to the chin, no neck. It HAS its nose, ears, hair, headscarf or hat, and glasses if the character wears them. It has NO eyes, NO eyebrows and NO mouth (they are drawn alone in rows 5 to 8).
+ 1. The head from the front, down to the chin, no neck. It HAS its nose, its hair, headscarf or hat, its ears (only where they show: never on top of a headscarf or hat) and glasses if the character wears them. It has NO eyes, NO eyebrows and NO mouth (they are drawn alone in rows 5 to 8).
  2. The same head in three-quarter view facing right, made the same way: WITH its nose (pointing right), NO eyes, eyebrows or mouth.
- 3. The torso from the front: shoulders to waist, the neck on top cut flat just under the chin. NO sleeves (it ends at the shoulder seam), no arms, no head, no legs.
+ 3. The torso from the front: shoulders to waist, the neck on top cut flat just under the chin. NO sleeves (it ends at the shoulder seam), no arms, no head, no legs. A long coat, dress or robe is cut at the waist here too: its lower part is drawn alone in row 9.
  4. The same torso in three-quarter view facing right, no sleeves.
  5. The hips from the front: a short piece from the waistband to just below the crotch, no legs.
 Row 2, 2 drawings: the two heads of row 1 again at the same size, now with their full neutral face.
@@ -388,10 +388,11 @@ Row 5, 7 drawings: ONE single eye each, the bare eye only: no glasses frame, no 
 Row 6, 6 drawings: ONE single eyebrow each (never a pair): neutral, raised, angry (slanting down toward the nose), worried (slanting up toward the nose), happy (a soft high arch), surprised (a high round arch).
 Row 7, 9 drawings: mouths for lip sync, all the same size, in this order: A closed lips pressed together; B slightly open, teeth together; C open; D wide open; E rounded open (OH); F puckered small O; G upper teeth on the lower lip; H open, tongue up behind the teeth; X relaxed and closed.
 Row 8, 5 drawings: expression mouths at the same scale: a big open smile; a wide grin with the teeth together; a frown; a shout, wider than D; a small sad mouth.
-Row 9 (only if the character has them): a hand closed around a round handle that is NOT drawn (a round empty hole through the fist), the wrist at the top; the object the character always carries.
+Row 9, 1 to 3 drawings: 1. a hand closed around a round handle that is NOT drawn (a round empty hole through the fist), the wrist at the top (always); 2. only if the character wears a long coat, skirt, dress or robe: its lower part from the waist down, front view, open at the front exactly as in Image 1; 3. only if the character always carries an object: that object alone.
 
 CHECK BEFORE YOU SHOW THE PICTURE (go through every line; if one is not true, fix the picture first):
-- The rows have 5, 2, 5, 4, 7, 6, 9 and 5 drawings, each row one straight line, no 2 x 2 block anywhere.
+- The rows have 5, 2, 5, 4, 7, 6, 9 and 5 drawings, then row 9, each row one straight line, no 2 x 2 block anywhere.
+- A long coat, dress or robe: the torsos stop at the waist and its lower part is in row 9.
 - Both row 1 heads show their NOSE, and neither has eyes, eyebrows or a mouth.
 - The forearm in row 3 ends at the cuff with NO hand.
 - The torsos have no sleeves; the sleeves are only on the arm drawings.
@@ -413,7 +414,7 @@ THE LAYOUT
 - Every drawing has its dark outline all the way round. The background is plain pure white and empty: no writing, no frames, no grid.
 
 ROW BY ROW
-Row 1, 4 drawings: 1. the head from the BACK (hair or headscarf, ears, no face), down to the jaw line, no neck; 2. the torso from the BACK, shoulders to waist with the back of the neck and the collar, NO sleeves; 3. the hips from the BACK, a short piece from the waistband to just below the seat; 4. one lower leg with its shoe from the BACK (the heel toward us), the knee end round.
+Row 1, 4 drawings: 1. the head from the BACK (hair, headscarf or hat, the ears only where they show, no face), down to the jaw line, no neck; 2. the torso from the BACK, shoulders to waist with the back of the neck and the collar, NO sleeves; 3. the hips from the BACK, a short piece from the waistband to just below the seat; 4. one lower leg with its shoe from the BACK (the heel toward us), the knee end round.
 Row 2, 2 drawings: 1. the head in SIDE view facing right, down to the chin, no neck, WITH its nose (and glasses if worn), NO eye, NO eyebrow, NO mouth; 2. the same side head with its neutral face.
 Row 3, 4 drawings, hands seen from the SIDE, the wrist at the TOP and the fingers pointing DOWN: 1. relaxed; 2. open, the fingers together and straight; 3. closed around a round handle that is NOT drawn, so a round EMPTY HOLE goes through the fist; 4. pinching, the thumb and index finger together.
 Row 4, 4 drawings, the character's RIGHT hand HANGING like the hands in Image 2: the wrist at the TOP and the fingers AND the thumb pointing DOWN (upside down: the program turns them the right way up): 1. thumbs up (here the thumb points DOWN); 2. OK sign; 3. peace (two fingers in a V); 4. open palm facing out, the thumb on the left.
