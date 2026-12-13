@@ -1054,8 +1054,11 @@ const taperHips = (rig: CutoutRig, view: RigViewDef, out: Record<string, PlacedB
         const yb = tpd.size[1];
         const a = applyAffine(inv, ...applyAffine(tor.image, HIP_FIT_INSET * tpd.size[0], yb))[0];
         const b = applyAffine(inv, ...applyAffine(tor.image, (1 - HIP_FIT_INSET) * tpd.size[0], yb))[0];
-        tx0 = Math.max(x0, Math.min(M0 - 1, Math.min(a, b)));
-        tx1 = Math.min(x1, Math.max(M0 + 1, Math.max(a, b)));
+        // 13 Dec 2026 (Rig Studio, Officer Reyes): the torso's WIDTH, about the hips' own middle as well as where the torso
+        // is: a torso moved sideways in Rig Studio cut the hips under it (the pants were sliced where the torso left)
+        const hw = Math.abs(b - a) / 2;
+        tx0 = Math.max(x0, Math.min(M0 - 1, Math.min(a, b, M0 - hw)));
+        tx1 = Math.min(x1, Math.max(M0 + 1, Math.max(a, b, M0 + hw)));
     }
     const yw = y0 + 0.25 * (yt - y0);                                   // the waistband keeps its own sides
     // where each side meets the legs: their outer edge just under the hips' bottom (where a leg comes out)
