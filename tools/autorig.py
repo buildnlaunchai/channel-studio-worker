@@ -469,6 +469,51 @@ def skin_of(head_rgba):
     return np.median(px, axis=0) if px.size else np.array([0.9, 0.7, 0.55])
 
 
+HAND_ON_ARM_NEAR = 0.16   # a pixel this close (0-1 RGB) to the hands' skin is skin
+HAND_ON_ARM_MIN = 0.10    # a drawn hand at least this share of the forearm's height is cut off
+HAND_ON_ARM_MAX = 0.60    # more than this is a bare forearm (no sleeve): kept whole
+
+
+def drop_drawn_hand(pieces):
+    """13 Dec 2026 (Dr. Fatima, a Gemini sheet A): the forearm was drawn WITH its hand at the wrist, so the rig showed
+    two hands, one under the other. The rig puts its own hand at the wrist: a skin-colored block at the bottom of the
+    forearm under its sleeve (the hands' own skin, at least a tenth of its height, never most of it: a bare arm is kept)
+    is cut off at the cuff. -> (new pieces, {part: share of its height cut} or {})."""
+    out = dict(pieces)
+    hand = next((pieces[h] for h in ("hand-relaxed", "hand-fist", "hand-point") if h in pieces), None)
+    if "forearm" not in pieces or hand is None:
+        return out, {}
+    ha = _flat(hand)
+    hm = ha[..., 3] > 0.5
+    if not hm.any():
+        return out, {}
+    skin = np.median(ha[..., :3][hm], axis=0)
+    a = _flat(pieces["forearm"]).copy()
+    m = a[..., 3] > 0.5
+    if not m.any():
+        return out, {}
+    y0, y1, _x0, _x1 = _rows(m)
+    near = m & (np.linalg.norm(a[..., :3] - skin[None, None, :], axis=2) < HAND_ON_ARM_NEAR)
+    share = np.array([near[y].sum() / max(1, m[y].sum()) for y in range(int(y0), int(y1) + 1)])
+    # the skin block from the bottom up (the fingertips are partly outline and gaps: a row counts from 20 % skin),
+    # with a solid middle (some rows at least half skin), under rows with none (the sleeve)
+    h = len(share)
+    run = 0
+    tip = 0
+    while tip < max(2, int(0.04 * h)) and tip < h and share[h - 1 - tip] < 0.2:    # the outline under the fingertips
+        tip += 1
+    for v in share[: h - tip][::-1]:
+        if v < 0.2:
+            break
+        run += 1
+    run += tip if run else 0
+    if run < HAND_ON_ARM_MIN * h or run > HAND_ON_ARM_MAX * h or float(share[h - run:].max()) < 0.5:
+        return out, {}
+    cut = int(y0) + h - run + 2                                             # keep 2 px of skin under the cuff
+    out["forearm"] = a[:cut].copy()
+    return out, {"forearm": round(run / h, 2)}
+
+
 NECK_TINT_MIN = 0.06     # a drawn neck this far (0-1 RGB) from the face's skin is brought to it
 
 

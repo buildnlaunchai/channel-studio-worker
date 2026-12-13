@@ -236,6 +236,9 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
         pieces, report = ps.cut_sheet(rgb)
     except (ps.SheetError, png_io.ImageError) as e:
         raise BuildError(str(e), "Make the parts sheet again in the same chat (ChatGPT or Gemini), then replace Parts sheet A (the other pictures stay).")
+    pieces, cut_hand = autorig.drop_drawn_hand(pieces)      # 13 Dec: a hand drawn on the forearm (two hands at the wrist)
+    if cut_hand:
+        log(f"the hand drawn at the end of the forearm was cut off ({round(100 * cut_hand['forearm'])} % of it): the rig puts its own hand there")
     if ps.COAT_PART in pieces and not ps.wears_coat(" ".join(str(x) for x in (name, (face_input or {}).get("look"), (face_input or {}).get("description")) if x)):
         # 9 Dec 2026: image tools often draw something in the optional extras row; a "coat" the character does not wear
         # hung from every waist. Kept only when the character's look says a long coat, skirt, dress, robe or cloak.
