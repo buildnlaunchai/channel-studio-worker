@@ -236,6 +236,18 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
         pieces, report = ps.cut_sheet(rgb)
     except (ps.SheetError, png_io.ImageError) as e:
         raise BuildError(str(e), "Make the parts sheet again in the same chat (ChatGPT or Gemini), then replace Parts sheet A (the other pictures stay).")
+    pieces, nosed = autorig.give_back_nose(pieces)          # 13 Dec: a faceless head that came without its nose
+    if nosed:
+        log("the nose of the head with its face was copied onto: " + ", ".join(nosed))
+    pieces, eyes_cut = autorig.drop_eye_skin(pieces)        # 13 Dec: eyes drawn on an oval patch of skin
+    if eyes_cut:
+        log(f"the skin patch around {len(eyes_cut)} eyes was taken off")
+    if ps.COAT_PART in pieces and ps.long_torso(pieces):
+        # 13 Dec 2026 (Dr. Fatima, Gemini): the torsos were drawn with the whole long coat AND its lower part again in
+        # the extras row: the coat hung twice. The torso keeps the coat; the extra piece is left out.
+        pieces.pop(ps.COAT_PART, None)
+        report.setdefault("dropped_extras", []).append(ps.COAT_PART)
+        log("the coat's lower part was left out: the torsos already wear the whole long coat")
     pieces, cut_hand = autorig.drop_drawn_hand(pieces)      # 13 Dec: a hand drawn on the forearm (two hands at the wrist)
     if cut_hand:
         log(f"the hand drawn at the end of the forearm was cut off ({round(100 * cut_hand['forearm'])} % of it): the rig puts its own hand there")

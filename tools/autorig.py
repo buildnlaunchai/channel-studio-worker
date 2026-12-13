@@ -514,6 +514,179 @@ def drop_drawn_hand(pieces):
     return out, {"forearm": round(run / h, 2)}
 
 
+DARK = 0.35                # a pixel this dark (0-1, its brightest channel) is a drawn line
+
+
+def _dark(a):
+    return (a[..., 3] > 0.5) & (a[..., :3].max(axis=2) < DARK)
+
+
+def _align(src, dst, reach=6):
+    """The shift (dy, dx) that lays src's outline over dst's best (two drawings of the same head)."""
+    ms, md = src[..., 3] > 0.5, dst[..., 3] > 0.5
+    h, w = min(ms.shape[0], md.shape[0]), min(ms.shape[1], md.shape[1])
+    best, at = -1, (0, 0)
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            a = ms[max(0, dy):h + min(0, dy), max(0, dx):w + min(0, dx)]
+            b = md[max(0, -dy):h - max(0, dy), max(0, -dx):w - max(0, dx)]
+            n = a.shape[0] and a.shape[1] and int((a & b).sum())
+            if n > best:
+                best, at = n, (dy, dx)
+    return at
+
+
+NOSE_KEEP = 0.35   # a faceless head with under this share of the face's nose lines has lost its nose
+
+
+FEATURE_DIFF = 0.18   # a face pixel this far (0-1 RGB) from the faceless head's pixel there is a drawn feature
+
+
+def _feature_diff(face, head, shift):
+    f, hd = _flat(face), _flat(head)
+    dy, dx = shift
+    H, W = f.shape[:2]
+    g = np.zeros_like(f)
+    ys0, ys1 = max(0, -dy), min(H, hd.shape[0] - dy)
+    xs0, xs1 = max(0, -dx), min(W, hd.shape[1] - dx)
+    if ys1 <= ys0 or xs1 <= xs0:
+        return None, None
+    g[ys0:ys1, xs0:xs1] = hd[ys0 + dy:ys1 + dy, xs0 + dx:xs1 + dx]
+    both = (f[..., 3] > 0.5) & (g[..., 3] > 0.5)
+    return both & (np.linalg.norm(f[..., :3] - g[..., :3], axis=2) > FEATURE_DIFF), g
+
+
+def _skin_lines(a, skin):
+    return (a[..., 3] > 0.5) & (np.linalg.norm(a[..., :3] - skin[None, None, :], axis=2) > FEATURE_DIFF)
+
+
+NOSE_BAND = (0.40, 0.80)      # the face's middle, top to bottom (share of the head's height) ...
+NOSE_COLS = (0.38, 0.62)      # ... and left to right, where a nose is drawn
+NOSE_SHADE = 0.04             # a face pixel this far from the faceless head's skin there is part of the nose
+NOSE_GAP = 0.18               # the middle strip under the glasses empty this far (share of the head) = no nose
+MOUTH_WIDE = 0.20             # a row of lines this wide (share of the head's width) is the mouth: the nose ends above it
+
+
+def give_back_nose(pieces):
+    """13 Dec 2026 (Dr. Fatima, Gemini three times): the faceless front head of row 1 came without its nose, so the rig
+    had a face with no nose. Only a faceless head whose middle is EMPTY skin (no line at all under its glasses) is
+    touched: the nose of the same head with its face (row 2) is copied onto it, the lines in a narrow middle strip from
+    under the glasses down to just above the mouth (where the lines get mouth-wide), laid over its outline.
+    -> (new pieces, [heads given a nose])."""
+    out, done = dict(pieces), []
+    for head, face in (("head-front", "face-front"), ("head-side", "face-side")):
+        if head not in pieces or face not in pieces:
+            continue
+        f, hd = _flat(pieces[face]), _flat(pieces[head]).copy()
+        m = hd[..., 3] > 0.5
+        if not m.any():
+            continue
+        y0, y1, x0, x1 = _rows(m)
+        H, W = y1 - y0 + 1, x1 - x0 + 1
+        cx0, cx1 = x0 + int(NOSE_COLS[0] * W), x0 + int(NOSE_COLS[1] * W)
+        skin_px = hd[..., :3][m & (np.arange(hd.shape[1])[None, :] >= cx0) & (np.arange(hd.shape[1])[None, :] < cx1)]
+        if head == "head-side":
+            cx0, cx1 = x0 + int(0.55 * W), x1 + 1         # a three-quarter nose sits toward the side it faces (right)
+        skin = np.median(_flat(pieces[head])[..., :3][m & (np.arange(hd.shape[0])[:, None] > y0 + 0.55 * H)
+                                                    & (np.arange(hd.shape[0])[:, None] < y0 + 0.7 * H)
+                                                    & (np.arange(hd.shape[1])[None, :] >= x0 + int(0.4 * W))
+                                                    & (np.arange(hd.shape[1])[None, :] < x0 + int(0.6 * W))], axis=0) \
+            if skin_px.size else None
+        if skin is None or not np.all(np.isfinite(skin)):
+            continue
+        lines_h = _skin_lines(hd, skin)
+        # under the head's own lines in the middle (the glasses' bridge, a fringe), down to the end of the band
+        cols = np.zeros_like(m)
+        cols[:, cx0:cx1] = True
+        top = y0 + int(NOSE_BAND[0] * H)
+        upper = np.where((lines_h & cols)[y0:y0 + int(0.55 * H)].any(axis=1))[0]
+        if upper.size:
+            top = max(top, y0 + int(upper[-1]) + 3)
+        # the first line under the glasses in the middle strip: close under them it is the nose (kept as drawn);
+        # far down it is the chin (the faceless head lost its nose, which sat between)
+        below = np.where((lines_h & cols)[top:y0 + int(NOSE_BAND[1] * H)].any(axis=1))[0]
+        first = top + int(below[0]) if below.size else y0 + int(NOSE_BAND[1] * H)
+        if first - top < NOSE_GAP * H:
+            continue                                     # a line right under the glasses: it has its nose
+        bot = first - 3
+        dy, dx = _align(f, hd)                           # face (y, x) -> head (y - dy, x - dx)
+        lines_f = _skin_lines(f, skin)
+        rows = []
+        for yh in range(top, bot):
+            yf = yh + dy
+            if not 0 <= yf < f.shape[0]:
+                continue
+            seg = f[yf, max(0, cx0 + dx):max(0, cx1 + dx)]
+            ref = hd[yh, cx0:cx0 + seg.shape[0]]
+            differs = (seg[:, 3] > 0.5) & (np.linalg.norm(seg[:, :3] - ref[:, :3], axis=1) > NOSE_SHADE)
+            xs = np.where(differs)[0]
+            if xs.size and (xs.max() - xs.min()) > MOUTH_WIDE * W:
+                break                                    # the mouth (its lines or its shade): the nose is above it
+            rows.append(yh)
+        rows = rows[:-2] if len(rows) > 4 else rows      # a little air over the mouth
+        if not rows:
+            continue
+        copied = 0
+        for yh in rows:                                  # the nose's lines AND its soft shade (Gemini draws it in shade)
+            yf = yh + dy
+            for xh in range(cx0, cx1):
+                xf = xh + dx
+                if 0 <= xf < f.shape[1] and m[yh, xh] and f[yf, xf, 3] > 0.5 \
+                        and np.linalg.norm(f[yf, xf, :3] - hd[yh, xh, :3]) > NOSE_SHADE:
+                    hd[yh, xh] = f[yf, xf]
+                    copied += 1
+        if copied < 8:
+            continue
+        out[head] = hd
+        done.append(head)
+    return out, done
+
+
+EYE_SKIN_NEAR = 0.14      # a pixel this close (0-1 RGB) to the face's skin is skin
+EYE_SKIN_MIN = 0.15       # a skin patch round an eye this share of the piece is the patch Gemini drew (cut away)
+
+
+def drop_eye_skin(pieces):
+    """13 Dec 2026 (Dr. Fatima, Gemini): every eye was drawn on an oval patch of skin; its edge showed on the face. The
+    skin that reaches the edge of an eye piece is taken off (the eye lies on the same skin of the face, so nothing
+    changes but the edge); the white of the eye, the iris, the lids and the lashes stay. -> (new pieces, [eyes])."""
+    out, done = dict(pieces), []
+    if "head-front" not in pieces:
+        return out, done
+    skin = np.asarray(skin_of(pieces.get("face-front", pieces["head-front"])), dtype=np.float64)
+    for p in [k for k in pieces if k.startswith("eye-")]:
+        a = _flat(pieces[p]).copy()
+        m = a[..., 3] > 0.5
+        if not m.any():
+            continue
+        near = m & (np.linalg.norm(a[..., :3] - skin[None, None, :], axis=2) < EYE_SKIN_NEAR)
+        lab, n = ndi.label(near)
+        if n == 0:
+            continue
+        edge = ~ndi.binary_erosion(m, iterations=2) & m          # the piece's own outer rim
+        touching = np.unique(lab[edge & near])
+        patch = np.isin(lab, touching[touching > 0])
+        if patch.sum() < EYE_SKIN_MIN * m.sum():
+            continue
+        # only a patch that rings the eye (it reaches the piece's left, right, top and bottom), not a drawn eyelid
+        y0, y1, x0, x1 = _rows(m)
+        ys, xs = np.where(patch)
+        if not (xs.min() <= x0 + 0.1 * (x1 - x0) and xs.max() >= x1 - 0.1 * (x1 - x0)
+                and ys.min() <= y0 + 0.1 * (y1 - y0) and ys.max() >= y1 - 0.1 * (y1 - y0)):
+            continue
+        # and its soft edge: the skin-tinted pixels right beside it
+        # its soft edge too: the ring of blended skin round the patch (not the dark lashes and lid lines, not the white
+        # of the eye)
+        ring = ndi.binary_dilation(patch, iterations=7) & m & ~patch
+        dark = a[..., :3].max(axis=2) < 0.45
+        white = a[..., :3].min(axis=2) > 0.80
+        patch |= ring & ~dark & ~white
+        a[patch] = 0.0
+        out[p] = a
+        done.append(p)
+    return out, done
+
+
 NECK_TINT_MIN = 0.06     # a drawn neck this far (0-1 RGB) from the face's skin is brought to it
 
 
@@ -1155,6 +1328,7 @@ def _into(v, band, target):
     return 1.0 if band[0] <= v <= band[1] else target / max(v, 1e-6)
 
 
+LONG_COAT_TORSO = 1.8   # a torso (neck to its hem) over this many heads tall wears the whole long coat: not a body measure
 SHOE_SHARE = 0.36        # the bottom of a lower-leg piece that is the shoe (and the ankle): never stretched
 
 
@@ -1195,6 +1369,10 @@ def normalise(pieces):
     wrist_cuff = (pr["wrist"] * s_hand) / max(pr["cuff"] * s_arm, 1e-6)
     s_across = max(CUFF_SQUEEZE_MIN, CUFF_MAX / wrist_cuff) if wrist_cuff > CUFF_MAX else 1.0
     s_leg = _into(pr["leg"] / pr["torso"], LEG_BAND, LEG_TARGET)
+    if pr["torso"] > LONG_COAT_TORSO * pr["head"]:
+        # 13 Dec 2026 (Dr. Fatima): a torso drawn with the whole long coat on it reaches the thighs, so its "waist" is
+        # the coat's hem: the arms were shrunk and the legs stretched to it. The arms and legs stay as drawn.
+        s_arm = s_leg = 1.0
     scales = {"arm": round(s_arm, 4), "hand": round(s_hand, 4), "leg": round(s_leg, 4)}
     if s_across != 1.0:
         scales["hand_across"] = round(s_across, 4)
