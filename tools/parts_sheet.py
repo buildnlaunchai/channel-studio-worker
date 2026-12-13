@@ -235,7 +235,7 @@ Row 5, EYES (7 parts), ONE single eye each (never a pair of eyes), just the eye 
 Row 6, EYEBROWS (6 parts), ONE single eyebrow each (never a pair, not even for the angry and worried ones): 1) neutral; 2) raised; 3) angry, slanting down toward the nose; 4) worried, slanting up toward the nose; 5) happy, a soft high arch; 6) surprised, a high round arch.
 Row 7, MOUTHS (9 parts) for lip sync, all the same size, in this order: A) closed lips pressed together (M, B, P); B) slightly open, teeth together (S, T, EE); C) open (EH); D) wide open (AA); E) rounded open (OH); F) puckered, a small O (OO, W); G) upper teeth on the lower lip (F, V); H) open with the tongue up behind the teeth (L); X) relaxed closed mouth at rest.
 Row 8, EXPRESSION MOUTHS (5 parts), the same scale as row 7: 1) a big open smile, teeth and tongue showing, the corners up; 2) a wide grin, teeth together; 3) a frown, closed, the corners down; 4) a shout, wide open, bigger than mouth D; 5) a small sad mouth, closed, the corners down.
-Row 9, EXTRAS (OPTIONAL: only what this character has, otherwise leave this row out): a hand closed in a grip around a round handle that is NOT drawn (an empty curled hand, a round hole through the fist: the video draws what it holds), the wrist at the top; the lower part of a long coat or skirt, front view, from the waist down, if the character wears one; and the object the character always carries (for example a lantern), alone, at the same scale.
+Row 9, EXTRAS (OPTIONAL: only what this character has, otherwise leave this row out): a hand closed in a grip around a round handle that is NOT drawn (an empty curled hand, a round hole through the fist: the video draws what it holds), the wrist at the top; the lower part of a long coat or skirt, front view, from the waist down, if the character wears one (only its cloth: where it is open, the gap is empty white, no trousers or legs inside); and the object the character always carries (for example a lantern), alone, at the same scale.
 
 Nothing may be cut off by the edge of the canvas.
 LAST CHECK before you finish (the rig has no other nose): look at the two heads in row 1. Each one shows its NOSE in the middle of the face, exactly like the nose of the row 2 head beside it; only the eyes, eyebrows and mouth are missing. If a row 1 head has a plain face with no nose, draw its nose on it now."""
@@ -370,33 +370,37 @@ THE LAYOUT
 
 ROW BY ROW (draw exactly this many drawings in each row)
 Row 1, 5 drawings in one line:
- 1. The head from the front, down to the chin, no neck. It HAS its nose, its hair, headscarf or hat, its ears (only where they show: never on top of a headscarf or hat) and glasses if the character wears them. It has NO eyes, NO eyebrows and NO mouth (they are drawn alone in rows 5 to 8).
- 2. The same head in three-quarter view facing right, made the same way: WITH its nose (pointing right), NO eyes, eyebrows or mouth.
+ 1. The head from the front, down to the chin, no neck. Copy the front head of row 2 and erase ONLY its eyes, eyebrows and mouth. Everything else stays exactly where it is: the NOSE in the middle of the face (the same nose lines as in row 2, never erased), the hair, headscarf or hat, the ears (only where they show: never on top of a headscarf or hat) and the glasses if the character wears them. The face is skin with only the nose (and the glasses) on it.
+ 2. The same head in three-quarter view facing right, made the same way: the row 2 three-quarter head with only its eyes, eyebrows and mouth erased; its NOSE (pointing right) stays.
  3. The torso from the front: shoulders to waist, the neck on top cut flat just under the chin. NO sleeves (it ends at the shoulder seam), no arms, no head, no legs. A long coat, dress or robe is cut at the waist here too: its lower part is drawn alone in row 9.
- 4. The same torso in three-quarter view facing right, no sleeves.
+ 4. The same torso in three-quarter view facing right, no sleeves. The armholes are the color of the clothes: no grey or white disc, ball or circle at the shoulders.
  5. The hips from the front: a short piece from the waistband to just below the crotch, no legs.
 Row 2, 2 drawings: the two heads of row 1 again at the same size, now with their full neutral face.
 Row 3, 5 drawings, each hanging straight down, every round end in the clothing color:
  1. Upper arm, shoulder to elbow, with the whole sleeve, both ends round.
  2. Forearm, elbow to wrist, ending in the sleeve cuff. NO hand on it: the cuff is the end.
  3. Thigh, hip to knee, both ends round.
- 4. Lower leg with its shoe, from the front, the knee end round.
- 5. Lower leg with its shoe from the side, the toe pointing right, the knee end round.
+ 4. Lower leg with its shoe, from the front. Its TOP (the knee end) is a full round half-circle of trouser cloth, never cut flat.
+ 5. Lower leg with its shoe from the side, the toe pointing right. Its TOP is a full round half-circle too.
 Row 4, 4 drawings: the character's RIGHT hand alone (no sleeve, no arm), the wrist round at the TOP, the fingers pointing DOWN:
  1. relaxed, the back of the hand toward us, the thumb on the right;  2. pointing down with the index finger;  3. open, the PALM toward us, the thumb on the left;  4. a fist.
-Row 5, 7 drawings: ONE single eye each, the bare eye only: no glasses frame, no eyebrow, no skin around it, all the same size: open, half closed, closed (a curved line), wide open, happy (an upward arc like ^), sad, angry.
-Row 6, 6 drawings: ONE single eyebrow each (never a pair): neutral, raised, angry (slanting down toward the nose), worried (slanting up toward the nose), happy (a soft high arch), surprised (a high round arch).
+Row 5, 7 drawings: ONE single eye each, the bare eye only (the eyelids, lashes and eyeball): no glasses frame, NO eyebrow and no line above the eye, no skin around it, all the same size. The feeling is shown by the eyelid alone: open; half closed; closed (a curved line); wide open; happy (an upward arc like ^); sad (the upper lid sloping down toward the outer corner); angry (the upper lid sloping down toward the nose).
+Row 6, 6 drawings: ONE single eyebrow each, never a pair, not even for angry and worried: neutral; raised; angry (slanting down toward the nose); worried (slanting up toward the nose); happy (a soft high arch); surprised (a high round arch). Exactly 6 eyebrow strokes in this row, no small marks beside them.
 Row 7, 9 drawings: mouths for lip sync, all the same size, in this order: A closed lips pressed together; B slightly open, teeth together; C open; D wide open; E rounded open (OH); F puckered small O; G upper teeth on the lower lip; H open, tongue up behind the teeth; X relaxed and closed.
 Row 8, 5 drawings: expression mouths at the same scale: a big open smile; a wide grin with the teeth together; a frown; a shout, wider than D; a small sad mouth.
-Row 9, 1 to 3 drawings: 1. a hand closed around a round handle that is NOT drawn (a round empty hole through the fist), the wrist at the top (always); 2. only if the character wears a long coat, skirt, dress or robe: its lower part from the waist down, front view, open at the front exactly as in Image 1; 3. only if the character always carries an object: that object alone.
+Row 9, 1 to 3 drawings: 1. a hand closed around a round handle that is NOT drawn: the fingers curl around an EMPTY round hole you can see through (white inside), like a hand holding an invisible broom stick, the wrist at the top (always); 2. only if the character wears a long coat, skirt, dress or robe: its lower part alone, from the waist down, front view. Draw ONLY the cloth of the coat (or skirt): where the coat is open, the gap between its two sides is empty white. NO trousers, legs or shirt inside it; 3. only if the character always carries an object: that object alone.
 
 CHECK BEFORE YOU SHOW THE PICTURE (go through every line; if one is not true, fix the picture first):
 - The rows have 5, 2, 5, 4, 7, 6, 9 and 5 drawings, then row 9, each row one straight line, no 2 x 2 block anywhere.
 - A long coat, dress or robe: the torsos stop at the waist and its lower part is in row 9.
-- Both row 1 heads show their NOSE, and neither has eyes, eyebrows or a mouth.
+- Count the noses in row 1: there are TWO, one on each head. Neither head has eyes, eyebrows or a mouth.
 - The forearm in row 3 ends at the cuff with NO hand.
 - The torsos have no sleeves; the sleeves are only on the arm drawings.
-- Glasses are only on the heads; the eyes in row 5 have no frames.
+- Glasses are only on the heads; the eyes in row 5 have no frames and no eyebrow lines.
+- Row 6 has 6 single eyebrows, no pair.
+- The lower legs in row 3 have round tops.
+- The grip hand in row 9 has a round empty hole you can see through.
+- The coat piece in row 9 (if any) has nothing inside its opening: no trousers.
 - No grey or white balls on any joint end.
 - No drawing touches another, and nothing is cut off by the edge."""
 
@@ -416,14 +420,17 @@ THE LAYOUT
 ROW BY ROW
 Row 1, 4 drawings: 1. the head from the BACK (hair, headscarf or hat, the ears only where they show, no face), down to the jaw line, no neck; 2. the torso from the BACK, shoulders to waist with the back of the neck and the collar, NO sleeves; 3. the hips from the BACK, a short piece from the waistband to just below the seat; 4. one lower leg with its shoe from the BACK (the heel toward us), the knee end round.
 Row 2, 2 drawings: 1. the head in SIDE view facing right, down to the chin, no neck, WITH its nose (and glasses if worn), NO eye, NO eyebrow, NO mouth; 2. the same side head with its neutral face.
-Row 3, 4 drawings, hands seen from the SIDE, the wrist at the TOP and the fingers pointing DOWN: 1. relaxed; 2. open, the fingers together and straight; 3. closed around a round handle that is NOT drawn, so a round EMPTY HOLE goes through the fist; 4. pinching, the thumb and index finger together.
+Row 3, 4 drawings, hands seen from the SIDE (the little finger side toward us), the wrist at the TOP and the fingers pointing DOWN: 1. relaxed, the fingers softly curved; 2. open, the fingers together and STRAIGHT, flat like a blade (clearly different from drawing 1); 3. closed around a round handle that is NOT drawn: the fingers curl around an EMPTY round hole you can see through (white inside), like holding an invisible broom stick; 4. pinching, the thumb and index finger tips touching.
 Row 4, 4 drawings, the character's RIGHT hand HANGING like the hands in Image 2: the wrist at the TOP and the fingers AND the thumb pointing DOWN (upside down: the program turns them the right way up): 1. thumbs up (here the thumb points DOWN); 2. OK sign; 3. peace (two fingers in a V); 4. open palm facing out, the thumb on the left.
-Row 5, 1 drawing: one thigh seen from the FRONT while sitting, bent toward us so it looks short (about a third of its standing length), both ends round, in the same trousers.
+Row 5, 1 drawing: one thigh of a person sitting on a chair, seen from the FRONT, the knee pointing straight at us. Because it points at us it looks very SHORT: a rounded piece of trouser cloth about a third as long as the standing thigh, as wide as the thigh, both ends round. NOT a bent leg seen from the side, no lower leg, no shoe.
 
 CHECK BEFORE YOU SHOW THE PICTURE (if one is not true, fix the picture first):
 - Each hand is the size of a hand in Image 2, not bigger.
 - In row 4 every wrist is at the TOP, the thumb of the thumbs up points DOWN, nothing lies on its side.
-- The grip hand in row 3 has a round empty hole through it.
+- The grip hand in row 3 has a round empty hole you can see through.
+- Drawings 1 and 2 of row 3 look different: 2 is flat and straight.
+- The sitting thigh in row 5 is a short front view, not a bent leg from the side.
+- The lower leg from the back in row 1 has a round top.
 - The side head in row 2, drawing 1, has its nose and no eye, eyebrow or mouth.
 - The torso from the back has no sleeves.
 - No drawing touches another, nothing is cut off by the edge."""
