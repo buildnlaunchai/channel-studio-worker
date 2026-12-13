@@ -196,8 +196,14 @@ With SFX on, write the cues that matter to `$W/sfx/cues.json` (`[{id, at_s,
 type, cue, description, length_s}]`), then:
 
 ```bash
-python3 tools/sample_run.py sound $SAMPLE --music-mood "<the Style's Sound in two or three words>" --feel "<the look and sound feel>"
+python3 tools/sample_run.py sound $SAMPLE --music-mood "<the Style's Sound in two or three words>" --feel "<the look and sound feel>" \
+    --music-style "<THIS sample's music in one sentence: its place, era, instruments, what it carries>"
 ```
+
+With Settings › Music on ElevenLabs the sample gets its own music made from
+these words (13 Dec 2026; it used to be the same bed made in code every
+time); code makes it only when ElevenLabs cannot. Write `--music-style` from
+this sample's story, never the same words twice.
 
 ## 4. The picture
 

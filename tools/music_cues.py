@@ -19,8 +19,12 @@ is cut to the 3 longest moods; "none"/"silence" are intentional silences. The pl
             {"start_s": 212.5, "end_s": 220, "track": null},           # an intentional silence
             {"start_s": 220, "end_s": 540, "track": "T2", "intensity": "medium"}]}
 
-LOOPS. Each track gets ONE loop: the Sound library's ElevenLabs loop of the same mood (bin/hub music_loops: this
-channel's first), else a new one made with the ElevenLabs Music API (POST /v1/music, model music_v2_5 — the API's
+13 Dec 2026 (every video had the same music): a track's instruments come from one of several palettes of its mood,
+picked by THIS story, and Plan writes each track's `style` from the story (its place, era, people, what the music
+carries: "a lonely 1950s farm at night: harmonica and bowed saw over a low drone"), which leads the prompt.
+
+LOOPS. Each track gets ONE loop: the Sound library's ElevenLabs loop made from this SAME prompt (this video's own,
+kept between rounds; never another video's loop of the same mood), else a new one made with the ElevenLabs Music API (POST /v1/music, model music_v2_5 — the API's
 default is still the deprecated music_v1 — music_length_ms 60000, force_instrumental, a prompt that asks for a
 seamless loopable instrumental bed with no vocals and no intro or outro), checked (length, not silent, steady),
 uploaded and added to the library with its mood (bin/hub add_music_loop) and its cost: the account's credits
@@ -78,6 +82,53 @@ MOODS = {
     "calm": (r"calm|reflect|quiet|peace|neutral|night|soft|still|explain",
              80, "soft piano, a warm pad, light plucked guitar", "calm, steady, reflective"),
 }
+# 13 Dec 2026 (every video sounded the same): each mood has several instrument palettes; a plan picks one by its own
+# story (a hash of its scenes), so two videos of the same mood are scored differently. A track's own `style` (written
+# by Plan from THIS story: its place, era, people, what the music should carry) wins over all of them.
+VARIANTS = {
+    "suspense": ["low sustained strings, a soft heartbeat pulse, felt piano, a dark ambient pad",
+                 "bowed metal and a cello drone, sparse prepared piano, distant low reverb hits",
+                 "a detuned music box over a low organ drone and soft sub pulses",
+                 "slow harmonium chords, scraped strings, a ticking clock-like rimshot, tape hiss"],
+    "tension": ["staccato strings, a low synth bass ostinato, light taiko and toms",
+                "a pulsing analog synth arpeggio, tight electronic drums, string swells",
+                "fast col legno strings, frame drum, low brass stabs",
+                "a driving muted guitar riff, kick and floor tom, a rising synth pad"],
+    "curious": ["pizzicato strings, celesta, soft marimba, brushed percussion",
+                "plucked kalimba, light woodblock, bass clarinet, soft vibraphone",
+                "playful upright bass, brushed snare, glockenspiel, muted trumpet",
+                "a bouncy toy piano, ukulele, shaker and finger snaps"],
+    "heart_touching": ["warm felt piano, soft strings, a solo cello, a gentle pad",
+                       "fingerpicked acoustic guitar, a soft violin line, warm pad",
+                       "a slow solo piano with a distant string choir",
+                       "a soft harp, flute and low strings, very gentle"],
+    "melancholy": ["solo piano, cello, a soft ambient pad",
+                   "a lonely nylon guitar with a distant harmonica and room tone",
+                   "slow viola and a muted piano, a soft tape warble",
+                   "a slow electric piano with a soft reverb tail and a low pad"],
+    "triumphant": ["full strings, soft brass swells, light drums, piano",
+                   "a rising string ostinato, French horns, timpani rolls",
+                   "bright acoustic guitars, claps, a warm synth pad and kick",
+                   "a choir pad, piano octaves, wide strings, light percussion"],
+    "calm": ["soft piano, a warm pad, light plucked guitar",
+             "a gentle Rhodes, soft brushed drums, upright bass",
+             "an ambient guitar with long reverb and a soft synth pad",
+             "slow marimba, a warm string pad, a soft shaker"],
+}
+
+
+def _seed_index(seed, n):
+    """A stable pick 0..n-1 from any text (the plan's scenes, an episode id)."""
+    import hashlib
+    return int(hashlib.sha256(str(seed or "").encode()).hexdigest()[:8], 16) % max(1, n)
+
+
+def palette(mood, seed=None):
+    """The instruments for a mood, chosen by the story (seed), so not every video of this mood sounds alike."""
+    opts = VARIANTS.get(mood) or [MOODS.get(mood, MOODS["calm"])[2]]
+    return opts[_seed_index(f"{seed}|{mood}", len(opts))]
+
+
 NEAR = {  # the closest kept mood when a mood is merged away
     "suspense": ["tension", "calm", "melancholy"], "tension": ["suspense", "triumphant"], "curious": ["calm", "heart_touching"],
     "heart_touching": ["calm", "melancholy", "triumphant"], "melancholy": ["heart_touching", "calm", "suspense"],
@@ -101,8 +152,10 @@ def _intensity(energy):
     return "low" if energy <= 2 else "high" if energy >= 4 else "medium"
 
 
-def plan_cues(plan, length=None):
-    """The plan's scenes -> {tracks, cues}: at most 3 moods, one when one mood covers the story."""
+def plan_cues(plan, length=None, seed=None):
+    """The plan's scenes -> {tracks, cues}: at most 3 moods, one when one mood covers the story. Each track's
+    instruments come from its mood's palettes, picked by this story (seed, else the plan's own words), and it gets
+    a `style` stub for Plan to rewrite from the story."""
     plan = plan.get("plan", plan)
     scenes = sorted(plan.get("scenes") or [], key=lambda s: float(s.get("start_s") or 0))
     if not scenes:
@@ -168,8 +221,10 @@ def plan_cues(plan, length=None):
     tracks = []
     for m in order:
         energies = [r["energy"] for r in raw if r["mood"] == m]
-        _, tempo, inst, _w = MOODS[m]
-        tracks.append({"id": ids[m], "mood": m, "tempo": tempo, "instruments": inst, "intensity": _intensity(sum(energies) / len(energies))})
+        _, tempo, _inst, _w = MOODS[m]
+        story = seed or json.dumps([[s.get("music_cue"), s.get("story_reason"), s.get("set")] for s in scenes], sort_keys=True)
+        tracks.append({"id": ids[m], "mood": m, "tempo": tempo + (_seed_index(story + m, 9) - 4) * 2, "instruments": palette(m, story),
+                       "intensity": _intensity(sum(energies) / len(energies))})
     return {"tracks": tracks, "cues": cues}
 
 
@@ -215,15 +270,21 @@ def cue_at(music, at_s):
 
 # ---------------------------------------------------------------- loops
 
-def loop_prompt(track, feel=None, note=None):
-    """The ElevenLabs Music prompt for one mood's loop."""
-    _rx, tempo, inst, words = MOODS.get(track["mood"], MOODS["calm"])
+def loop_prompt(track, feel=None, note=None, seed=None, loop=True):
+    """The ElevenLabs Music prompt for one mood's loop (loop=False: one piece of the video's length, a sample's bed).
+    The track's own `style` (this story's music, written by Plan) leads; else its instruments, else a palette of
+    its mood picked by `seed`."""
+    _rx, tempo, _inst, words = MOODS.get(track["mood"], MOODS["calm"])
+    inst = track.get("instruments") or palette(track["mood"], seed)
     inten = {"low": "Soft and sparse, low intensity.", "high": "Fuller, with more movement, but still under a voice.",
              "medium": "Moderate intensity."}.get(track.get("intensity") or "medium", "")
-    parts = [f"A seamless, loopable {words} instrumental background bed for a story narrated by a voice-over, "
-             f"{int(track.get('tempo') or tempo)} BPM, {track.get('instruments') or inst}.", inten,
-             "Steady and even from the first second to the last: no intro, no outro, no big build, no ending, no fills "
-             "at the end; it starts and ends at the same energy and key so it loops cleanly.",
+    style = str(track.get("style") or "").strip()
+    kind = "seamless, loopable" if loop else "short"
+    parts = [f"A {kind} {words} instrumental background bed for a story narrated by a voice-over, "
+             f"{int(track.get('tempo') or tempo)} BPM, {inst}.", (f"This story's music: {style[:400]}." if style else ""), inten,
+             ("Steady and even from the first second to the last: no intro, no outro, no big build, no ending, no fills "
+              "at the end; it starts and ends at the same energy and key so it loops cleanly." if loop else
+              "It may breathe and grow a little with the story, without a big ending; it fades out at the end."),
              "No vocals, no singing, no lyrics, no spoken words. Leave room for the voice: no busy lead melody, soft dynamics."]
     if feel:
         parts.append(f"Feel: {str(feel)[:160]}.")
@@ -248,6 +309,18 @@ def compose_loop(prompt, out_path, post_fn=None, length_s=LOOP_S, model=MUSIC_MO
             continue
         raise el.explain(status, data)
     raise el.explain(None)
+
+
+def story_bed(words, out_path, length_s, style=None, feel=None, seed=None, post_fn=None):
+    """13 Dec 2026: a Studio sample's music made with ElevenLabs for THIS sample (it was always the same bed composed in
+    code): one piece of the sample's length, its mood from `words` ("tense, eerie"), this story's `style` and the
+    Guide's sound `feel`. Raises sfx_eleven.ElevenError. -> {file, prompt, mood}."""
+    mood = mood_of(words or "")
+    _rx, tempo, _i, _w = MOODS[mood]
+    track = {"mood": mood, "tempo": tempo, "intensity": "medium", "style": " ".join(x for x in (words, style) if x)}
+    prompt = loop_prompt(track, feel, seed=seed, loop=False)
+    compose_loop(prompt, out_path, post_fn, length_s=max(10.0, min(120.0, float(length_s))))
+    return {"file": out_path, "prompt": prompt, "mood": mood}
 
 
 def check_loop(path, want_s=LOOP_S):
@@ -310,16 +383,19 @@ def make_loops(music, channel_id, out_dir, hub_fn=None, post_fn=None, credits_fn
     for t in music.get("tracks") or []:
         tid, mood = t["id"], t["mood"]
         again = redo == tid
+        prompt = loop_prompt(t, feel, note if again else None, seed=episode_id)
         if not again:
+            # 13 Dec 2026: the library gave every later video the FIRST loop ever made of a mood (one "suspense" loop
+            # for every horror video). A library loop is used again only when it was made from this same prompt (this
+            # video's own loop, kept between rounds), never another video's.
             found = hub_fn("music_loops", {"channel_id": channel_id, "mood": mood}) or {}
-            loops = found.get("loops") or []
+            loops = [x for x in (found.get("loops") or []) if (x.get("prompt") or "").strip() == prompt.strip()]
             if loops:
                 lp = loops[0]
                 path = download(lp["r2_url"], os.path.join(out_dir, f"loop-{mood}-{str(lp['id'])[:8]}.mp3"))
                 out[tid] = {"file": path, "source": "library", "sound_id": lp["id"], "mood": mood, "credits": 0,
                             "here": bool(lp.get("here")), "prompt": lp.get("prompt")}
                 continue
-        prompt = loop_prompt(t, feel, note if again else None)
         path = os.path.join(out_dir, f"loop-{mood}-new.mp3")
         try:
             before = None

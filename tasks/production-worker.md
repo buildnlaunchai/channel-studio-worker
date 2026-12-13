@@ -993,7 +993,12 @@ checklist):
   `track: null`). Write it as the plan's `music` block (`python3
   tools/music_cues.py plan work/plan/save.json --length <s> --write`
   proposes one from the scenes' `music_cue`; edit it to the story, then
-  `check`).
+  `check`). **Give every track a `style`** (13 Dec 2026: every video had
+  the same music): one sentence of THIS story's music, its place, era and
+  people and what the music carries ("a lonely 1950s farm at night: a
+  harmonica and a bowed saw over a low drone"), never just the mood word.
+  It leads the ElevenLabs prompt, so no two videos sound alike; another
+  video's loop of the same mood is never used.
 - **Sound: fewer, better — and the world is heard.** `music_cue` changes at
   beats; one-shot `sfx[]` only on key actions, reveals and transitions,
   never on every movement. A reveal that should land with a sound gets one

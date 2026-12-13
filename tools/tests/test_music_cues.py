@@ -198,8 +198,16 @@ class Loops(unittest.TestCase):
             sfx.download = orig
         return res, sent
 
+    def test_another_videos_loop_of_the_same_mood_is_never_used(self):
+        # 13 Dec 2026: every horror video got the first "suspense" loop ever made
+        lib = {"suspense": [{"id": "snd-other", "r2_url": "https://pub.example/o.mp3", "here": True, "prompt": "another video's prompt"}]}
+        res, sent = self.run_loops(lib)
+        self.assertEqual(res["T1"]["source"], "elevenlabs")
+        self.assertEqual(len(sent), 2)
+
     def test_the_library_first_then_a_new_loop_with_its_cost(self):
-        lib = {"suspense": [{"id": "snd-old", "r2_url": "https://pub.example/old.mp3", "here": True, "prompt": "p"}]}
+        same = mc.loop_prompt(self.TRACKS["tracks"][0], seed="ep-1")           # this video's own loop, from an earlier round
+        lib = {"suspense": [{"id": "snd-old", "r2_url": "https://pub.example/old.mp3", "here": True, "prompt": same}]}
         res, sent = self.run_loops(lib)
         self.assertEqual((res["T1"]["source"], res["T1"]["sound_id"]), ("library", "snd-old"))
         self.assertEqual(res["T2"]["source"], "elevenlabs")
@@ -247,3 +255,33 @@ class Loops(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Variety(unittest.TestCase):
+    """13 Dec 2026: two videos of the same mood are not scored alike."""
+
+    def plan(self, words):
+        return {"scenes": [{"id": "S1", "start_s": 0, "end_s": 120, "energy": 3, "music_cue": "eerie suspense", "story_reason": words}]}
+
+    def test_different_stories_pick_different_palettes(self):
+        picks = {mc.plan_cues(self.plan(f"story {i}"))["tracks"][0]["instruments"] for i in range(12)}
+        self.assertGreater(len(picks), 1)
+
+    def test_the_same_story_always_gets_the_same_palette(self):
+        a = mc.plan_cues(self.plan("a farm at night"))["tracks"][0]
+        b = mc.plan_cues(self.plan("a farm at night"))["tracks"][0]
+        self.assertEqual(a, b)
+
+    def test_a_tracks_style_leads_the_prompt(self):
+        tr = {"id": "T1", "mood": "suspense", "tempo": 70, "style": "a lonely 1950s farm at night: harmonica and bowed saw"}
+        p = mc.loop_prompt(tr, seed="x")
+        self.assertIn("harmonica and bowed saw", p)
+
+    def test_a_sample_bed_is_one_piece_not_a_loop(self):
+        sent = []
+        res = mc.story_bed("tense, eerie", os.devnull, 31.5, style="corn field at dusk", feel="low drone",
+                           seed="s1", post_fn=lambda q, b: (sent.append(b), (200, b"x"))[1])
+        self.assertEqual(sent[0]["music_length_ms"], 31500)
+        self.assertNotIn("loopable", sent[0]["prompt"])
+        self.assertIn("corn field at dusk", sent[0]["prompt"])
+        self.assertEqual(res["mood"], "suspense")

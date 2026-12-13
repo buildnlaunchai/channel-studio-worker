@@ -416,7 +416,7 @@ class Runner:
         return {"vo": self.path("vo", "vo.wav"), "timeline": self.path("vo", "timeline.json"), "clips": self.path("vo", "clips.json")}
 
     # ---- sound
-    def sound(self, music_mood=None, feel=None):
+    def sound(self, music_mood=None, feel=None, music_style=None):
         st = self.state()
         o = st["options"]
         imp = st.get("improve") or {}
@@ -446,15 +446,19 @@ class Runner:
         length = _vo_length(self.path("vo", "timeline.json")) or 30.0
         music = None
         if o.get("music", True):
-            plan = {"scenes": [{"id": "S1", "start_s": 0, "end_s": round(length, 2), "energy": 3,
-                                "music_cue": music_mood or "curious, warm"}]}
-            with open(self.path("music", "plan.json"), "w") as fh:
-                json.dump(plan, fh)
             t0 = time.time()
-            self.sh(py("music.py", "compose", "--plan", self.path("music", "plan.json"), "--length", round(length + 1.5, 2),
-                       "--out", self.path("music", "bed.wav")), what="music compose")
+            # 13 Dec 2026 (every sample had the same code-made bed): Settings › Music = ElevenLabs makes this
+            # sample's own music from its mood, its story's music style and the Guide's sound; code only when it fails
+            music = self._eleven_bed(music_mood, music_style, feel, length + 2.0)
+            if not music:
+                plan = {"scenes": [{"id": "S1", "start_s": 0, "end_s": round(length, 2), "energy": 3,
+                                    "music_cue": music_mood or "curious, warm"}]}
+                with open(self.path("music", "plan.json"), "w") as fh:
+                    json.dump(plan, fh)
+                self.sh(py("music.py", "compose", "--plan", self.path("music", "plan.json"), "--length", round(length + 1.5, 2),
+                           "--out", self.path("music", "bed.wav")), what="music compose")
+                music = self.path("music", "bed.wav")
             self.sh(py("sample_timings.py", "mark", self.path("stats"), "music", "--seconds", round(time.time() - t0, 1)), what="mark")
-            music = self.path("music", "bed.wav")
         has_vo = st["voice_mode"] != "none"
         if not (has_vo or music or cues):
             st["silent"] = True
@@ -533,6 +537,25 @@ class Runner:
                 "check": _load(os.path.join(out, "check.json")),
                 "next": "Open the sheet and every still, write the notes, fix the project"
                         + (f", then review --pass {pass_no + 1}." if pass_no < BEST_PASSES else ", then render.")}
+
+    def _eleven_bed(self, mood, style, feel, length):
+        """This sample's own music from ElevenLabs (Settings › Music = ElevenLabs), else None (code makes it)."""
+        import music_cues
+        try:
+            if music_cues.music_maker() != "elevenlabs":
+                return None
+            out = self.path("music", "eleven.mp3")
+            res = music_cues.story_bed(mood or "curious, warm", out, length, style=style, feel=feel, seed=self.sample)
+            ok, why = music_cues.check_loop(out, want_s=length)
+            if not ok and not str(why).startswith("not steady"):     # a sample's piece may grow with the story
+                self.log(f"ElevenLabs music for the sample was not usable ({why}): composed in code instead")
+                return None
+            with open(self.path("music", "eleven.json"), "w") as fh:
+                json.dump(res, fh, indent=1)
+            return out
+        except Exception as e:  # noqa: BLE001 - music always exists: code makes it when ElevenLabs cannot
+            self.log(f"ElevenLabs music failed for the sample ({str(e)[:200]}): composed in code instead")
+            return None
 
     PEOPLE_RE = re.compile(r"<(LibraryActor|LibraryRig|FigureActor|FigureRig)\b|castActor\(")
 
@@ -975,6 +998,7 @@ def main(argv=None, runner=None):
     p = sub.add_parser("sound")
     p.add_argument("sample")
     p.add_argument("--music-mood")
+    p.add_argument("--music-style", help="this sample's music in a sentence (its place, era, instruments, what it carries)")
     p.add_argument("--feel")
     p = sub.add_parser("review")
     p.add_argument("sample")
@@ -1013,7 +1037,7 @@ def main(argv=None, runner=None):
         elif a.cmd == "voice":
             out = r.voice(a.model)
         elif a.cmd == "sound":
-            out = r.sound(a.music_mood, a.feel)
+            out = r.sound(a.music_mood, a.feel, a.music_style)
         elif a.cmd == "review":
             out = r.review(os.path.abspath(a.project), a.pass_no, a.count)
         elif a.cmd == "assets":
