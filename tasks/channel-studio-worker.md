@@ -20,7 +20,9 @@ The Hub knows this worker by its token: a network secret on the environment adds
    that needs CLAP or Whisper goes to the person's computer when it is online, else it fails with that same message.
    Never fail a stage only because a model is missing when a fallback exists (GrabCut, ground-plane depth,
    ElevenLabs without library search).
-2. **Queued jobs.** Loop: `bin/hub next_job`; `null` → step 3. Otherwise `python3 tools/routing.py "<the job's text>"`
+2. **Queued jobs.** Loop: first `git pull -q --ff-only origin main || true` (13 Dec 2026: a run lasts up to 3 hours,
+   and a fix pushed meanwhile must reach the next job: Officer Reyes was built at 15:22 with the code of 14:00), then
+   read this file again if the pull changed it. Then `bin/hub next_job`; `null` → step 3. Otherwise `python3 tools/routing.py "<the job's text>"`
    (no task → `bin/hub job_done job_id=<id>`, continue). Heavy tools: `bin/hub has_work` says
    `computer_online`. **Online** → voice and sound go to the person's computer (`tools/kokoro_tts.py` does it
    through `agent_job_create`): no `setup.sh full`. **Offline**, or the task needs CLAP/Whisper here (sound index,
@@ -30,7 +32,7 @@ The Hub knows this worker by its token: a network secret on the environment adds
    computer, whether it is online or not.
 3. **Video stages.** Do `tasks/production-worker.md`. Its `claim_episode` answers `null` when nothing is due: go to
    step 4. A real card: the heavy-tools rule of step 2 first, do the stage, finish it as the task file says,
-   and then **do `tasks/production-worker.md` again at once** (a new `start_run` and `claim_episode`): the next stage
+   and then (after the same `git pull -q --ff-only origin main || true`) **do `tasks/production-worker.md` again at once** (a new `start_run` and `claim_episode`): the next stage
    of the same video, or another video, is usually ready now.
 4. `bin/hub has_work`. `"work": true` → back to step 2 (a job or a card came in while you worked). `false` → step 5.
 5. `bin/hub worker_heartbeat note="run finished: <n> stages, <m> jobs"` and stop.
