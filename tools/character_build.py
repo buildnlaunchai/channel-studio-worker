@@ -157,6 +157,27 @@ def apply_layer_fixes(rig, fixes):
     return rig
 
 
+def apply_view_joints(rig, parts, face, view_joints, name="Character", feature_scale=None):
+    """Rig Studio (13 Dec 2026): joints placed in ONE view {view: {part: {joint: [x, y]}}}. A limb's picture is shared
+    by the views (the same upper arm in front, three-quarter and back), so a joint moved in Front used to move the
+    others too. Each view named is built again with its own joints and only its bones are taken (its draw order and
+    every other view stay). A part or joint the rig does not have is skipped. -> rig (in place)."""
+    for v, vj in ((view_joints or {}).items() if isinstance(view_joints, dict) else []):
+        if v not in rig.get("views", {}) or not isinstance(vj, dict) or not vj:
+            continue
+        pv = copy.deepcopy(parts)
+        for p, js in vj.items():
+            if p not in pv or not isinstance(js, dict):
+                continue
+            for j, pt in js.items():
+                if j in pv[p]["joints"] and isinstance(pt, (list, tuple)) and len(pt) == 2:
+                    pv[p]["joints"][j] = [float(pt[0]), float(pt[1])]
+        rv = autorig.build_rig(pv, face, name=name, feature_scale=feature_scale)
+        if v in rv.get("views", {}):
+            rig["views"][v]["bones"] = rv["views"][v]["bones"]
+    return rig
+
+
 def assemble(out_root, key, name, source, parts, face, write_piece, build_id=None, feature_scale=None, extra=None, body="biped",
              under=None):
     """Write the one-character rig library: <out_root>/<lib>/library.json, <cid>/rig.json, pieces (write_piece(dir)),
@@ -175,6 +196,7 @@ def assemble(out_root, key, name, source, parts, face, write_piece, build_id=Non
         rig = quadruped.solve_poses(rig, rl.piece_sizes(os.path.join(cdir, "pieces")), under or {})
     else:
         rig = autorig.build_rig(parts, face, name=name, feature_scale=feature_scale)
+        apply_view_joints(rig, parts, face, ((extra or {}).get("fixes") or {}).get("view_joints"), name, feature_scale)
         if (extra or {}).get("face_off"):                 # Snowy Studio: a mask or helmet hides some face parts
             rig = autorig.without_face_parts(rig, extra["face_off"])
     apply_layer_fixes(rig, (extra or {}).get("fixes"))
