@@ -94,6 +94,24 @@ COAT_PART = "coat-lower"
 _COAT_WORDS = re.compile(r"\b(coat|trench ?coat|overcoat|greatcoat|skirt|dress|gown|robe|cloak|cape|kilt|tunic|frock|habit|kimono|sari|apron|lab ?coat|duster|poncho|abaya|cassock)s?\b", re.I)
 
 
+LONG_TORSO_HEADS = 1.6    # a torso this many heads tall ...
+LONG_TORSO_SHAPE = 1.75   # ... and this much taller than wide hangs below the waist: it wears the whole long coat
+
+
+def long_torso(pieces):
+    """13 Dec 2026: the front torso was drawn with the whole long coat on it (Gemini), not cut at the waist."""
+    t, h = pieces.get("torso-front"), pieces.get("head-front")
+    if t is None or h is None:
+        return False
+    def size(a):
+        m = np.asarray(a)[..., 3] > (0.5 if np.asarray(a).max() <= 1.0 else 127)
+        ys, xs = np.where(m.any(axis=1))[0], np.where(m.any(axis=0))[0]
+        return (ys[-1] - ys[0] + 1, xs[-1] - xs[0] + 1) if ys.size and xs.size else (0, 1)
+    th, tw = size(t)
+    hh, _ = size(h)
+    return hh > 0 and th / hh >= LONG_TORSO_HEADS and th / max(1, tw) >= LONG_TORSO_SHAPE
+
+
 def wears_coat(text):
     """True when a character's look names something that hangs below the waist (a long coat, a skirt, a dress, a robe)."""
     return bool(_COAT_WORDS.search(text or ""))
