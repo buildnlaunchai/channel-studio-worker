@@ -646,45 +646,164 @@ EYE_SKIN_NEAR = 0.14      # a pixel this close (0-1 RGB) to the face's skin is s
 EYE_SKIN_MIN = 0.15       # a skin patch round an eye this share of the piece is the patch Gemini drew (cut away)
 
 
+def _eye_patch(a, skin):
+    """The skin patch of an eye piece that reaches the piece's edge -> (patch mask, piece mask, sides it reaches)."""
+    m = a[..., 3] > 0.5
+    near = m & (np.linalg.norm(a[..., :3] - skin[None, None, :], axis=2) < EYE_SKIN_NEAR)
+    lab, n = ndi.label(near)
+    if n == 0:
+        return None, m, set()
+    edge = ~ndi.binary_erosion(m, iterations=2) & m          # the piece's own outer rim
+    touching = np.unique(lab[edge & near])
+    patch = np.isin(lab, touching[touching > 0])
+    if patch.sum() < EYE_SKIN_MIN * m.sum():
+        return None, m, set()
+    y0, y1, x0, x1 = _rows(m)
+    ys, xs = np.where(patch)
+    sides = {s for s, ok in (("l", xs.min() <= x0 + 0.1 * (x1 - x0)), ("r", xs.max() >= x1 - 0.1 * (x1 - x0)),
+                              ("t", ys.min() <= y0 + 0.1 * (y1 - y0)), ("b", ys.max() >= y1 - 0.1 * (y1 - y0))) if ok}
+    return patch, m, sides
+
+
+EYE_SHEET_RINGS = 4      # this many eyes of a sheet on a full skin oval: the sheet draws every eye on one
+
+
 def drop_eye_skin(pieces):
     """13 Dec 2026 (Dr. Fatima, Gemini): every eye was drawn on an oval patch of skin; its edge showed on the face. The
     skin that reaches the edge of an eye piece is taken off (the eye lies on the same skin of the face, so nothing
-    changes but the edge); the white of the eye, the iris, the lids and the lashes stay. -> (new pieces, [eyes])."""
+    changes but the edge); the white of the eye, the iris, the lids and the lashes stay. -> (new pieces, [eyes]).
+    A patch must ring the eye (left, right, top and bottom), not be a drawn eyelid; when most eyes of the sheet are on
+    such an oval, an eye whose oval is covered at the top (a brow drawn over it) needs only left, right and bottom."""
     out, done = dict(pieces), []
     if "head-front" not in pieces:
         return out, done
     skin = np.asarray(skin_of(pieces.get("face-front", pieces["head-front"])), dtype=np.float64)
+    found = {}
     for p in [k for k in pieces if k.startswith("eye-")]:
         a = _flat(pieces[p]).copy()
-        m = a[..., 3] > 0.5
-        if not m.any():
+        patch, m, sides = _eye_patch(a, skin)
+        if patch is not None:
+            found[p] = (a, patch, m, sides)
+    rings = sum(1 for v in found.values() if v[3] == {"l", "r", "t", "b"})
+    need = ({"l", "r", "b"},) if rings >= EYE_SHEET_RINGS else ()
+    for p, (a, patch, m, sides) in found.items():
+        if sides != {"l", "r", "t", "b"} and not any(n <= sides for n in need):
             continue
-        near = m & (np.linalg.norm(a[..., :3] - skin[None, None, :], axis=2) < EYE_SKIN_NEAR)
-        lab, n = ndi.label(near)
-        if n == 0:
-            continue
-        edge = ~ndi.binary_erosion(m, iterations=2) & m          # the piece's own outer rim
-        touching = np.unique(lab[edge & near])
-        patch = np.isin(lab, touching[touching > 0])
-        if patch.sum() < EYE_SKIN_MIN * m.sum():
-            continue
-        # only a patch that rings the eye (it reaches the piece's left, right, top and bottom), not a drawn eyelid
-        y0, y1, x0, x1 = _rows(m)
-        ys, xs = np.where(patch)
-        if not (xs.min() <= x0 + 0.1 * (x1 - x0) and xs.max() >= x1 - 0.1 * (x1 - x0)
-                and ys.min() <= y0 + 0.1 * (y1 - y0) and ys.max() >= y1 - 0.1 * (y1 - y0)):
-            continue
-        # and its soft edge: the skin-tinted pixels right beside it
         # its soft edge too: the ring of blended skin round the patch (not the dark lashes and lid lines, not the white
         # of the eye)
         ring = ndi.binary_dilation(patch, iterations=7) & m & ~patch
         dark = a[..., :3].max(axis=2) < 0.45
         white = a[..., :3].min(axis=2) > 0.80
-        patch |= ring & ~dark & ~white
+        seen = a[..., 3] > 0.02                                 # the oval's own outline, at the piece's (soft) edge
+        rim = seen & ~ndi.binary_erosion(seen, iterations=6)
+        near_patch = ndi.binary_dilation(patch, iterations=9)
+        patch = patch | (ring & ~dark & ~white) | (rim & near_patch)
         a[patch] = 0.0
-        out[p] = a
+        out[p] = _eye_only(a)
         done.append(p)
     return out, done
+
+
+EYE_BROW_OVER = 0.5      # a stroke over at least this share of the white of the eye's columns is a brow drawn on it
+EYE_SPECK = 0.004        # bits of the oval's soft edge left over (under this share of the piece) are taken off
+
+
+def _eye_only(a):
+    """An eye piece whose oval was taken off: the specks of the oval's soft edge left over are taken off too."""
+    m = a[..., 3] > 0.1
+    lab, n = ndi.label(m, structure=np.ones((3, 3)))
+    if n > 1:
+        sizes = ndi.sum(m, lab, range(1, n + 1))
+        for k in range(1, n + 1):
+            if sizes[k - 1] < EYE_SPECK * m.sum():
+                a[lab == k] = 0.0
+    return a
+
+
+PROP_SKIN = 0.25         # a "prop" this much skin is a hand (Gemini drew the grip hand holding a ring), not an object
+
+
+def drop_hand_props(pieces):
+    """13 Dec 2026 (Dr. Fatima, Gemini): the grip hand was drawn holding a big ring, too big to be read as the grip, so
+    it was cut as the character's prop: a hand she would carry. A prop that is mostly skin is left out (the grip comes
+    from sheet B's side grip, or the fist). -> (pieces, [left out])."""
+    out, gone = dict(pieces), []
+    face = pieces.get("face-front", pieces.get("head-front"))
+    if face is None:
+        return out, gone
+    skin = np.asarray(skin_of(face), dtype=np.float64)
+    for p in prop_parts(pieces):
+        a = _flat(pieces[p])
+        m = a[..., 3] > 0.5
+        if m.any() and (m & (np.linalg.norm(a[..., :3] - skin[None, None, :], axis=2) < 0.15)).sum() >= PROP_SKIN * m.sum():
+            out.pop(p)
+            gone.append(p)
+    return out, gone
+
+
+GRIP_PARTS = ("hand-grip", "hand-side-grip")
+GRIP_HOLE_MIN = 0.02     # a white blob inside a grip hand at least this share of it is the hole (drawn white, not clear)
+
+
+def clear_grip_hole(pieces):
+    """13 Dec 2026 (Gemini): the hole of a grip hand (where a cup's handle or a phone goes) came filled with white. A
+    white blob closed in by the hand (not touching its edge) is made see-through. -> (pieces, [grips])."""
+    out, done = dict(pieces), []
+    for p in GRIP_PARTS:
+        if p not in pieces:
+            continue
+        a = _flat(pieces[p]).copy()
+        m = a[..., 3] > 0.5
+        white = m & (a[..., :3].min(axis=2) > 0.85)
+        lab, n = ndi.label(white)
+        edge = ~ndi.binary_erosion(m, iterations=2) & m
+        hit = False
+        for k in range(1, n + 1):
+            blob = lab == k
+            if blob.sum() >= GRIP_HOLE_MIN * m.sum() and not (blob & edge).any():
+                a[ndi.binary_dilation(blob, iterations=1) & (a[..., :3].min(axis=2) > 0.7)] = 0.0
+                hit = True
+        if hit:
+            out[p] = a
+            done.append(p)
+    return out, done
+
+
+def drop_browed_eyes(pieces, cut):
+    """13 Dec 2026 (Dr. Fatima, Gemini): the angry and sad eyes came with a brow drawn over them (the face then showed
+    two brows). On a sheet whose eyes were on skin ovals (`cut`, from drop_eye_skin), such an eye is left out and
+    face_extras makes it from the half-closed eye, as for a sheet that never drew it. -> (pieces, [left out])."""
+    out = dict(pieces)
+    gone = [p for p in ("eye-sad", "eye-angry") if p in cut and p in out and "eye-half" in out and brow_on_eye(out[p])]
+    for p in gone:
+        out.pop(p)
+    return out, gone
+
+
+def brow_on_eye(rgba):
+    """Is a brow drawn over this eye? (Gemini, Dr. Fatima's angry and sad eyes.) Column by column, above the white of
+    the eye: a stroke with a gap under it, before the lid line. A brow spans much of the eye's width; lashes do not."""
+    a = _flat(rgba)
+    m = a[..., 3] > 0.3
+    white = (a[..., :3].min(axis=2) > 0.80) & (a[..., 3] > 0.5)
+    lab, n = ndi.label(white)
+    if n == 0:
+        return False
+    sizes = ndi.sum(white, lab, range(1, n + 1))
+    big = np.isin(lab, 1 + np.where(sizes >= 0.3 * sizes.max())[0])   # the white each side of the iris (no catchlight)
+    cols = np.where(big.any(axis=0))[0]
+    hit = []
+    for x in cols:
+        wtop = int(np.where(big[:, x])[0][0])
+        col = m[:wtop, x]
+        y = wtop - 1
+        while y >= 0 and col[y]:                            # up through the lid line
+            y -= 1
+        while y >= 0 and not col[y]:                        # the gap
+            y -= 1
+        if y >= 0:
+            hit.append(x)
+    return len(hit) >= EYE_BROW_OVER * len(cols)
 
 
 NECK_TINT_MIN = 0.06     # a drawn neck this far (0-1 RGB) from the face's skin is brought to it

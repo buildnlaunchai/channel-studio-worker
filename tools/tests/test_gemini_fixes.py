@@ -80,3 +80,33 @@ class SheetBPartAlreadyRightTest(unittest.TestCase):
         fitted, _k = ps.pack_fit(a, b)
         _use, left = ps.pack_usable(a, fitted)
         self.assertEqual(left, {})
+
+
+class FatimaSecondSheetTest(unittest.TestCase):
+    """13 Dec 2026, Dr. Fatima's second Gemini sheets: an angry eye whose oval a brow covers at the top, brows drawn on
+    the angry and sad eyes, the grip hand (holding a ring) cut as a prop, a white grip hole, hands drawn 2-3x big."""
+
+    def test_every_eye_loses_its_oval_and_the_browed_ones_are_remade(self):
+        p = cut("fatima2-gemini-sheet-a.png")
+        out, done = autorig.drop_eye_skin(p)
+        self.assertEqual(len(done), 7)
+        _o, gone = autorig.drop_browed_eyes(out, done)
+        self.assertEqual(sorted(gone), ["eye-angry", "eye-sad"])
+
+    def test_old_sheets_keep_their_eyes_props_and_grips(self):
+        for name in OLD:
+            p = cut(name)
+            out, done = autorig.drop_eye_skin(p)
+            self.assertEqual(autorig.drop_browed_eyes(out, done)[1], [], name)
+            self.assertEqual(autorig.drop_hand_props(p)[1], [], name)
+            self.assertEqual(autorig.clear_grip_hole(p)[1], [], name)
+
+    def test_the_hand_prop_is_left_out(self):
+        self.assertEqual(autorig.drop_hand_props(cut("fatima2-gemini-sheet-a.png"))[1], ["prop"])
+
+    def test_sheet_b_keeps_every_hand(self):
+        b = ps.cut_extras(ps.read_sheet(os.path.join(FX, "fatima2-gemini-sheet-b.png")))[0]
+        a = cut("fatima2-gemini-sheet-a.png")
+        _use, left = ps.pack_usable(a, ps.pack_fit(a, b)[0])
+        self.assertEqual(left, {})
+        self.assertEqual(autorig.clear_grip_hole(_use)[1], ["hand-side-grip"])

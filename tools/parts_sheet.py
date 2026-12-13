@@ -1372,7 +1372,21 @@ def pack_fit(sheet_a, sheet_b):
     for p, v in sheet_b.items():
         r = own.get(p, k if abs(k - 1.0) > 0.05 else 1.0)
         out[p] = _resize(v, 1.0 / r) if abs(r - 1.0) > 1e-3 else v
+    # 13 Dec 2026 (Dr. Fatima, Gemini): three hands drawn 2-3 times the size of the others were left out; a hand
+    # still outside the size check after the sheet's scale is brought to sheet A's hands on its own
+    a_hands = [_size(sheet_a[h]) for h in ("hand-relaxed", "hand-point", "hand-open", "hand-fist") if h in sheet_a]
+    a_hand = float(np.median([w * h for w, h in a_hands])) if a_hands else 0.0
+    if a_hand:
+        for b, _a, how, _tol in PACK_PAIRS:
+            if how == "area" and b in out:
+                w, h = _size(out[b])
+                r = (w * h) / a_hand if w and h else 1.0
+                if not 0.5 <= r <= 2.0 and HAND_REFIT[0] <= r <= HAND_REFIT[1]:
+                    out[b] = _resize(out[b], (1.0 / r) ** 0.5)
     return out, round(k, 3)
+
+
+HAND_REFIT = (0.2, 5.0)  # a sheet B hand this far off is still a hand (refitted); further off is something else
 
 
 def pack_check(sheet_a, sheet_b):

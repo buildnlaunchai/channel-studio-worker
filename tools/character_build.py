@@ -242,6 +242,13 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
     pieces, eyes_cut = autorig.drop_eye_skin(pieces)        # 13 Dec: eyes drawn on an oval patch of skin
     if eyes_cut:
         log(f"the skin patch around {len(eyes_cut)} eyes was taken off")
+        pieces, browed = autorig.drop_browed_eyes(pieces, eyes_cut)
+        if browed:
+            log("a brow was drawn on " + ", ".join(browed) + ": made from the half-closed eye instead")
+    pieces, hand_props = autorig.drop_hand_props(pieces)
+    if hand_props:
+        report.setdefault("dropped_extras", []).extend(hand_props)
+        log("left out " + ", ".join(hand_props) + ": a hand, not an object (the grip comes from the side grip or the fist)")
     if ps.COAT_PART in pieces and ps.long_torso(pieces):
         # 13 Dec 2026 (Dr. Fatima, Gemini): the torsos were drawn with the whole long coat AND its lower part again in
         # the extras row: the coat hung twice. The torso keeps the coat; the extra piece is left out.
@@ -281,6 +288,9 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
         for p, why in sorted(left_out.items()):
             log(f"sheet B: {p} left out: {why}")
         pieces.update(extras)
+        pieces, grips = autorig.clear_grip_hole(pieces)        # 13 Dec: the grip's hole drawn white
+        if grips:
+            log("the hole of " + ", ".join(grips) + " was made see-through")
         report["extras_sheet"] = {"parts": sorted(extras), "rows": xrep.get("rows"), "scaled_from": xrep.get("scaled_from", 1.0),
                                   "left_out": left_out}
         log(f"sheet B: {len(extras)} parts (back view, {sum(1 for p in extras if p.startswith('hand-'))} hands, seated thigh)")
