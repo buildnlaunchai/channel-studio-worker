@@ -2664,14 +2664,15 @@ if __name__ == "__main__":
 # ---------------------------------------------------------------- the back view's feet (13 Dec 2026)
 
 HEEL_TOE_OUT = 0.25      # a back shin whose shoe reaches this share of the leg's width out on ONE side shows its toe
-HEEL_SPARE = 0.10        # the heel kept: the leg's span and this share of its width each side
+HEEL_SPARE = 0.20        # the heel kept: the leg's span and this share of its width (a little toe shows, pointing out)
 HEEL_INK_PX = 3          # the new edge of the shoe is inked this wide
 
 
 def heel_only(rgba):
     """13 Dec 2026 (Gemini: Officer Reyes, Dr. Fatima, Vince): the lower leg seen from behind was drawn with its shoe
-    turned to one side (the toe out past the leg), so from behind both feet pointed sideways. The shoe is cut back to
-    the heel (the leg's span and a little), its new end rounded and inked like the rest. -> (rgba, changed)."""
+    turned to one side (the toe out past the leg), so from behind both feet pointed sideways. The toe is turned to
+    point OUT (screen left: this picture is the screen-left leg, its mirror the other) and the shoe is cut back to the
+    heel and a little toe, its new end rounded and inked like the rest. -> (rgba, changed)."""
     a = _flat(rgba).copy()
     m = a[..., 3] > 0.5
     if not m.any():
@@ -2689,7 +2690,11 @@ def heel_only(rgba):
     sr = max(w - 1 - np.argmax(m[y][::-1]) for y in shoe if m[y].any())
     out_r, out_l = sr - lr, ll - sl
     if out_r >= HEEL_TOE_OUT * lw and out_l < 0.5 * out_r:
-        cut_at, side = int(round(lr + HEEL_SPARE * lw)), "r"
+        # 13 Dec 2026 (Reyes): from behind the screen-left leg is this picture and the screen-right one its mirror: a
+        # toe drawn to the right made both toes point at each other. Turned so the toe points out (left), the heels
+        # meet in the middle, as people stand
+        b_, _ = heel_only(a[:, ::-1].copy())
+        return b_, True
     elif out_l >= HEEL_TOE_OUT * lw and out_r < 0.5 * out_l:
         cut_at, side = int(round(ll - HEEL_SPARE * lw)), "l"
     else:
