@@ -532,6 +532,46 @@ def _bands(items):
     return out
 
 
+def _split_stacked(bands):
+    """13 Dec 2026 (Dr. Fatima, a Gemini sheet A): the four heads were drawn as a 2 x 2 block beside the tall torsos,
+    so rows 1 and 2 shared one band and every row after it was read one row off ("row 3 needs 5 parts, found 4"). A
+    piece that sits right UNDER another piece of its band (they share its width, not its height) starts a band of its
+    own below; rows_of may still join the two bands into one row when that fits the layout better."""
+    out = []
+    for bd in bands:
+        items = bd["items"]
+        below = []
+        for b in items:
+            bx0, _by0, bx1, _by1 = b["box"]
+            y0, y1 = _vspan(b)
+            for a in items:
+                if a is b:
+                    continue
+                ax0, _ay0, ax1, _ay1 = a["box"]
+                a0, a1 = _vspan(a)
+                xov = min(ax1, bx1) - max(ax0, bx0)
+                if xov < 0.5 * min(ax1 - ax0, bx1 - bx0):
+                    continue
+                # only a like piece under a like piece (a head under a head: about the same size and width),
+                # never a hand under a leg in a band two rows were fused into
+                if not (0.75 <= b["area"] / max(1.0, a["area"]) <= 1.33 and 0.8 <= (bx1 - bx0) / max(1.0, ax1 - ax0) <= 1.25
+                        and 0.85 <= (y1 - y0) / max(1.0, a1 - a0) <= 1.18):
+                    continue
+                if a1 <= y0 + 0.15 * min(a1 - a0, y1 - y0) and a0 < y0:
+                    below.append(b)
+                    break
+        top = [b for b in items if not any(b is x for x in below)]
+        if not below or not top:
+            out.append(bd)
+            continue
+        for grp in (top, below):
+            spans = [_vspan(b) for b in grp]
+            out.append({"y0": min(v[0] for v in spans), "y1": max(v[1] for v in spans), "items": grp})
+    if len(out) != len(bands):
+        return _split_stacked(out)
+    return out
+
+
 def _real(items):
     """The pieces of a row that count as parts when choosing the rows: specks (under SPECK_FRAC of the
     biggest piece) do not."""
@@ -546,7 +586,7 @@ def rows_of(items, expected, join_px=None, with_cost=False):
     whose part counts best match `expected` (fewest missing or extra parts, then the tightest rows).
     A row with too few pieces can still be right (two parts drawn touching are split later), so a
     missing part costs more than an extra one but does not rule the split out."""
-    bands = _bands(items)
+    bands = _split_stacked(_bands(items))
     nb, nr = len(bands), len(expected)
     if nb < nr:
         return (None, bands, float("inf")) if with_cost else (None, bands)
@@ -782,10 +822,10 @@ def row_problem(words, want, members, info):
             if wid[k] > 1.25 * rest[len(rest) // 2]:
                 hint = f" The {ORDINALS[k] if k < len(ORDINALS) else f'#{k + 1}'} piece from the left looks like two parts drawn touching."
         return (head + (hint or " Two parts are probably touching, or one is missing.")
-                + " In the same ChatGPT chat, ask: \"Make the parts sheet again with clear white space around every part,"
+                + " In the same chat (ChatGPT or Gemini), ask: \"Make the parts sheet again with clear white space around every part,"
                 " nothing touching\", then replace Parts sheet A here.")
     return (head + " Something extra is drawn in it (a label, a shadow, a loose piece)."
-            " In the same ChatGPT chat, ask: \"Make the parts sheet again with only the parts, no labels or extra marks\","
+            " In the same chat (ChatGPT or Gemini), ask: \"Make the parts sheet again with only the parts, no labels or extra marks\","
             " then replace Parts sheet A here.")
 
 
