@@ -120,3 +120,13 @@ class ReyesTest(unittest.TestCase):
         out, done = autorig.drop_eye_skin(p)
         self.assertEqual(done, [])
         self.assertEqual(autorig.drop_browed_eyes(out, done)[1], ["eye-angry"])
+
+
+class BackShoeTest(unittest.TestCase):
+    """13 Dec 2026: Gemini drew the back view's shoe turned to one side (the toe out past the leg)."""
+
+    def test_turned_shoes_are_cut_to_the_heel_and_straight_ones_kept(self):
+        for name, turned in (("reyes-gemini-sheet-b.png", True), ("fatima-gemini-sheet-b.png", True),
+                             ("vince-gemini-sheet-b2.png", True), ("fatima2-gemini-sheet-b.png", False)):
+            b = ps.cut_extras(ps.read_sheet(os.path.join(FX, name)))[0]
+            self.assertEqual(autorig.heel_only(b["shin-back"])[1], turned, name)

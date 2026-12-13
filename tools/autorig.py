@@ -2659,3 +2659,65 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ---------------------------------------------------------------- the back view's feet (13 Dec 2026)
+
+HEEL_TOE_OUT = 0.25      # a back shin whose shoe reaches this share of the leg's width out on ONE side shows its toe
+HEEL_SPARE = 0.10        # the heel kept: the leg's span and this share of its width each side
+HEEL_INK_PX = 3          # the new edge of the shoe is inked this wide
+
+
+def heel_only(rgba):
+    """13 Dec 2026 (Gemini: Officer Reyes, Dr. Fatima, Vince): the lower leg seen from behind was drawn with its shoe
+    turned to one side (the toe out past the leg), so from behind both feet pointed sideways. The shoe is cut back to
+    the heel (the leg's span and a little), its new end rounded and inked like the rest. -> (rgba, changed)."""
+    a = _flat(rgba).copy()
+    m = a[..., 3] > 0.5
+    if not m.any():
+        return a, False
+    h, w = m.shape
+    rows = np.where(m.any(axis=1))[0]
+    y0, y1 = rows[0], rows[-1]
+    H = y1 - y0 + 1
+    lefts = [np.argmax(m[y]) for y in range(y0 + int(0.25 * H), y0 + int(0.6 * H))]
+    rights = [w - 1 - np.argmax(m[y][::-1]) for y in range(y0 + int(0.25 * H), y0 + int(0.6 * H))]
+    ll, lr = float(np.median(lefts)), float(np.median(rights))
+    lw = lr - ll
+    shoe = range(y0 + int(0.75 * H), y1 + 1)
+    sl = min(np.argmax(m[y]) for y in shoe if m[y].any())
+    sr = max(w - 1 - np.argmax(m[y][::-1]) for y in shoe if m[y].any())
+    out_r, out_l = sr - lr, ll - sl
+    if out_r >= HEEL_TOE_OUT * lw and out_l < 0.5 * out_r:
+        cut_at, side = int(round(lr + HEEL_SPARE * lw)), "r"
+    elif out_l >= HEEL_TOE_OUT * lw and out_r < 0.5 * out_l:
+        cut_at, side = int(round(ll - HEEL_SPARE * lw)), "l"
+    else:
+        return a, False
+    ink = np.percentile(a[m][:, :3], 3, axis=0)
+    # where the shoe starts: the first row (from the top of the shoe band) reaching past the cut
+    reach = [y for y in range(y0 + int(0.5 * H), y1 + 1)
+             if m[y].any() and ((side == "r" and w - 1 - np.argmax(m[y][::-1]) > cut_at) or
+                                (side == "l" and np.argmax(m[y]) < cut_at))]
+    if not reach:
+        return a, False
+    s0 = reach[0]
+    r = max(4, int(0.5 * (y1 - s0 + 1)))                 # the rounded corner at the bottom of the cut
+    keep = np.ones_like(m)
+    xs = np.arange(w)
+    for y in range(max(0, s0 - 8), h):                   # a few rows higher too: the soft ink of the shoe's top
+        if side == "r":
+            edge = cut_at - (r - np.sqrt(max(0.0, r * r - (y - (y1 - r)) ** 2)) if y > y1 - r else 0)
+            keep[y, xs > edge] = False
+        else:
+            edge = cut_at + (r - np.sqrt(max(0.0, r * r - (y - (y1 - r)) ** 2)) if y > y1 - r else 0)
+            keep[y, xs < edge] = False
+    new = m & keep
+    cut = m & ~keep
+    a[~keep] = 0.0
+    # ink the new edge: the kept pixels next to what was cut
+    rim = new & ndi.binary_dilation(cut, iterations=HEEL_INK_PX)
+    rim[:s0] = False                                     # never above the shoe (the trouser cuff keeps its own edge)
+    a[rim, :3] = ink
+    a[rim, 3] = 1.0
+    return a, True
