@@ -24,6 +24,19 @@ for all active channels.
       videos from the last 14 days with views ≥ 1.5 × that average. You never
       call YouTube yourself. If it reports a quota error, stop refreshing other
       channels, keep going with ideas, and mention it in the run result.
+   1b. **Viral in the niche** (105, 15 Dec 2026; no competitors needed):
+      `bin/hub niche_get channel_id=<id>`. No `words` yet: read the brief
+      (`idea_context`, below) and write **3-6 search words** a viewer of this
+      channel would type on YouTube, each 2-5 words, in the language the
+      channel's videos are found in (e.g. "Mughal history", "Bengal history
+      stories", "history mysteries"), then
+      `bin/hub niche_set channel_id=<id> words='["…","…"]'` (a person's own
+      words are kept; yours only fill an empty list). Then
+      `bin/hub refresh_viral channel_id=<id>`: it searches YouTube for the
+      last 30 days and saves the videos at least 3× their own channel's usual
+      views (Shorts, tiny channels and ad-boosted videos left out). A quota
+      note means YouTube's daily limit was reached: go on with what is there.
+      `bin/hub list_viral channel_id=<id> days=30 > work/viral.json`.
    2. Read:
       - `bin/hub idea_context channel_id=<id> > work/idea_context.json` — the
         brief to write from (Ideas from the Studio Guide, ERP v43): Channel
@@ -44,7 +57,26 @@ for all active channels.
       and say so in the result ("<channel>: no Channel DNA or Studio Guide").
       A channel with only a Studio Guide (e.g. Department of Impossible
       Things) is **not** skipped.
-   4. Write **5 ideas** that fit the brief (from the DNA: niche, audience,
+   4. **From the viral list first** (105): of the 5 ideas, write up to 4
+      from `work/viral.json` (the highest `outlier_ratio` that fit the brief;
+      a trend a person marked `idea` in Trend Radar first, one idea each). For
+      each, read only what is public: the title, the thumbnail, the length,
+      the description and its chapters if any (Claude does not watch the
+      video). Take its **format**, never its words: a new title on this
+      channel's subject (never the viral title or a close copy), and save
+      `source_trend_id` = the viral row's `id`, plus
+      - `format`: one line, the shape of the video ("claim → 3 proofs → the
+        fall → today");
+      - `parts`: 3-7 `{part, theirs, yours}`: each part of their video in a
+        few words, and the same part in yours;
+      - `why`: 2-4 short lines on why it worked ("Title: …", "Thumbnail: …",
+        "Chapters: …"; "Viewers said: …" only from comments you were given);
+        say "guessed from the title and length" when there are no chapters;
+      - `fit`: one sentence on why it fits this channel's Guide;
+      - `shape` (`horizontal` | `vertical`) and `length_s` (the brief's
+        target length, else near the viral video's).
+      The rest (at least 1) come from the brief and the Trend Radar as below.
+   4a. Write **5 ideas** in all that fit the brief (from the DNA: niche, audience,
       tone, format, target length; from the Guide: the premise and story,
       the world, the rules, the lessons) and never touch a banned topic.
       Each is an **episode for this channel's cast**: name the cast keys it

@@ -88,8 +88,12 @@ TOOLS = {
     "list_competitors": "channel_id",
     "refresh_trends": "channel_id",
     "list_trends": "channel_id [days=7]",
+    "niche_get": "channel_id   (105: the channel's search words for viral videos, who set them, the last check)",
+    "niche_set": "channel_id words='[\"Mughal history\", \"British Raj\"]'   (105: 3-6 search words from the Guide; a person's words are kept)",
+    "refresh_viral": "channel_id   (105: YouTube search on the niche words → videos far above their own channel's usual views; server-side, quota-light)",
+    "list_viral": "channel_id [days=30] [limit=60]   (105: the niche's viral videos, highest first: views, usual_views, outlier_ratio, channel, length)",
     "list_ideas": "channel_id [status=suggested|approved|skipped] [limit=100]",
-    "save_ideas": "channel_id rows=[{title, angle, source_trend_id, score_trend, score_dna, score_competition, score_total, dna_version, guide_version, characters, needs_new_character, new_character}]",
+    "save_ideas": "channel_id rows=[{title, angle, source_trend_id, score_trend, score_dna, score_competition, score_total, dna_version, guide_version, characters, needs_new_character, new_character, format?, parts?, why?, fit?, shape?, length_s?}]  (105: format/parts/why/fit/shape/length_s for an idea from a viral video)",
     "idea_context": "channel_id   (v43: the idea brief from Channel DNA, the Studio Guide or both; cast with approved rigs; past titles)",
     "list_recent_episodes": "channel_id [limit=20]",
     "claim_episode": "run_id contract=21",
@@ -220,7 +224,7 @@ except ValueError:
 
 # Tools that write. Each command sends one request_id for all its tries.
 WRITE_TOOLS = {
-    "refresh_trends", "save_ideas", "claim_episode", "finish_stage", "release_episode", "add_note",
+    "refresh_trends", "refresh_viral", "niche_set", "save_ideas", "claim_episode", "finish_stage", "release_episode", "add_note",
     "log_asset", "start_run", "finish_run", "style_ref_status", "save_variant_draft",
     "resolve_review_comment", "save_publish_kit", "save_sound_index", "sound_failed",
     "dna_draft_status", "save_dna_draft", "add_freesound_sound", "log_sound_use", "freesound_fetch",

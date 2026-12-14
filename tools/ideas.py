@@ -124,6 +124,30 @@ def repertory_for(text, ctx: dict):
     return names or None
 
 
+def viral_problems(r: dict) -> list[str]:
+    """105 (15 Dec 2026): an idea from a viral video carries how its format carries over. Checked when present;
+    an idea from a viral video (source_trend_id set) must have a format and its parts."""
+    out: list[str] = []
+    if r.get("source_trend_id") and not (r.get("format") and r.get("parts")):
+        out.append("an idea from a viral video needs format and parts (their part and yours)")
+    if "format" in r and (not isinstance(r["format"], str) or len(r["format"]) > 300):
+        out.append("format is one line of at most 300 characters")
+    if "parts" in r:
+        p = r["parts"]
+        if not isinstance(p, list) or not 2 <= len(p) <= 10 or not all(
+                isinstance(x, dict) and all(isinstance(x.get(k), str) and 0 < len(x[k]) <= 300 for k in ("part", "theirs", "yours")) for x in p):
+            out.append("parts is a list of 2-10 {part, theirs, yours}, each at most 300 characters")
+    if "why" in r and (not isinstance(r["why"], list) or len(r["why"]) > 8 or not all(isinstance(x, str) and len(x) <= 300 for x in r["why"])):
+        out.append("why is a list of at most 8 short lines")
+    if "shape" in r and r["shape"] not in ("horizontal", "vertical"):
+        out.append("shape is horizontal or vertical")
+    if "length_s" in r and (not isinstance(r["length_s"], int) or not 15 <= r["length_s"] <= 3600):
+        out.append("length_s is whole seconds, 15-3600")
+    if "fit" in r and (not isinstance(r["fit"], str) or len(r["fit"]) > 500):
+        out.append("fit is one sentence of at most 500 characters")
+    return out
+
+
 def check(doc: dict, ctx: dict) -> tuple[dict, list[str]]:
     """The save_ideas file, filled and checked against the context. Returns (fixed doc, problems)."""
     problems: list[str] = []
@@ -172,6 +196,7 @@ def check(doc: dict, ctx: dict) -> tuple[dict, list[str]]:
         needs = bool(not_ready or new_char or (r.get("needs_new_character") and not rep))
         if needs and not new_char and not_ready:
             new_char = ", ".join(not_ready)
+        problems += [f"idea {i}: {m}" for m in viral_problems(r)]
         r["characters"] = chars
         r["needs_new_character"] = needs
         r["new_character"] = new_char
