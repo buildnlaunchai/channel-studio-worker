@@ -923,7 +923,11 @@ def rig_pose(rig, view_id, sizes, angles=None, states=None, mirror=None, offset=
         sx, sy = sx * gx, sy * gy
         pivot = rig_piece_pivot(rig, bone, piece, sizes)
         aim = rig["pieces"].get(piece, {}).get("aim")
-        flip = mirror.get(bid, bone.get("mirror", False))
+        # 14 Dec 2026: one drawing per eye and brow state: the second eye and brow mirrored in every view (rig-core pairedFlip)
+        slot = rig.get("slots", {}).get(bone.get("slot") or "")
+        paired = (bid in ("eye_l", "brow_l") and not bone.get("piece") and bool(slot)
+                  and "{side}" not in (slot.get("pattern") or ""))
+        flip = mirror.get(bid, bone.get("mirror", paired))
         img = frame
         if aim is not None:
             img = _mul(img, _rot((90.0 - aim) * (-1 if flip else 1)))

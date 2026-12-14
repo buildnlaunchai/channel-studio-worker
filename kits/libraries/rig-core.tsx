@@ -901,6 +901,14 @@ export const hipWiden = (rig: CutoutRig, viewId: string): number => {
  * Forward kinematics of one view (as tools/rig_library.py rig_pose): each bone's frame (origin at its
  * joint) and its piece's image matrix, in rig units. `grow` multiplies a bone's scale (breathing).
  */
+/** 14 Dec 2026 (a person: "the same eye in both eye places"): a built character has ONE drawing per eye state and per
+ *  brow state. Facing us the second one was mirrored, but in three-quarter it was the same drawing twice: one eye's
+ *  lashes, corner and slant (angry, sad) on the wrong side. The second eye and brow are now mirrored in every view, as
+ *  a rig with its own left and right pieces (a `{side}` pattern, like Mira Hale's) draws them. Built at draw time. */
+export const pairedFlip = (rig: CutoutRig, b: RigBoneDef): boolean =>
+    (b.id === 'eye_l' || b.id === 'brow_l') && !b.piece && !!b.slot && !!rig.slots[b.slot]
+    && !(rig.slots[b.slot].pattern || '').includes('{side}');
+
 export const rigPose = (rig: CutoutRig, viewId: string, opts: {
     angles?: Record<string, number>; states?: Record<string, string>; mirror?: Record<string, boolean>; offset?: Pt; grow?: Record<string, Pt>;
     /** Hub batch 5: a bone's joint moved by this much (rig units, in its parent's frame): a walk gathers the hips. */
@@ -926,7 +934,7 @@ export const rigPose = (rig: CutoutRig, viewId: string, opts: {
         const g = grow[b.id] || [1, 1];
         const scale: Pt = [base[0] * mul[0] * g[0], base[1] * mul[1] * g[1]];
         const pivot: Pt = b.piece && b.pivot ? b.pivot : pd && pd.pivot ? pd.pivot : pd ? [pd.size[0] / 2, pd.size[1] / 2] : [0, 0];
-        const flip = mirror[b.id] ?? b.mirror ?? false;
+        const flip = mirror[b.id] ?? b.mirror ?? pairedFlip(rig, b);
         // hub batch 6: the hips' piece as wide against the torso as facing us (the legs keep their joints: `scale` below)
         const wide = b.id === 'pelvis' ? hipWiden(rig, viewId) : 1;
         let image = frame;
