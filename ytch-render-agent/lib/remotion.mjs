@@ -1,7 +1,7 @@
 // Remotion for a job: a given project folder (--remotion-dir: the cloud passes
 // the kit, which already has node_modules), or a per-version install kept in
 // the agent's folder (installed once, reused by every later job).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathFor, run } from './util.mjs';
 
@@ -31,6 +31,24 @@ export function npmCommand({ platform = process.platform, execPath = process.exe
   return exists(cli) ? { cmd: execPath, pre: [cli], shell: false } : { cmd: 'npm.cmd', pre: [], shell: true };
 }
 
+/**
+ * npm install into `dir`; when it fails, once more from a clean folder with --legacy-peer-deps (14 Dec 2026: a Mac
+ * mini's npm stopped on "ERESOLVE … partially broken dependency resolution": a half-made earlier install or the
+ * person's own npm settings; npm 10 and 11 install the same list cleanly). -> {code, tail} of the last try.
+ */
+export async function npmInstall({ dir, packages, platform = process.platform, execPath = process.execPath, runFn = run, signal, log = () => {} }) {
+  const npm = npmCommand({ platform, execPath });
+  const base = [...npm.pre, 'install', '--no-audit', '--no-fund', '--loglevel=error'];
+  let r = await runFn(npm.cmd, [...base, ...packages], { cwd: dir, signal, platform, shell: npm.shell });
+  if (r.code === 0 || signal?.aborted) return r;
+  log('npm stopped; trying once more from a clean folder…');
+  for (const f of ['node_modules', 'package-lock.json']) {
+    try { rmSync(join(dir, f), { recursive: true, force: true }); } catch { /* not there */ }
+  }
+  r = await runFn(npm.cmd, [...base, '--legacy-peer-deps', '--prefer-online', ...packages], { cwd: dir, signal, platform, shell: npm.shell });
+  return r;
+}
+
 /** → {cli, dir, version, installed: bool}. Throws a plain message when Remotion can't be found or installed. */
 export async function ensureRemotion({ version, remotionDir, cacheRoot, platform = process.platform, execPath = process.execPath, runFn = run, signal, log = () => {} }) {
   const P = pathFor(platform);
@@ -46,9 +64,8 @@ export async function ensureRemotion({ version, remotionDir, cacheRoot, platform
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: `remotion-${version}`, private: true }, null, 2));
   log(`Installing Remotion ${version} (once; later jobs reuse it)…`);
-  const npm = npmCommand({ platform, execPath });
-  const r = await runFn(npm.cmd, [...npm.pre, 'install', '--no-audit', '--no-fund', '--loglevel=error',
-    `@remotion/cli@${version}`, `remotion@${version}`, 'react@18.3.1', 'react-dom@18.3.1'], { cwd: dir, signal, platform, shell: npm.shell });
-  if (r.code !== 0 || !existsSync(cli)) throw new Error(`npm could not install Remotion ${version} (exit ${r.code}): ${String(r.tail).slice(-300)}`);
+  const r = await npmInstall({ dir, packages: [`@remotion/cli@${version}`, `remotion@${version}`, 'react@18.3.1', 'react-dom@18.3.1'],
+    platform, execPath, runFn, signal, log });
+  if (r.code !== 0 || !existsSync(cli)) throw new Error(`npm could not install Remotion ${version} (exit ${r.code}): ${String(r.tail).slice(-600)}`);
   return { cli, dir, version, installed: true };
 }

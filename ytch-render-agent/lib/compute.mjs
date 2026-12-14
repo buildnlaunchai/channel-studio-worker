@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { npmCommand } from './remotion.mjs';
+import { npmInstall } from './remotion.mjs';
 import { run } from './util.mjs';
 
 export const COMPUTE_VERSION = '1';
@@ -106,10 +106,8 @@ export async function loadLibs({ root, platform = process.platform, execPath = p
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'channel-studio-compute', private: true, type: 'module' }, null, 2));
     log('Installing the voice and sound tools (once; about 1 GB with their models)…');
-    const npm = npmCommand({ platform, execPath });
-    const r = await runFn(npm.cmd, [...npm.pre, 'install', '--no-audit', '--no-fund', '--loglevel=error', ...PACKAGES],
-      { cwd: dir, signal, platform, shell: npm.shell });
-    if (r.code !== 0) throw new Error(`npm could not install the voice tools (exit ${r.code}): ${String(r.tail).slice(-300)}`);
+    const r = await npmInstall({ dir, packages: PACKAGES, platform, execPath, runFn, signal, log });
+    if (r.code !== 0) throw new Error(`npm could not install the voice tools (exit ${r.code}): ${String(r.tail).slice(-600)}`);
   }
   writeFileSync(loader, "export * as kokoro from 'kokoro-js';\nexport * as hf from '@huggingface/transformers';\n");
   const libs = await import(pathToFileURL(loader).href);

@@ -160,3 +160,21 @@ test('status: is the agent running here, and when did it last ask the Hub', () =
   assert.match(localState({ pid: 42, seen_at: '2026-11-22T11:50:00Z' }, { now, alive: () => true }).text, /not reached the Hub for 10 min/);
   assert.match(localState({ pid: 42, seen_at: '2026-11-22T11:00:00Z' }, { now, alive: () => false }).text, /not running \(it stopped 1 h ago\)/);
 });
+
+test('npm install: a failed install is tried once more from a clean folder with --legacy-peer-deps', async () => {
+  const { npmInstall } = await import('../lib/remotion.mjs');
+  const { writeFileSync, mkdirSync, existsSync } = await import('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'npmi-'));
+  mkdirSync(join(dir, 'node_modules', 'x'), { recursive: true });
+  writeFileSync(join(dir, 'package-lock.json'), '{}');
+  const calls = [];
+  const r = await npmInstall({ dir, packages: ['remotion@4.0.543'], platform: 'darwin', execPath: '/nowhere/bin/node',
+    runFn: async (cmd, args) => { calls.push(args); return calls.length === 1 ? { code: 1, tail: 'ERESOLVE' } : { code: 0, tail: '' }; } });
+  assert.equal(r.code, 0);
+  assert.equal(calls.length, 2);
+  assert.ok(!calls[0].includes('--legacy-peer-deps'));
+  assert.ok(calls[1].includes('--legacy-peer-deps') && calls[1].includes('remotion@4.0.543'));
+  assert.ok(!existsSync(join(dir, 'node_modules')) && !existsSync(join(dir, 'package-lock.json')), 'the half-made install is gone');
+  const ok = []; await npmInstall({ dir, packages: ['a'], platform: 'darwin', execPath: '/nowhere/bin/node', runFn: async (c, a) => { ok.push(a); return { code: 0, tail: '' }; } });
+  assert.equal(ok.length, 1, 'a good install runs once');
+});
