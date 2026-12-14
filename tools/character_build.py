@@ -314,7 +314,7 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
         if "shin-back" in pieces:                              # 13 Dec: the back's shoe drawn turned to one side
             pieces["shin-back"], heeled = autorig.heel_only(pieces["shin-back"])
             if heeled:
-                log("the shoe of the back view pointed sideways: cut back to its heel")
+                log("the shoe of the back view pointed in: turned so its toe points out (the shoe kept whole)")
         pieces, grips = autorig.clear_grip_hole(pieces)        # 13 Dec: the grip's hole drawn white
         if grips:
             log("the hole of " + ", ".join(grips) + " was made see-through")

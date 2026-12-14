@@ -125,8 +125,11 @@ class ReyesTest(unittest.TestCase):
 class BackShoeTest(unittest.TestCase):
     """13 Dec 2026: Gemini drew the back view's shoe turned to one side (the toe out past the leg)."""
 
-    def test_turned_shoes_are_cut_to_the_heel_and_straight_ones_kept(self):
+    def test_turned_shoes_point_out_whole_and_straight_ones_kept(self):
         for name, turned in (("reyes-gemini-sheet-b.png", True), ("fatima-gemini-sheet-b.png", True),
                              ("vince-gemini-sheet-b2.png", True), ("fatima2-gemini-sheet-b.png", False)):
             b = ps.cut_extras(ps.read_sheet(os.path.join(FX, name)))[0]
-            self.assertEqual(autorig.heel_only(b["shin-back"])[1], turned, name)
+            a, changed = autorig.heel_only(b["shin-back"])
+            self.assertEqual(changed, turned, name)
+            # 14 Dec 2026: never cut: the shoe keeps every pixel (only turned so its toe points out)
+            self.assertEqual(int((a[..., 3] > 0.5).sum()), int((autorig._flat(b["shin-back"])[..., 3] > 0.5).sum()), name)
