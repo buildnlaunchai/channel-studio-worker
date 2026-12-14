@@ -2605,8 +2605,21 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
     return rig
 
 
+def fix_point(pt):
+    """A saved joint as [x, y], or None when it is not a point (14 Dec 2026: a resized head or hips sent its `neckless`
+    and `crotch` (a yes/no and a height, not points) as empty points [null, null], and the build stopped on them)."""
+    if not isinstance(pt, (list, tuple)) or len(pt) != 2:
+        return None
+    try:
+        x, y = float(pt[0]), float(pt[1])
+    except (TypeError, ValueError):
+        return None
+    return [x, y] if np.isfinite(x) and np.isfinite(y) else None
+
+
 def apply_fixes(parts, face, fixes):
-    """A person's nudges ("Fix this part"): {part: {joint: [x, y]}} and {"face-front"|"face-side": {"eyes": …}}."""
+    """A person's nudges ("Fix this part"): {part: {joint: [x, y]}} and {"face-front"|"face-side": {"eyes": …}}.
+    A joint that is not a point (an empty one, or one whose built value is not a point: crotch, neckless) is skipped."""
     for p, js in (fixes or {}).items():
         if p in ("face-front", "face-side"):
             v = "front" if p == "face-front" else "side"
@@ -2620,7 +2633,10 @@ def apply_fixes(parts, face, fixes):
         for j, pt in js.items():
             if j not in parts[p]["joints"]:
                 raise RigBuildError(f"Fix this part: {p} has no {j} joint")
-            x, y = float(pt[0]), float(pt[1])
+            q = fix_point(pt)
+            if q is None or fix_point(parts[p]["joints"][j]) is None:
+                continue
+            x, y = q
             if not (-0.25 * w <= x <= 1.25 * w and -0.25 * h <= y <= 1.25 * h):
                 raise RigBuildError(f"Fix this part: the {j} of {p} is outside the part")
             parts[p]["joints"][j] = [x, y]

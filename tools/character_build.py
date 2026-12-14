@@ -170,8 +170,9 @@ def apply_view_joints(rig, parts, face, view_joints, name="Character", feature_s
             if p not in pv or not isinstance(js, dict):
                 continue
             for j, pt in js.items():
-                if j in pv[p]["joints"] and isinstance(pt, (list, tuple)) and len(pt) == 2:
-                    pv[p]["joints"][j] = [float(pt[0]), float(pt[1])]
+                q = autorig.fix_point(pt)
+                if j in pv[p]["joints"] and q is not None and autorig.fix_point(pv[p]["joints"][j]) is not None:
+                    pv[p]["joints"][j] = q
         rv = autorig.build_rig(pv, face, name=name, feature_scale=feature_scale)
         if v in rv.get("views", {}):
             rig["views"][v]["bones"] = rv["views"][v]["bones"]
