@@ -2115,7 +2115,8 @@ def side_from_front(face_ref, head, near):
 
     k = (hx1 - hx0) / max(1, fw)
     return {"eyes": [to_head(*e) for e in eyes], "brows": [to_head(*b) for b in brows], "mouth": to_head(mx, my),
-            "scale": round(near["s"] * k, 4), "found": True, "method": "from the front face and where this face was drawn"}
+            "scale": round(near["s"] * k, 4), "found": True, "method": "from the front face and where this face was drawn",
+            **({"mouth_scale": near["mouth_k"]} if near.get("mouth_k") else {})}
 
 
 def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, near=None):
@@ -2186,6 +2187,15 @@ def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, ne
     mx = (eyes[0][1] + eyes[1][1]) / 2 if view == "front" else eyes[0][1] + 0.6 * (eyes[1][1] - eyes[0][1])
     reg = [mx - 0.8 * tw, eyes[0][2] + 1.2 * eh, mx + 0.8 * tw, fy0 + 0.97 * fh]
     mo = _best(img, mouth, reg, skin, [s * 0.8, s, s * 1.25] + ([(s, s * 0.9)] if view != "front" else []))
+    mk = 1.0
+    if view == "front":
+        # 15 Dec 2026 (Rowan Hale): an image tool may draw the mouths as the lower face with its beard, zoomed far more
+        # than the eyes. At the eyes' size such a mouth matched only the chin (0.34) and was drawn tiny there; at its
+        # own size it matches the beard (0.54). A clearly better match at a bigger size gives the mouth its own scale.
+        wide = _best(img, mouth, [mx - 1.0 * tw, eyes[0][2] + 1.2 * eh, mx + 1.0 * tw, fy0 + 0.97 * fh], skin,
+                     [s * f for f in (2.5, 3.0, 3.5, 4.0, 4.5)])   # only a whole lower face: plain lips keep the eyes' size
+        if wide[0] >= max(min_score, mo[0] + 0.12):
+            mo, mk = wide, wide[3] / s
     if mo[0] < min_score * 0.6:
         mo = (0, mx, eyes[0][2] + 0.55 * (fy1 - eyes[0][2]) * 0.6, s)
 
@@ -2195,10 +2205,12 @@ def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, ne
     k = (hx1 - hx0) / max(1, fw)
     return {"eyes": [to_head(e[1], e[2]) for e in eyes], "brows": [to_head(b[1], b[2]) for b in brows],
             "mouth": to_head(mo[1], mo[2]), "scale": round(s * k, 4), "found": True,
+            **({"mouth_scale": round(float(mk), 3)} if mk != 1.0 else {}),
             "ref": {"s": round(float(s), 5), "y": round(float(((eyes[0][2] + eyes[1][2]) / 2 - fy0) / max(1, fh)), 4),
                     "brow_y": round(float(((brows[0][2] + brows[1][2]) / 2 - fy0) / max(1, fh)), 4),
                     "mouth_y": round(float((mo[2] - fy0) / max(1, fh)), 4),
-                    "eye_h": round(float(eh / max(1, fh)), 4), "eye_w": round(float(tw / max(1, fw)), 4)},
+                    "eye_h": round(float(eh / max(1, fh)), 4), "eye_w": round(float(tw / max(1, fw)), 4),
+                    **({"mouth_k": round(float(mk), 3)} if mk != 1.0 else {})},
             "scores": {"eyes": [round(eyes[0][0], 2), round(eyes[1][0], 2)], "mouth": round(mo[0], 2)}}
 
 
@@ -2307,6 +2319,15 @@ def seat_brows(face_v, size):
         y = max(out[0][1], out[1][1])                  # level: the one nearer its eye
         out = [[out[0][0], y], [out[1][0], y]]
     return {**face_v, "brows": out}, moved
+
+
+def _mouth_scale(view, mk):
+    """The mouth bone's scale: its own size when the mouths were drawn at another zoom than the eyes (find_face)."""
+    k = float(mk or 1.0)
+    if view == "front":
+        return {} if k == 1.0 else {"scale": [round(k, 3), round(k, 3)]}
+    # a mouth drawn as the lower face (k > 1) is a front view: in three-quarter it is narrowed more, to the face's width
+    return {"scale": [round((0.72 if k != 1.0 else 0.9) * k, 3), round(k, 3)]}
 
 
 def build_rig(parts, face, name="Character", feature_scale=None, about=None):
@@ -2420,7 +2441,7 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
                   {"id": "eye_l", "parent": "head", "at": _r(eyes[1]), "slot": "eye", **({"mirror": True} if v == "front" else far)},
                   {"id": "brow_r", "parent": "head", "at": _r(brows[0]), "slot": "brow"},
                   {"id": "brow_l", "parent": "head", "at": _r(brows[1]), "slot": "brow", **({"mirror": True} if v == "front" else far)},
-                  {"id": "mouth", "parent": "head", "at": _r(mouth), "slot": "mouth", **({} if v == "front" else {"scale": [0.9, 1]})}]
+                  {"id": "mouth", "parent": "head", "at": _r(mouth), "slot": "mouth", **_mouth_scale(v, f.get("mouth_scale"))}]
         if v == "side":
             for b in bones[1:]:
                 b.setdefault("scale", [1, 1])
