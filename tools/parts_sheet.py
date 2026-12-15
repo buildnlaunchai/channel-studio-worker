@@ -1063,8 +1063,12 @@ def assign(rgb, layout=None, words=None, bg_min=None):
             # a fifth hand drawn in the hands row: the grip hand (only when it is a whole hand, not a broken one)
             got5, info5 = resolve_row(members, len(parts) + 1, lab, w)
             if got5 is not None and not info5["joined"] and not info5["split"]:
-                areas = [b["area"] for b in got5[:-1]]
-                if 0.4 * float(np.median(areas)) <= got5[-1]["area"] <= 2.5 * float(np.median(areas)):
+                # 15 Dec 2026 (Chef Marco): EVERY one of the five must be a whole hand. A broken-off stroke of one hand
+                # (a palm line, a thumb's outline) counted as a hand shifted the row by one: "open" was the stroke, "fist"
+                # the open hand and the grip the fist. Then it is a four-hand row with a piece to join (resolve_row).
+                areas = [b["area"] for b in got5]
+                med = float(np.median(areas))
+                if all(0.4 * med <= a <= 2.5 * med for a in areas):
                     for p, b in zip(parts, got5[:-1]):
                         out[p] = b
                     extras.append(dict(got5[-1], hint="hand-grip"))
