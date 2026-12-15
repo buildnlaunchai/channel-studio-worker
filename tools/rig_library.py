@@ -1910,10 +1910,15 @@ def load_rig(folder, rel):
         if not seen:
             raise RigError(f"{vw}: needs bones")
         draw = v.get("draw")
-        if not isinstance(draw, list) or sorted(draw) != sorted(seen):
-            missing = sorted(set(seen) - set(draw or []))
-            extra = sorted(set(draw or []) - set(seen))
-            raise RigError(f"{vw}.draw must list every bone once (missing {missing}, unknown {extra})")
+        # 15 Dec 2026: a bone left out of draw is a HIDDEN layer (Rig Studio's hide, Hub 064, character_build
+        # apply_layer_fixes): it is not drawn but still carries its children. Only unknown or repeated ids are errors,
+        # and something must be drawn. (Before, a hidden pelvis failed every rebuild: "missing ['pelvis']".)
+        if not isinstance(draw, list) or not draw:
+            raise RigError(f"{vw}.draw must list the bones it draws, back to front")
+        extra = sorted(set(draw) - set(seen))
+        twice = sorted({b for b in draw if draw.count(b) > 1})
+        if extra or twice:
+            raise RigError(f"{vw}.draw must list each bone at most once (unknown {extra}, twice {twice})")
         v["_bones"] = seen
     if not any(v["faces"] == "side" for v in views.values()):
         raise RigError(f"{where}: needs a view that faces the side (it walks and runs in it)")

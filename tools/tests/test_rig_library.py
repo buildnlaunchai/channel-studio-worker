@@ -515,7 +515,7 @@ class RigLibraryTest(unittest.TestCase):
                 return str(cm.exception)
         self.assertIn("pieces/nope.png", bad(lambda r: r["pieces"].update(nope={"scale": 1})))
         self.assertIn("pieces/eye-wide.png", bad(lambda r: r["slots"]["eye"]["states"].append("wide")))
-        self.assertIn("every bone once", bad(lambda r: r["views"]["front"]["draw"].pop()))
+        self.assertIn("at most once", bad(lambda r: r["views"]["front"]["draw"].append(r["views"]["front"]["draw"][0])))  # 15 Dec: a left-out bone = hidden, allowed
         self.assertIn("must come before it", bad(lambda r: r["views"]["front"]["bones"].reverse()))
         self.assertIn("faces the side", bad(lambda r: r["gaits"]["walk"].update(view="front")))
         self.assertIn("no bone 'arm'", bad(lambda r: r["poses"]["wave"]["views"]["front"]["angles"].update(arm=3)))
