@@ -365,6 +365,10 @@ def from_sheet(sheet_path, out_root, key, name, source="upload", build_id=None, 
         face = {"front": front,
                 "side": autorig.find_face(pieces["face-side"], pieces["head-side"], pieces["eye-open"], pieces["brow-neutral"],
                                           pieces["mouth-x"], "side", near=front.get("ref") if front.get("found") else None)}
+        if front.get("mouth_scale"):
+            # mouths drawn as the lower face with the beard: they fade at their edges into the head's own beard
+            pieces = autorig.feather_mouths(pieces)
+            log(f"the mouths were drawn as the lower face (x{front['mouth_scale']} the eyes' size): their edges fade into the head")
         # the brows just above the eyes, whatever the hair, a bald scalp, glasses or a moustache (a person's fix still wins)
         fsize = {p: autorig.drawn_size(pieces[p]) for p in ("eye-open", "brow-neutral")}
         brows_moved = {}

@@ -2326,6 +2326,33 @@ def seat_brows(face_v, size):
     return {**face_v, "brows": out}, moved
 
 
+def feather_mouths(pieces, inner=0.65, outer=1.0):
+    """16 Dec 2026 (Rowan Hale): mouths drawn as the lower face with its beard (find_face's mouth_scale) are pasted over
+    the head's own beard and chin; their straight edges showed as a box (a line under the nose, one down the cheek in
+    three-quarter). Each one fades out toward its edges (an oval: whole inside `inner`, gone at `outer`), so only the
+    lips and the beard right round them are drawn and the head's own beard shows around them."""
+    out = dict(pieces)
+    for p, rgba in pieces.items():
+        if not p.startswith("mouth-"):
+            continue
+        a = np.asarray(rgba, dtype=np.float64)
+        if a.max() > 1.0 + 1e-6:
+            a = a / 255.0
+        a = a.copy()
+        al = a[..., 3]
+        ys, xs = np.nonzero(al > 0.5)
+        if ys.size < 20:
+            continue
+        cy, cx = (ys.min() + ys.max()) / 2.0, (xs.min() + xs.max()) / 2.0
+        ry, rx = max(1.0, (ys.max() - ys.min()) / 2.0), max(1.0, (xs.max() - xs.min()) / 2.0)
+        yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+        d = np.sqrt(((yy - cy) / ry) ** 2 + ((xx - cx) / rx) ** 2)
+        t = np.clip((outer - d) / (outer - inner), 0.0, 1.0)
+        a[..., 3] = al * (t * t * (3 - 2 * t))
+        out[p] = a
+    return out
+
+
 def _mouth_scale(view, mk):
     """The mouth bone's scale: its own size when the mouths were drawn at another zoom than the eyes (find_face)."""
     k = float(mk or 1.0)
