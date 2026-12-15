@@ -30,6 +30,15 @@ New character builds, drafts, Rhubarb lip sync).
   if the person had sent it in a chat. The person's changes go into that Style in the Studio chat, one Guide version
   at a time, and each sample shows them.
 
+## Snowy Studio, 15 Dec 2026: saved guides and a video's own look
+
+- A channel may keep several **saved guides** (Hub 107); the one in use is simply the Guide's current and published
+  version, so nothing changes for a run: follow the pinned Guide as always.
+- **A video may take a library style's LOOK** (`get_episode` → `look`, null = the channel's Guide): only the look
+  (Look, Palette, Fonts, Depth and light, Texture, Space) comes from it; the channel's characters and rigs, voices,
+  camera, pacing, sound, rules and the floor stay. `tasks/reference-build.md` › 0 and `tasks/production-worker.md`
+  › 2 say how; never push the look pack for such a video.
+
 ## Snowy Studio, 3 Dec 2026: people, sets and shots (wins over everything below)
 
 Everything below that says otherwise is out of date: this section wins (after the safety rules and the hard rules).

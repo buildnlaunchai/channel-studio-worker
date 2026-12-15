@@ -418,6 +418,17 @@ the kit's, look's and skills' fonts, exactly as before).
 
 ## 2. The look
 
+- **A video in a library style's look (Hub 107, 15 Dec 2026).** When `work/episode.json` → `look` is set (a person
+  picked a library style for THIS video only), take ONLY the look from it: `look.look` (its Look, Palette, Fonts,
+  Depth and light) replaces the Guide's Style keys of the same names, and `look.look_options` (texture, space)
+  replaces the channel's Texture and Space. Everything else is the channel's: the cast and its rigs (always the
+  channel's own characters, drawn in the style's line and palette), voices, camera, pacing, motion, sound, on-screen
+  text, rules, lessons and the floor (the floor's quality bar and craft; only its look gives way). `look.pack.url`
+  (a `.tar.gz` of the style's look pack, public) may be downloaded into `$W/stylepack/` and used for its theme,
+  palette, textures, sets and props, never its characters or `src/this-video/`. Never `look_pack.py push` for such a
+  video (the channel's own pack stays the channel's look), and say in the stage note which look it used. `look` null
+  = the channel's Guide, as always.
+
 - Kit: `kits/<channel-folder>/`: the folder in the map in `kits/README.md`;
   a channel not in the map uses the slug of its name (`"The Lost World"` →
   `kits/the-lost-world/`).

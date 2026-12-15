@@ -68,6 +68,17 @@ exactly what to change) and `review.comments` on a feedback round.
   look: do not write them again. After the build: `push … --made-by reference`. This video's scenes go in
   `src/this-video/`.
 
+- **A video in a library style's look (Hub 107, 15 Dec 2026).** When `work/episode.json` → `look` is set (a person
+  picked a library style for THIS video only), take ONLY the look from it: `look.look` (its Look, Palette, Fonts,
+  Depth and light) replaces the Guide's Style keys of the same names, and `look.look_options` (texture, space)
+  replaces the channel's Texture and Space. Everything else is the channel's: the cast and its rigs (always the
+  channel's own characters, drawn in the style's line and palette), voices, camera, pacing, motion, sound, on-screen
+  text, rules, lessons and the floor (the floor's quality bar and craft; only its look gives way). `look.pack.url`
+  (a `.tar.gz` of the style's look pack, public) may be downloaded into `$W/stylepack/` and used for its theme,
+  palette, textures, sets and props, never its characters or `src/this-video/`. Never `look_pack.py push` for such a
+  video (the channel's own pack stays the channel's look), and say in the stage note which look it used. `look` null
+  = the channel's Guide, as always.
+
 - **Look options** (`CLAUDE.md` › Look options): this channel's Texture, Space, Camera, Movement and Extras from `bin/hub has_work` → `look_options`, used as direction.
 
 ## Quick Start videos (Snowy Studio)
