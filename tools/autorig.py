@@ -1477,8 +1477,8 @@ def _into(v, band, target):
     return 1.0 if band[0] <= v <= band[1] else target / max(v, 1e-6)
 
 
-ARM_LEG_BAND = (0.68, 0.92)   # shoulder → wrist over hip → sole, for a body whose torso cannot be measured (a long coat)
-ARM_LEG_TARGET = 0.8
+ARM_LEG_BAND = (0.62, 0.8)    # shoulder → wrist over hip → sole, for a body whose torso cannot be measured (a long coat)
+ARM_LEG_TARGET = 0.7
 LONG_COAT_TORSO = 1.8   # a torso (neck to its hem) over this many heads tall wears the whole long coat: not a body measure
 SHOE_SHARE = 0.36        # the bottom of a lower-leg piece that is the shoe (and the ankle): never stretched
 
@@ -1525,7 +1525,7 @@ def normalise(pieces):
         # the coat's hem: the arms were shrunk and the legs stretched to it. The arms and legs stay as drawn.
         s_arm = s_leg = 1.0
         # 16 Dec 2026 (Rowan Hale's cape and tunic): the legs still say how long the arms may be. Shoulder → wrist is
-        # about four fifths of hip → sole; Rowan's arms were drawn LONGER than his legs (1.09) and hung to mid-thigh.
+        # about seven tenths of hip → sole; Rowan's arms were drawn LONGER than his legs (1.09) and hung to mid-thigh.
         s_arm = _into(pr["arm"] / max(pr["leg"], 1e-6), ARM_LEG_BAND, ARM_LEG_TARGET)
     scales = {"arm": round(s_arm, 4), "hand": round(s_hand, 4), "leg": round(s_leg, 4)}
     if s_across != 1.0:
