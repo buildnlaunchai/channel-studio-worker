@@ -1477,6 +1477,8 @@ def _into(v, band, target):
     return 1.0 if band[0] <= v <= band[1] else target / max(v, 1e-6)
 
 
+ARM_LEG_BAND = (0.68, 0.92)   # shoulder → wrist over hip → sole, for a body whose torso cannot be measured (a long coat)
+ARM_LEG_TARGET = 0.8
 LONG_COAT_TORSO = 1.8   # a torso (neck to its hem) over this many heads tall wears the whole long coat: not a body measure
 SHOE_SHARE = 0.36        # the bottom of a lower-leg piece that is the shoe (and the ankle): never stretched
 
@@ -1522,6 +1524,9 @@ def normalise(pieces):
         # 13 Dec 2026 (Dr. Fatima): a torso drawn with the whole long coat on it reaches the thighs, so its "waist" is
         # the coat's hem: the arms were shrunk and the legs stretched to it. The arms and legs stay as drawn.
         s_arm = s_leg = 1.0
+        # 16 Dec 2026 (Rowan Hale's cape and tunic): the legs still say how long the arms may be. Shoulder → wrist is
+        # about four fifths of hip → sole; Rowan's arms were drawn LONGER than his legs (1.09) and hung to mid-thigh.
+        s_arm = _into(pr["arm"] / max(pr["leg"], 1e-6), ARM_LEG_BAND, ARM_LEG_TARGET)
     scales = {"arm": round(s_arm, 4), "hand": round(s_hand, 4), "leg": round(s_leg, 4)}
     if s_across != 1.0:
         scales["hand_across"] = round(s_across, 4)
@@ -2583,8 +2588,10 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
         "wave": {"label": "Wave", "views": {
             "front": {"angles": {"upper_arm_l": -128, "forearm_l": -38, "head": -2}, "slots": {"hand_l": "open"},
                       "wiggle": {"forearm_l": [16, 14]}, "front_of": ["forearm_l", "hand_l"]},
-            "three-quarter": {"angles": {"upper_arm_r": 140, "forearm_r": 40}, "slots": {"hand_r": "open"},
-                              "wiggle": {"forearm_r": [14, 14]}, "front_of": ["forearm_r", "hand_r"]}}},
+            # 16 Dec 2026 (Rowan Hale): the near arm thrown up BEHIND the head read as an arm bent the wrong way; the far
+            # arm raised in front of him, the elbow bent forward, reads as a wave (it stays behind the shoulder's fur)
+            "three-quarter": {"angles": {"upper_arm_l": -130, "forearm_l": -40}, "slots": {"hand_l": "open"},
+                              "wiggle": {"forearm_l": [14, 14]}}}},
         "hand_on_hip": {"label": "Hand on hip", "views": {
             "front": {"angles": {"upper_arm_r": 34, "forearm_r": -112}, "slots": {"hand_r": "fist"},
                       "reach": {"bones": ["upper_arm_r", "forearm_r"], "end": "hand_r", "tip": _r([fist[0] / 2, fist[1] / 2]),
