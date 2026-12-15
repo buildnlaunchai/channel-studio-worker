@@ -1393,6 +1393,19 @@ def pack_fit(sheet_a, sheet_b):
 HAND_REFIT = (0.2, 5.0)  # a sheet B hand this far off is still a hand (refitted); further off is something else
 
 
+BACK_PARTS = ("head-back", "torso-back", "hips-back", "shin-back")
+
+
+def _near_back(back, front, tol=0.16):
+    """15 Dec 2026 (Marcus's backpack, Hassan's shirt tail): a part seen from BEHIND may show what the front does not
+    (a backpack, a shirt hanging out, more hair), so its own main color need not be on the front. It is the same
+    character when the front's main color is on the back too (any of its colors), as with every other part."""
+    if not back or not front or _near(back, front):     # what passed before still passes
+        return True
+    a = front[0][0]
+    return any(float(np.linalg.norm(np.asarray(a) - np.asarray(c))) <= tol for c, _f in back)
+
+
 def pack_check(sheet_a, sheet_b):
     """Does parts sheet B belong with sheet A (the same character, scale and colors)? -> list of plain problems
     (empty = it matches)."""
@@ -1437,7 +1450,7 @@ def pack_problems(sheet_a, sheet_b):
         if not lo <= r <= hi:
             what = "sheet A's hands" if how == "area" and a_hand else f"{a} on sheet A"
             probs.append((b, f"{b} is {round(100 * r)} % the size of {what}: draw sheet B at the same scale"))
-        if b not in NO_COLOR_CHECK and not _near(_colors(sheet_b[b]), _colors(sheet_a[a])):
+        if b not in NO_COLOR_CHECK and not (_near_back if b in BACK_PARTS else _near)(_colors(sheet_b[b]), _colors(sheet_a[a])):
             probs.append((b, f"{b}'s colors do not match {a} on sheet A: the same clothes and skin colors"))
     return probs
 
