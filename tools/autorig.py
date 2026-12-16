@@ -2133,7 +2133,8 @@ def side_from_front(face_ref, head, near):
     k = (hx1 - hx0) / max(1, fw)
     return {"eyes": [to_head(*e) for e in eyes], "brows": [to_head(*b) for b in brows], "mouth": to_head(mx, my),
             "scale": round(near["s"] * k, 4), "found": True, "method": "from the front face and where this face was drawn",
-            **({"mouth_scale": near["mouth_k"]} if near.get("mouth_k") else {})}
+            **({"mouth_scale": near["mouth_k"]} if near.get("mouth_k") else {}),
+            **{k_: near[k_] for k_ in ("brow_k", "lips_k") if near.get(k_)}}
 
 
 def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, near=None):
@@ -2189,10 +2190,11 @@ def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, ne
             return _side_from_near(hm, near, (hx1 - hx0) / max(1, fw))   # Snowy Studio
         return _proportional(hm, view)
     eyes = sorted([e1, e2], key=lambda e: e[1])
+    sizes = {}
     if view == "front":
-        fixed = _eyes_on_skin(img, fa, eye, skin, eyes, min_score)
+        fixed = _eyes_on_skin(img, fa, eye, skin, eyes, min_score, brow, mouth)
         if fixed is not None:
-            eyes, s = fixed
+            eyes, s, sizes = fixed
             tw = s * np.asarray(eye).shape[1]
     eh = s * np.asarray(eye).shape[0]
     brows = []
@@ -2210,7 +2212,7 @@ def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, ne
     reg = [mx - 0.8 * tw, eyes[0][2] + 1.2 * eh, mx + 0.8 * tw, fy0 + 0.97 * fh]
     mo = _best(img, mouth, reg, skin, [s * 0.8, s, s * 1.25] + ([(s, s * 0.9)] if view != "front" else []))
     mk = 1.0
-    if view == "front":
+    if view == "front" and "lips_k" not in sizes:      # lips measured on the face: their size is known
         # 15 Dec 2026 (Rowan Hale): an image tool may draw the mouths as the lower face with its beard, zoomed far more
         # than the eyes. At the eyes' size such a mouth matched only the chin (0.34) and was drawn tiny there; at its
         # own size it matches the beard (0.54). A clearly better match at a bigger size gives the mouth its own scale.
@@ -2228,7 +2230,8 @@ def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, ne
     return {"eyes": [to_head(e[1], e[2]) for e in eyes], "brows": [to_head(b[1], b[2]) for b in brows],
             "mouth": to_head(mo[1], mo[2]), "scale": round(s * k, 4), "found": True,
             **({"mouth_scale": round(float(mk), 3)} if mk != 1.0 else {}),
-            "ref": {"s": round(float(s), 5), "y": round(float(((eyes[0][2] + eyes[1][2]) / 2 - fy0) / max(1, fh)), 4),
+            **{k_: round(v_, 3) for k_, v_ in sizes.items()},
+            "ref": {**{k_: round(v_, 3) for k_, v_ in sizes.items()},"s": round(float(s), 5), "y": round(float(((eyes[0][2] + eyes[1][2]) / 2 - fy0) / max(1, fh)), 4),
                     "brow_y": round(float(((brows[0][2] + brows[1][2]) / 2 - fy0) / max(1, fh)), 4),
                     "mouth_y": round(float((mo[2] - fy0) / max(1, fh)), 4),
                     "eye_h": round(float(eh / max(1, fh)), 4), "eye_w": round(float(tw / max(1, fw)), 4),
@@ -2236,7 +2239,7 @@ def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, ne
             "scores": {"eyes": [round(eyes[0][0], 2), round(eyes[1][0], 2)], "mouth": round(mo[0], 2)}}
 
 
-def _eyes_on_skin(img, fa, eye, skin, eyes, min_score):
+def _eyes_on_skin(img, fa, eye, skin, eyes, min_score, brow=None, mouth=None):
     """16 Dec 2026 (Ysolde Ashmere, Gemini): the sheet's eyes were drawn big with heavy lashes and the reference face's
     eyes small and plain, so the best "eye" was the nose and the other one landed in the hair: one eye in the middle of
     the face. A front face is symmetric: when the two eyes are not either side of the face's own skin (its centre, at one
@@ -2270,7 +2273,15 @@ def _eyes_on_skin(img, fa, eye, skin, eyes, min_score):
         if not len(xx):
             continue
         y0 = sl[0].start + int(rows[0] + 0.4 * (rows[-1] - rows[0] + 1))
-        found.append((sl[1].start + xx.mean(), y0 + yy.mean(), xx.max() - xx.min() + 1))
+        # its width is the dark lash line and iris, never the eyeshadow round it (that made every face part 1.7x big)
+        sub = rgb[sl][int(rows[0] + 0.4 * (rows[-1] - rows[0] + 1)):]
+        dark = lo & (sub.mean(axis=2) < 120)
+        dx = np.nonzero(dark)[1]
+        wid = (np.percentile(dx, 98) - np.percentile(dx, 2) + 1) if len(dx) >= 8 else xx.max() - xx.min() + 1
+        up = m[:int(rows[0] + 0.4 * (rows[-1] - rows[0] + 1))] & (rgb[sl][:int(rows[0] + 0.4 * (rows[-1] - rows[0] + 1))].mean(axis=2) < 120)
+        ux = np.nonzero(up)[1]
+        bw_ = (np.percentile(ux, 98) - np.percentile(ux, 2) + 1) if len(ux) >= 8 else 0.0
+        found.append((sl[1].start + xx.mean(), y0 + yy.mean(), wid, bw_, sl))
     best = None
     for a_ in found:
         for b_ in found:
@@ -2285,9 +2296,22 @@ def _eyes_on_skin(img, fa, eye, skin, eyes, min_score):
     if best is None:
         return None
     ew = max(1.0, _rows(_mask(eye))[3] - _rows(_mask(eye))[2])
-    s = float(np.mean([best[0][2], best[1][2]])) / ew * 1.15     # the sheet's eye with its lashes is a bit wider
+    d = best[1][0] - best[0][0]
+    w = float(np.clip(np.mean([best[0][2], best[1][2]]), 0.45 * d, 0.75 * d))   # an eye is about half the gap between eyes
+    s = w / ew
     pair = [(min_score, best[0][0], best[0][1], s), (min_score, best[1][0], best[1][1], s)]
-    return pair, s
+    # the brows and the lips measured on the same face: an image tool draws them at another size than the eyes
+    sizes = {}
+    bwm = np.mean([best[0][3], best[1][3]])
+    if bwm >= 0.4 * d and brow is not None:
+        sizes["brow_k"] = float(np.clip(bwm / (s * max(1.0, _rows(_mask(brow))[3] - _rows(_mask(brow))[2])), 0.7, 2.0))
+    ey = (best[0][1] + best[1][1]) / 2
+    lips = [f for f in found if abs(f[0] - cx) < 0.1 * sw and f[1] > ey + 0.9 * d and f[1] < ey + 2.2 * d]
+    if lips and mouth is not None:
+        lw = max(f[2] for f in lips)
+        if 0.6 * d <= lw <= 1.6 * d:
+            sizes["lips_k"] = float(np.clip(lw / (s * max(1.0, _rows(_mask(mouth))[3] - _rows(_mask(mouth))[2])), 0.7, 2.0))
+    return pair, s, sizes
 
 
 def _side_from_near(hm, near, k):
@@ -2441,9 +2465,17 @@ def feather_mouths(pieces, inner=0.65, outer=1.0):
 
 
 def _brow_scale(f):
-    """A brow drawn wider than its place (seat_brows' brow_scale): narrower, so the two brows never meet."""
+    """A brow drawn wider than its place (seat_brows' brow_scale): narrower, so the two brows never meet. brow_k: the
+    brows drawn at another size than the eyes (measured on the face, find_face)."""
     k = float(f.get("brow_scale") or 1.0)
-    return {} if k == 1.0 else {"scale": [round(k, 3), 1.0]}
+    b = float(f.get("brow_k") or 1.0)
+    return {} if k == 1.0 and b == 1.0 else {"scale": [round(k * b, 3), round(b, 3)]}
+
+
+def _lips_scale(view, k):
+    """Lips drawn at another size than the eyes (measured on the face): the mouth bone at their size."""
+    k = float(k)
+    return {"scale": [round(k, 3), round(k, 3)]} if view == "front" else {"scale": [round(0.9 * k, 3), round(k, 3)]}
 
 
 def _mouth_scale(view, mk):
@@ -2566,7 +2598,7 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
                   {"id": "eye_l", "parent": "head", "at": _r(eyes[1]), "slot": "eye", **({"mirror": True} if v == "front" else far)},
                   {"id": "brow_r", "parent": "head", "at": _r(brows[0]), "slot": "brow", **_brow_scale(f)},
                   {"id": "brow_l", "parent": "head", "at": _r(brows[1]), "slot": "brow", **({"mirror": True} if v == "front" else far), **_brow_scale(f)},
-                  {"id": "mouth", "parent": "head", "at": _r(mouth), "slot": "mouth", **_mouth_scale(v, f.get("mouth_scale"))}]
+                  {"id": "mouth", "parent": "head", "at": _r(mouth), "slot": "mouth", **(_mouth_scale(v, f.get("mouth_scale")) if f.get("mouth_scale") or not f.get("lips_k") else _lips_scale(v, f["lips_k"]))}]
         if v == "side":
             for b in bones[1:]:
                 b.setdefault("scale", [1, 1])
