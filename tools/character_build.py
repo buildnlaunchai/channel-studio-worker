@@ -157,6 +157,19 @@ def apply_layer_fixes(rig, fixes):
     return rig
 
 
+def apply_rot_fixes(rig, rot):
+    """Rig Studio (16 Dec 2026): a part turned by hand in ONE view {view: {bone: degrees}}, added to the bone's own turn
+    (the Hub shows exactly this live). A view or bone the rig does not have is skipped. -> rig (in place)."""
+    for v, bones in ((rot or {}).items() if isinstance(rot, dict) else []):
+        if v not in rig.get("views", {}) or not isinstance(bones, dict):
+            continue
+        for b in rig["views"][v].get("bones") or []:
+            d = bones.get(b.get("id"))
+            if isinstance(d, (int, float)) and not isinstance(d, bool) and -90 <= d <= 90 and d:
+                b["rot"] = round(float(b.get("rot") or 0) + float(d), 3)
+    return rig
+
+
 def apply_view_joints(rig, parts, face, view_joints, name="Character", feature_scale=None):
     """Rig Studio (13 Dec 2026): joints placed in ONE view {view: {part: {joint: [x, y]}}}. A limb's picture is shared
     by the views (the same upper arm in front, three-quarter and back), so a joint moved in Front used to move the
@@ -201,6 +214,7 @@ def assemble(out_root, key, name, source, parts, face, write_piece, build_id=Non
         if (extra or {}).get("face_off"):                 # Snowy Studio: a mask or helmet hides some face parts
             rig = autorig.without_face_parts(rig, extra["face_off"])
     apply_layer_fixes(rig, (extra or {}).get("fixes"))
+    apply_rot_fixes(rig, ((extra or {}).get("fixes") or {}).get("rot"))
     with open(os.path.join(cdir, "rig.json"), "w", encoding="utf-8") as fh:
         json.dump(rig, fh, indent=1)
     for v in rig["views"]:
