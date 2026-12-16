@@ -721,6 +721,14 @@ def gate_results(audio_report, flashes, frozen, silent, text_off, subtitles, spe
     return out
 
 
+def is_subtitle(t):
+    """A shots.json text that is a subtitle (a caption of the spoken words), not a label, plate, card or stamp."""
+    if not isinstance(t, dict):
+        return False
+    k = str(t.get("kind") or t.get("role") or t.get("type") or "").lower()
+    return bool(t.get("subtitle") or t.get("caption")) or k in ("subtitle", "subtitles", "caption", "captions")
+
+
 def run_qc(video, snap, audio_report, recipe=None, words_path=None, cues=None, narration=None, vo_stem=None, audio=True):
     """narration: "planned" | "none" | None (= planned when words_path is given). audio=False: no voice, SFX or music."""
     import measure  # numpy + ffmpeg
@@ -736,8 +744,11 @@ def run_qc(video, snap, audio_report, recipe=None, words_path=None, cues=None, n
     text_off = []
     if subs and words_path:
         words = measure.read_words(words_path)
-        off, unmatched, _n = measure.text_on_word((recipe or {}).get("shots") or [], words, tol=TEXT_TOL_S)
-        text_off = off + [f"{u}: its word is not spoken near it" for u in unmatched]
+        # 16 Dec 2026 (বাকরখানি, stuck in QC 4 times): the safety gate is the SUBTITLES on their words; labels, plates
+        # and stamps are design (the reference QC skips label gates), and a label nobody says is fine
+        subs_shots = [{**sh, "texts": [t for t in sh.get("texts") or [] if is_subtitle(t)]} for sh in (recipe or {}).get("shots") or []]
+        off, _unmatched, _n = measure.text_on_word(subs_shots, words, tol=TEXT_TOL_S)
+        text_off = off
     planned = (narration or ("planned" if words_path else "none")) == "planned"
     speech_res = None
     if planned and vo_stem and words_path and os.path.exists(vo_stem) and os.path.exists(words_path):

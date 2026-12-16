@@ -1383,7 +1383,11 @@ def read_words(path):
 
 
 def word_key(t):
-    return re.sub(r"[^a-z0-9$%]+", "", t.lower())
+    """A word to compare: lower case, letters and digits of ANY script with their vowel signs (16 Dec 2026: the
+    a-z only key dropped every Bangla letter, so no Bangla text ever matched its spoken word), and $ %."""
+    import unicodedata
+    t = unicodedata.normalize("NFC", str(t).lower())
+    return "".join(ch for ch in t if ch in "$%" or unicodedata.category(ch)[0] in "LMN")
 
 
 STOP = {"the", "a", "an", "and", "or", "of", "to", "in", "on", "at", "for", "is", "it", "its", "was", "by", "with"}
