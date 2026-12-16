@@ -635,6 +635,33 @@ def _bands(items):
     return out
 
 
+def _split_late(bands):
+    """16 Dec 2026 (Torvin Ashby, Gemini): the tall boots of row 3 reached down past most of row 4's hands, so the hands
+    overlapped the limbs' band by more than half their height and joined it; every row after it was read one row off
+    (eyes cut as hands, brows as eyes, mouths as brows). The pieces that START below where most of the band's leading
+    pieces (those starting near its top) already ENDED are a row of their own under it."""
+    out = []
+    for bd in bands:
+        items = bd["items"]
+        if len(items) < 3:
+            out.append(bd)
+            continue
+        top, h = bd["y0"], bd["y1"] - bd["y0"]
+        lead = [b for b in items if _vspan(b)[0] <= top + 0.25 * h]
+        if len(lead) < 2:
+            out.append(bd)
+            continue
+        ends = float(np.median([_vspan(b)[1] for b in lead]))
+        late = [b for b in items if _vspan(b)[0] > ends]
+        if not late or len(late) == len(items):
+            out.append(bd)
+            continue
+        keep = [b for b in items if b not in late]
+        for grp in (keep, late):
+            out.append({"y0": min(_vspan(b)[0] for b in grp), "y1": max(_vspan(b)[1] for b in grp), "items": grp})
+    return out
+
+
 def _split_stacked(bands):
     """13 Dec 2026 (Dr. Fatima, a Gemini sheet A): the four heads were drawn as a 2 x 2 block beside the tall torsos,
     so rows 1 and 2 shared one band and every row after it was read one row off ("row 3 needs 5 parts, found 4"). A
@@ -689,10 +716,19 @@ def rows_of(items, expected, join_px=None, with_cost=False):
     whose part counts best match `expected` (fewest missing or extra parts, then the tightest rows).
     A row with too few pieces can still be right (two parts drawn touching are split later), so a
     missing part costs more than an extra one but does not rule the split out."""
-    bands = _split_stacked(_bands(items))
+    # 16 Dec 2026: the rows read with and without _split_late; the split only when it finds every part of every row
+    # and fits better (two parts drawn touching across rows still need the rows read whole, then split_part)
+    raw = _bands(items)
+    a = _rows_of_bands(_split_stacked(raw), items, expected, join_px)
+    b = _rows_of_bands(_split_stacked(_split_late(raw)), items, expected, join_px)
+    rows, bands, cost = b if b[2] < min(a[2], 100) else a
+    return (rows, bands, cost) if with_cost else (rows, bands)
+
+
+def _rows_of_bands(bands, items, expected, join_px=None):
     nb, nr = len(bands), len(expected)
     if nb < nr:
-        return (None, bands, float("inf")) if with_cost else (None, bands)
+        return (None, bands, float("inf"))
     cnt = {}
 
     def count(i, j):
@@ -718,7 +754,7 @@ def rows_of(items, expected, join_px=None, with_cost=False):
                     best[r][j] = cost
                     back[r][j] = i
     if best[nr][nb] == INF:
-        return (None, bands, INF) if with_cost else (None, bands)
+        return (None, bands, INF)
     cuts, j = [], nb
     for r in range(nr, 0, -1):
         i = back[r][j]
@@ -726,7 +762,7 @@ def rows_of(items, expected, join_px=None, with_cost=False):
         j = i
     cuts.reverse()
     rows = [[b for bd in bands[i:j] for b in bd["items"]] for i, j in cuts]
-    return (rows, bands, best[nr][nb]) if with_cost else (rows, bands)
+    return (rows, bands, best[nr][nb])
 
 
 def _gaps(parts, lab, reach):

@@ -973,8 +973,18 @@ def long_hair_chin(head_rgba, head_m, skin):
         return None
     if not sc:
         return None
-    y0, y1, _, _ = _rows(head_m)
-    return float(sc["chin"][1]) if y1 - sc["chin"][1] > LONG_HAIR * (y1 - y0) else None
+    y0, y1, x0, x1 = _rows(head_m)
+    if y1 - sc["chin"][1] <= LONG_HAIR * (y1 - y0):
+        return None
+    # 16 Dec 2026 (Rowan Hale, Torvin Ashby): a beard goes on below the skin's chin; the face's cut there drew a straight
+    # line across the beard (the drawn neck covered what was under it). The chin is the bottom of what hangs right
+    # under the face's middle: the beard, down to where only the gap between the long hair is left.
+    cx, cy = sc["chin"]
+    half = max(2, int(0.06 * (x1 - x0)))
+    y = int(round(cy))
+    while y + 1 <= y1 and head_m[y + 1, max(0, int(cx) - half):int(cx) + half + 1].mean() >= 0.6:
+        y += 1
+    return float(min(y, cy + 0.12 * (y1 - y0)))
 
 
 def chin_cut(head_m, chin_y):
@@ -2320,10 +2330,26 @@ def seat_brows(face_v, size):
         if not (ok_x and ok_y):
             moved.append(side)
         out.append([round(float(bx), 1), round(float(by), 1)])
+    # 16 Dec 2026 (Torvin Ashby): both brows found toward the middle of the face (38 px apart over eyes 72 px apart)
+    # overlapped as one bar on the forehead: brows much closer together than the eyes sit right over their eyes
+    if len(out) == 2 and len(face_v["eyes"]) == 2:
+        ed = abs(face_v["eyes"][1][0] - face_v["eyes"][0][0])
+        if ed > 0 and abs(out[1][0] - out[0][0]) < 0.8 * ed:
+            out = [[round(float(face_v["eyes"][i][0]), 1), out[i][1]] for i in range(2)]
+            moved = sorted(set(moved) | {"r", "l"})
+        # brows drawn about as wide as the eyes are apart meet in the middle: narrower, to 88 % of the eyes' distance
+        bw = size["brow-neutral"][0] * s
+        if ed > 0 and bw > 0.94 * ed:
+            return {**face_v, "brows": _level(out, eh), "brow_scale": round(0.88 * ed / bw, 3)}, moved
+    return {**face_v, "brows": _level(out, eh)}, moved
+
+
+def _level(out, eh):
     if len(out) == 2 and abs(out[0][1] - out[1][1]) > 0.25 * eh:
         y = max(out[0][1], out[1][1])                  # level: the one nearer its eye
         out = [[out[0][0], y], [out[1][0], y]]
-    return {**face_v, "brows": out}, moved
+    return out
+
 
 
 def feather_mouths(pieces, inner=0.65, outer=1.0):
@@ -2351,6 +2377,12 @@ def feather_mouths(pieces, inner=0.65, outer=1.0):
         a[..., 3] = al * (t * t * (3 - 2 * t))
         out[p] = a
     return out
+
+
+def _brow_scale(f):
+    """A brow drawn wider than its place (seat_brows' brow_scale): narrower, so the two brows never meet."""
+    k = float(f.get("brow_scale") or 1.0)
+    return {} if k == 1.0 else {"scale": [round(k, 3), 1.0]}
 
 
 def _mouth_scale(view, mk):
@@ -2471,8 +2503,8 @@ def build_rig(parts, face, name="Character", feature_scale=None, about=None):
         far = {} if v == "front" else {"scale": [0.78, 1]}
         bones += [{"id": "eye_r", "parent": "head", "at": _r(eyes[0]), "slot": "eye"},
                   {"id": "eye_l", "parent": "head", "at": _r(eyes[1]), "slot": "eye", **({"mirror": True} if v == "front" else far)},
-                  {"id": "brow_r", "parent": "head", "at": _r(brows[0]), "slot": "brow"},
-                  {"id": "brow_l", "parent": "head", "at": _r(brows[1]), "slot": "brow", **({"mirror": True} if v == "front" else far)},
+                  {"id": "brow_r", "parent": "head", "at": _r(brows[0]), "slot": "brow", **_brow_scale(f)},
+                  {"id": "brow_l", "parent": "head", "at": _r(brows[1]), "slot": "brow", **({"mirror": True} if v == "front" else far), **_brow_scale(f)},
                   {"id": "mouth", "parent": "head", "at": _r(mouth), "slot": "mouth", **_mouth_scale(v, f.get("mouth_scale"))}]
         if v == "side":
             for b in bones[1:]:
