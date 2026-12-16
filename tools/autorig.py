@@ -984,6 +984,8 @@ def long_hair_chin(head_rgba, head_m, skin):
     y = int(round(cy))
     while y + 1 <= y1 and head_m[y + 1, max(0, int(cx) - half):int(cx) + half + 1].mean() >= 0.6:
         y += 1
+    if y >= y1 - 0.03 * (y1 - y0):
+        return float(cy)            # hair drawn solid behind the face, down to its ends: no beard, the skin's chin
     return float(min(y, cy + 0.12 * (y1 - y0)))
 
 
@@ -2187,6 +2189,11 @@ def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, ne
             return _side_from_near(hm, near, (hx1 - hx0) / max(1, fw))   # Snowy Studio
         return _proportional(hm, view)
     eyes = sorted([e1, e2], key=lambda e: e[1])
+    if view == "front":
+        fixed = _eyes_on_skin(img, fa, eye, skin, eyes, min_score)
+        if fixed is not None:
+            eyes, s = fixed
+            tw = s * np.asarray(eye).shape[1]
     eh = s * np.asarray(eye).shape[0]
     brows = []
     for i, e in enumerate(eyes):
@@ -2227,6 +2234,60 @@ def find_face(face_ref, head, eye, brow, mouth, view="front", min_score=0.45, ne
                     "eye_h": round(float(eh / max(1, fh)), 4), "eye_w": round(float(tw / max(1, fw)), 4),
                     **({"mouth_k": round(float(mk), 3)} if mk != 1.0 else {})},
             "scores": {"eyes": [round(eyes[0][0], 2), round(eyes[1][0], 2)], "mouth": round(mo[0], 2)}}
+
+
+def _eyes_on_skin(img, fa, eye, skin, eyes, min_score):
+    """16 Dec 2026 (Ysolde Ashmere, Gemini): the sheet's eyes were drawn big with heavy lashes and the reference face's
+    eyes small and plain, so the best "eye" was the nose and the other one landed in the hair: one eye in the middle of
+    the face. A front face is symmetric: when the two eyes are not either side of the face's own skin (its centre, at one
+    height), each eye is looked for again in its own half of the skin, in the skin's upper half. -> (eyes, scale) or None
+    (the eyes were fine, or the search found no better pair)."""
+    rgb = fa[..., :3] * 255.0
+    on = (fa[..., 3] > 0.5) & (np.abs(rgb - np.asarray(skin)).max(axis=2) < 28)
+    ys, xs = np.nonzero(on)
+    if len(xs) < 200:
+        return None
+    sx0, sx1 = np.percentile(xs, 3), np.percentile(xs, 97)
+    sy0, sy1 = np.percentile(ys, 2), np.percentile(ys, 98)
+    sw, sh = sx1 - sx0, sy1 - sy0
+    cx = (sx0 + sx1) / 2
+    (_, xa, ya, _), (_, xb, yb, _) = eyes
+    sym = xa < cx - 0.1 * sw and xb > cx + 0.1 * sw and abs((xa + xb) / 2 - cx) < 0.12 * sw and abs(ya - yb) < 0.1 * sw
+    if sym:
+        return None
+    # the eyes are the two holes in the skin either side of its centre, at one height, in its upper half (an eye and
+    # its brow touching are one hole: the eye is its lower part)
+    holes = ndi.binary_fill_holes(on) & ~on
+    lab, n = ndi.label(holes)
+    found = []
+    for k, sl in enumerate(ndi.find_objects(lab)):
+        m = lab[sl] == k + 1
+        if m.sum() < max(20, 0.0005 * sw * sh):
+            continue
+        rows = np.nonzero(m.any(axis=1))[0]
+        lo = m[int(rows[0] + 0.4 * (rows[-1] - rows[0] + 1)):]
+        yy, xx = np.nonzero(lo)
+        if not len(xx):
+            continue
+        y0 = sl[0].start + int(rows[0] + 0.4 * (rows[-1] - rows[0] + 1))
+        found.append((sl[1].start + xx.mean(), y0 + yy.mean(), xx.max() - xx.min() + 1))
+    best = None
+    for a_ in found:
+        for b_ in found:
+            if not (a_[0] < cx - 0.08 * sw and b_[0] > cx + 0.08 * sw):
+                continue
+            if abs(a_[1] - b_[1]) > 0.06 * sw or abs((a_[0] + b_[0]) / 2 - cx) > 0.08 * sw:
+                continue
+            if not (sy0 + 0.1 * sh < (a_[1] + b_[1]) / 2 < sy0 + 0.6 * sh) or not 0.6 <= a_[2] / max(1, b_[2]) <= 1.6:
+                continue
+            if best is None or (a_[1] + b_[1]) < (best[0][1] + best[1][1]):
+                best = (a_, b_)
+    if best is None:
+        return None
+    ew = max(1.0, _rows(_mask(eye))[3] - _rows(_mask(eye))[2])
+    s = float(np.mean([best[0][2], best[1][2]])) / ew * 1.15     # the sheet's eye with its lashes is a bit wider
+    pair = [(min_score, best[0][0], best[0][1], s), (min_score, best[1][0], best[1][1], s)]
+    return pair, s
 
 
 def _side_from_near(hm, near, k):

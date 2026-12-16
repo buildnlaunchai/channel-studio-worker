@@ -722,6 +722,26 @@ def rows_of(items, expected, join_px=None, with_cost=False):
     a = _rows_of_bands(_split_stacked(raw), items, expected, join_px)
     b = _rows_of_bands(_split_stacked(_split_late(raw)), items, expected, join_px)
     rows, bands, cost = b if b[2] < min(a[2], 100) else a
+    if cost >= 100:
+        # 16 Dec 2026 (Ysolde Ashmere, Gemini): the two face heads and the five limbs drawn side by side in ONE line, so
+        # rows 2 and 3 shared a band ("row 3 needs 5 parts, found 4"). Only when no reading finds every part: a band is
+        # read as two rows side by side (its left pieces the first row, the rest the next), the split that finds them all.
+        base = _split_stacked(raw)
+        for k, bd in enumerate(base):
+            its = sorted(bd["items"], key=lambda x: (x["box"][0] + x["box"][2]) / 2)
+            for cut in range(1, len(its)):
+                left, right = its[:cut], its[cut:]
+                # a clear gap between the two groups, never a cut through overlapping pieces
+                if max(x["box"][2] for x in left) > min(x["box"][0] for x in right):
+                    continue
+                parts = [{"y0": min(_vspan(x)[0] for x in g), "y1": max(_vspan(x)[1] for x in g), "items": g}
+                         for g in (left, right)]
+                c = _rows_of_bands(base[:k] + parts + base[k + 1:], items, expected, join_px)
+                # each side must be a whole row of its own (never one eye lent to the hands row above it)
+                whole = c[0] is not None and all(
+                    any(len(r) == len(g) and all(any(x is y for y in r) for x in g) for r in c[0]) for g in (left, right))
+                if whole and c[2] < 100 and c[2] + 1 < cost:
+                    rows, bands, cost = c[0], c[1], c[2] + 1
     return (rows, bands, cost) if with_cost else (rows, bands)
 
 
