@@ -197,6 +197,10 @@ class Runner:
             fl = self._floor(self.path("claim.json"))       # 072: the approved sample to beat (an improve starts from its parent)
             if fl:
                 st["floor"] = fl
+        # 110 (18 Dec 2026): Retry from this step: what the stopped run had finished comes back (its checkpoint)
+        res = o.get("resume") if isinstance(o.get("resume"), dict) else None
+        if res:
+            st["resume"] = self._resume_setup(res, st)
         import toolchain
         import depth_look
         st["can_3d"] = toolchain.can_3d(claim)
@@ -221,7 +225,8 @@ class Runner:
                                     "No Character style for this channel: design the people from the Guide's Look and the story."),
                 **({"improve": st["improve"]} if st.get("improve") else {}),
                 **({"floor": st["floor"]} if st.get("floor") else {}),
-                "review_passes": 1 if st.get("improve") else (BEST_PASSES if st["quality"] == "best" else FAST_PASSES),
+                **({"resume": st["resume"]} if st.get("resume") else {}),
+                "review_passes": 1 if (st.get("improve") or (st.get("resume") or {}).get("reviewed")) else (BEST_PASSES if st["quality"] == "best" else FAST_PASSES),
                 "checks": "The Guide's Style is the brief (tasks/studio-sample.md). Look at your stills next to the reference "
                           "frames (review) and fix what does not look like it before render.",
                 "files": {"claim": self.path("claim.json"), "guide": self.path("guide.json"), "character_style": self.path("character_style.json"),
@@ -361,12 +366,18 @@ class Runner:
     def voice(self, model=None):
         st = self.state()
         imp = st.get("improve") or {}
+        res = st.get("resume") or {}
+        if res.get("voice_kept"):
+            self.progress("voicing", part=1, detail="Voice kept from the stopped run")
+            return {"vo": self.path("vo", "vo.wav"), "timeline": self.path("vo", "timeline.json"), "clips": self.path("vo", "clips.json"),
+                    "kept": True}
         if imp.get("audio_kept") and not (imp.get("redo") or {}).get("voice"):
             self.progress("voicing", part=1, detail="Voice kept from the sample being improved")
             return {"vo": self.path("vo", "vo.wav"), "timeline": self.path("vo", "timeline.json"), "clips": self.path("vo", "clips.json"),
                     "kept": True}
         self.progress("voicing", detail="No voice" if st["voice_mode"] == "none" else None)
         if st["voice_mode"] == "none":
+            self.checkpoint("voicing")
             return {"voice": "none"}
         claim = self.path("claim.json")
         r = self.run_fn(py("reference.py", "script", self.path("script.md"), "--episode", claim, "--json", self.path("speakers.json")),
@@ -413,6 +424,7 @@ class Runner:
             "" if not lip or not lip.get("words") else f" · {lip['words']} with the simple mouth"))
         self.share("script", self.path("script.md"), "txt")
         self.share("voice", self.path("vo", "vo.wav"))
+        self.checkpoint("voicing")
         return {"vo": self.path("vo", "vo.wav"), "timeline": self.path("vo", "timeline.json"), "clips": self.path("vo", "clips.json")}
 
     # ---- sound
@@ -420,6 +432,9 @@ class Runner:
         st = self.state()
         o = st["options"]
         imp = st.get("improve") or {}
+        if (st.get("resume") or {}).get("sound_kept"):
+            self.progress("sound", part=1, detail="Sound and music kept from the stopped run")
+            return {"master": self.path("master.wav"), "kept": True}
         if imp.get("audio_kept") and not (imp.get("redo") or {}).get("sound"):
             self.progress("sound", part=1, detail="Sound and music kept from the sample being improved")
             return {"master": self.path("master.wav"), "kept": True}
@@ -463,6 +478,7 @@ class Runner:
         if not (has_vo or music or cues):
             st["silent"] = True
             self.save_state(st)
+            self.checkpoint("sound")
             return {"mix": None, "note": "nothing is heard (no voice, SFX or music)"}
         t0 = time.time()
         cmd = py("mixdown.py", "mix", "--narration", "planned" if has_vo else "none")
@@ -485,6 +501,7 @@ class Runner:
             json.dump({"sfx": [n for n in names if n][:20], "music": music_mood or (bool(music) and "music bed") or None}, fh)
         self.share("sound", self.path("sound-share.json"), "json")
         self.share("mix", self.path("master.wav"))
+        self.checkpoint("sound")
         return {"master": self.path("master.wav"), "music": music, "sfx_cues": cues}
 
     # ---- Best: look at the frames
@@ -531,7 +548,9 @@ class Runner:
         st.setdefault("reviews", [])
         if pass_no not in st["reviews"]:
             st["reviews"].append(pass_no)
+        st["project"] = project
         self.save_state(st)
+        self.checkpoint("building")
         return {"sheet": os.path.join(out, "sheet.png"), "notes": os.path.join(out, f"pass{pass_no}.md"),
                 "reference_sheet": os.path.join(out, "ref", "sheet.png"), "reference_notes": os.path.join(out, "ref", "ref-notes.md"),
                 "check": _load(os.path.join(out, "check.json")),
@@ -631,6 +650,7 @@ class Runner:
         st.setdefault("asset_passes", [])
         if pass_no not in st["asset_passes"]:
             st["asset_passes"].append(pass_no)
+        st["project"] = project
         self.save_state(st)
         self.share(f"assets{pass_no}", pairs[0]) if pairs else None
         return {"pictures": pairs, "notes": notes,
@@ -691,6 +711,141 @@ class Runner:
                 shutil.copy2(p, self.path(name))
         return os.path.isfile(self.path("master.wav"))
 
+    # ---- 110 (18 Dec 2026): checkpoints, so a stopped sample carries on from its last finished step
+    RESUME_FILES = ("script.md", "speakers.json", "people.json", "people.ready.json", os.path.join("build", "recipe.json"),
+                    os.path.join("build", "assets.json"), os.path.join("build", "fonts.json"), os.path.join("build", "shots.json"),
+                    os.path.join("build", "brief.json"), os.path.join("build", "sets.json"))
+
+    def checkpoint(self, step, final=False):
+        """Keep what this run has finished on the Hub (the sample's source, the same place 071 keeps a finished
+        sample's project): the script, the voice and sound (_sample_audio/), the shot list and notes (_resume/), and
+        the Remotion project once there is one. A Retry from this step (ytch_studio_sample_resume) starts from it.
+        Best effort: a checkpoint that does not go up only means a retry makes that part again."""
+        try:
+            st = self.state()
+            done = st.setdefault("done", [])
+            if step not in done:
+                done.append(step)
+            self.save_state(st)
+            proj = st.get("project") if st.get("project") and os.path.isdir(st.get("project")) else None
+            base = proj or self.path("checkpoint")
+            os.makedirs(base, exist_ok=True)
+            self._stash_audio(base)
+            rd = os.path.join(base, "_resume")
+            shutil.rmtree(rd, ignore_errors=True)
+            os.makedirs(rd, exist_ok=True)
+            for rel in self.RESUME_FILES:
+                src = self.path(rel)
+                if os.path.isfile(src):          # flat names: the tar leaves out every folder called build
+                    shutil.copy2(src, os.path.join(rd, rel.replace(os.sep, "__")))
+            for kind, passes in (("assets", st.get("asset_passes") or []), ("review", st.get("reviews") or [])):
+                for n in passes:
+                    md = self.path(kind, f"pass{n}", f"pass{n}.md")
+                    if os.path.isfile(md):
+                        os.makedirs(os.path.join(rd, kind, f"pass{n}"), exist_ok=True)
+                        shutil.copy2(md, os.path.join(rd, kind, f"pass{n}", f"pass{n}.md"))
+            with open(os.path.join(rd, "resume.json"), "w", encoding="utf-8") as fh:
+                json.dump({"sample": self.sample, "done": done, "step": step, "final": bool(final), "project": bool(proj),
+                           "asset_passes": st.get("asset_passes") or [], "reviews": st.get("reviews") or [],
+                           "silent": bool(st.get("silent")), "at": time.time()}, fh, indent=1)
+            tgz = self.path("checkpoint.tgz")
+            r = self.run_fn(["tar", "-czf", tgz, "-C", base, "--exclude=node_modules", "--exclude=out", "--exclude=build",
+                             "--exclude=.cache", "--exclude=dist", "--exclude=*.mp4", "--exclude=./public/*.wav", "--exclude=./src/*.wav", "."],
+                            capture_output=True, text=True)
+            if getattr(r, "returncode", 1) != 0 or not os.path.exists(tgz):
+                self.log("checkpoint: tar failed")
+                return None
+            up = self.hub_fn("upload_url", {"file_name": f"sample-{self.sample}-source.tgz", "kind": "sample", "channel_id": st["channel"]})
+            put = self.run_fn(["curl", "-sf", "-X", "PUT", "-H", f"Content-Type: {up['contentType']}", "--upload-file", tgz, up["signedUrl"]],
+                              capture_output=True, text=True)
+            if getattr(put, "returncode", 1) != 0:
+                self.log("checkpoint: upload failed")
+                return None
+            return self.hub_fn("sample_source_save", {"sample_id": self.sample, "claim_id": st["claim"], "r2_key": up["key"],
+                                                       "r2_url": up["publicUrl"]})
+        except Exception as e:  # noqa: BLE001 - a checkpoint never fails the sample
+            self.log(f"checkpoint {step}: {e}")
+            return None
+
+    def _resume_setup(self, res, st):
+        """110: Retry from this step. The stopped sample's checkpoint (else the first sample of a chain of retries)
+        comes back: the script word for word, the voice and sound when they were finished, the shot list, the asset
+        and review notes, and the Remotion project in $W/project. Never raises: no checkpoint = the sample is made
+        as new, from the same idea and options."""
+        out = {"of": res.get("of"), "step": res.get("step"), "auto": bool(res.get("auto")), "done": [], "project": None,
+               "script_kept": False, "voice_kept": False, "sound_kept": False, "reviewed": False}
+        tmp = self.path("resume-src")
+        got = None
+        for sid in [x for x in (res.get("of"), res.get("first")) if x]:
+            try:
+                par = self.hub_fn("sample_source", {"sample_id": sid}) or {}
+            except Exception as e:  # noqa: BLE001
+                self.log(f"sample_source {sid}: {e}")
+                continue
+            out["step"] = out["step"] or par.get("stopped_at_step")
+            src = par.get("source_url")
+            if not src:
+                continue
+            shutil.rmtree(tmp, ignore_errors=True)
+            os.makedirs(tmp, exist_ok=True)
+            tgz = self.path("resume-source.tgz")
+            r = self.run_fn(["curl", "-sfL", "--max-time", "600", "-o", tgz, src], capture_output=True, text=True)
+            if getattr(r, "returncode", 1) != 0 or not os.path.exists(tgz):
+                continue
+            x = self.run_fn(["tar", "-xzf", tgz, "-C", tmp, "--no-same-owner"], capture_output=True, text=True)
+            if getattr(x, "returncode", 1) == 0 and os.path.isfile(os.path.join(tmp, "_resume", "resume.json")):
+                got = sid
+                break
+        if not got:
+            out["do"] = ("Retry from this step: the stopped run kept nothing this run can use (it stopped before its first "
+                         "checkpoint, or it is an older sample). Make the sample as new, from the same idea and options.")
+            return out
+        rd = os.path.join(tmp, "_resume")
+        meta = _load(os.path.join(rd, "resume.json")) or {}
+        out["from"] = got
+        out["done"] = [d for d in meta.get("done") or [] if isinstance(d, str)]
+        for rel in self.RESUME_FILES:
+            p = os.path.join(rd, rel.replace(os.sep, "__"))
+            if os.path.isfile(p):
+                os.makedirs(os.path.dirname(self.path(rel)) or self.w, exist_ok=True)
+                shutil.copy2(p, self.path(rel))
+        out["script_kept"] = os.path.isfile(self.path("script.md")) and "voicing" in out["done"]
+        audio = self._restore_audio(tmp)
+        if os.path.isdir(os.path.join(tmp, "_sample_audio", "vo")) or "voicing" in out["done"]:
+            out["voice_kept"] = "voicing" in out["done"] and (os.path.isfile(self.path("vo", "vo.wav")) or st.get("voice_mode") == "none")
+        out["sound_kept"] = "sound" in out["done"] and (audio or bool(meta.get("silent")))
+        if meta.get("silent"):
+            st["silent"] = True
+        for kind, key in (("assets", "asset_passes"), ("review", "reviews")):
+            passes = [n for n in meta.get(key) or [] if isinstance(n, int)]
+            for n in passes:
+                md = os.path.join(rd, kind, f"pass{n}", f"pass{n}.md")
+                if os.path.isfile(md):
+                    os.makedirs(self.path(kind, f"pass{n}"), exist_ok=True)
+                    shutil.copy2(md, self.path(kind, f"pass{n}", f"pass{n}.md"))
+            st[key] = sorted(set((st.get(key) or []) + passes))
+        if meta.get("project"):
+            proj = self.path("project")
+            shutil.rmtree(proj, ignore_errors=True)
+            shutil.copytree(tmp, proj, ignore=shutil.ignore_patterns("_resume"))
+            out["project"] = proj
+            st["project"] = proj
+            out["reviewed"] = bool(st.get("reviews")) and bool(meta.get("final"))
+        shutil.rmtree(tmp, ignore_errors=True)
+        kept = [w for w, k in (("the script", out["script_kept"]), ("the voice", out["voice_kept"]),
+                               ("the sound and music", out["sound_kept"]), ("the visuals so far", bool(out["project"]))) if k]
+        out["do"] = ("Retry from this step: the stopped run " + (f"(stopped at {out['step']}) " if out["step"] else "") +
+                     "finished " + (", ".join(kept) if kept else "nothing yet") + "; carry on from there and make only what is missing. " +
+                     ("script.md is the stopped run's script: keep it word for word (the voice is kept). " if out["script_kept"] else "") +
+                     ("`voice` and `sound` return at once with what was kept. " if out["sound_kept"] else
+                      "`voice` returns at once with the kept voice. " if out["voice_kept"] else "") +
+                     (f"Its project is in {out['project']}: npm install there and go on building in it (the subjects were drawn and "
+                      "compared already: no asset passes; the shot list is build/recipe.json). " +
+                      ("It was ready to render: one review pass, then render. " if out["reviewed"] else
+                       "Finish the shots, review, then render. ") if out["project"] else "") +
+                     "Say in the summary that it carried on from the stopped run.")
+        return out
+
     @staticmethod
     def _redo_of(notes):
         """What an improve must make again: the voice (a note about a voice line) and the sound (a note about sound or
@@ -707,6 +862,8 @@ class Runner:
     def _asset_gate(self, st):
         if st.get("improve"):
             return                      # 071: the subjects are the parent's; only the notes change
+        if (st.get("resume") or {}).get("project") and st.get("asset_passes"):
+            return                      # 110: the stopped run drew and compared them; its project is here
         need = BEST_ASSET_PASSES if st["quality"] == "best" else FAST_ASSET_PASSES
         if (st.get("floor") or {}).get("project"):
             need = 1                    # 073: the floor's subjects are already approved; check the new ones once
@@ -724,7 +881,7 @@ class Runner:
 
     def render(self, project, vertical=False):
         st = self.state()
-        need = 1 if st.get("improve") else (BEST_PASSES if st["quality"] == "best" else FAST_PASSES)
+        need = 1 if (st.get("improve") or (st.get("resume") or {}).get("reviewed")) else (BEST_PASSES if st["quality"] == "best" else FAST_PASSES)
         st["project"] = project
         self.save_state(st)
         done = [p for p in st.get("reviews", []) if _notes_written(self.path("review", f"pass{p}", f"pass{p}.md"))]
@@ -742,6 +899,7 @@ class Runner:
         self._depth(project, st)
         lo, hi = self.window()
         self._people_motion(project, lo, hi)
+        self.checkpoint("building", final=True)
         self.progress("rendering")
         cmd = py("render_job.py", "bundle", "--project", project, "--composition", "Sample", "--frames", f"{lo}-{hi}",
                  "--quality", st["quality"], "--out", self.path("bundle.tgz"), "--json", self.path("render.json"),

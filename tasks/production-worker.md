@@ -1792,25 +1792,34 @@ needed) and put the stills contact sheet (`kind=frame`) URL in `--note`.
   `npm install`, `npx remotion bundle`. If it is gone (404), rebuild it from
   the script, the VO cue sheet and the look (the Animation stage's steps) in
   this run and upload it again, then render.
-- Render **video only** in chunks of about 1,500 frames. Sound is mixed and muxed at the end. Snowy Studio:
+- Render **video only** in chunks of at most 1,500 frames, **cut at scene starts** (18 Dec 2026). Sound is mixed
+  and muxed at the end. First the chunks: `python3 tools/chunk_plan.py plan --scenes <the final plan.json, or a
+  reference video's build/recipe.json> --frames <total frames> --out work/render/chunks.json`. Each chunk starts on a
+  scene's first frame and is known by its scenes (`key`), not by its frames, so a scene that got longer changes only
+  its own chunk: the scenes after it just move later and keep their files. Snowy Studio:
   every chunk goes through `tools/chunk_render.py`, which sends it to the person's computer when it is online
   and renders it here when it is not (or when the computer goes away mid-chunk); never `npx remotion render`
   for a chunk. Once per source: `python3 tools/chunk_render.py bundle --project <the animation source>
   --composition <id> --frames 0-<last frame> --episode-id <id> --quality <final|best>` (instead of
-  `npx remotion bundle`); then per chunk `python3 tools/chunk_render.py chunk --episode-id <id>
-  --frames <start>-<end> --out work/render/<episode>-chunk-NN.mp4`. Its answer says `where` (computer or
-  cloud); say it in the chunk note (`… where=computer`). A video that moved to the cloud stays there until
+  `npx remotion bundle`); then per chunk to render `python3 tools/chunk_render.py chunk --episode-id <id>
+  --frames <its frames from chunks.json> --out work/render/<episode>-chunk-NN.mp4`. Its answer says `where` (computer
+  or cloud). A video that moved to the cloud stays there until
   the person asks for their computer again in the Hub; chunk_render follows the Hub, never decide it yourself.
   The 40-minute rule below counts only the time this run spends rendering here. After each chunk: upload it
-  as `<episode>-chunk-NN.mp4` (`kind=render_chunk`, `episode_id=<id>`) and add a note
-  `Render chunk NN/MM frames A-B src=<first 12 hex of the sha256 of the animation source tar>: <publicUrl>`.
-- **Reuse chunks** (resuming, or a later round): a chunk with the same frame
-  range and the same `src=` hash is reused as is. If the source changed,
-  reuse a chunk only when its frames did not change (a chunk whose file is
-  gone, 404, is rendered again): the timeline before it
-  has the same length, and stills of its first, middle and last frame from
-  the new source are identical to the old chunk's frames. Otherwise render it
-  again. A sound-only change re-uses every chunk and only redoes the mix;
+  as `<episode>-chunk-NN.mp4` (`kind=render_chunk`, `episode_id=<id>`) and add the note `python3 tools/chunk_plan.py
+  note --chunk NN --of MM --frames A-B --src <first 12 hex of the sha256 of the animation source tar> --key <its key>
+  --url <publicUrl> --where <computer|cloud>` prints (`Render chunk NN/MM frames A-B src=… scenes=… where=…: <url>`).
+- **Reuse chunks** (resuming, or a later round): before rendering, `python3 tools/chunk_plan.py reuse --chunks
+  work/render/chunks.json --episode work/episode.json --project <the new animation source> --composition <id> --src
+  <12 hex> --out work/render/reuse.json` (after `npm install` in the source). Per chunk it answers `reuse` (with the
+  old `url`, or the downloaded `file`) or `render` and why: the same source and frames are reused as is; the same
+  scenes with a changed source (a later round, or scenes that only moved) are reused only when stills of the new
+  source at the chunk's NEW frames match the old file's frames at the same places in the chunk (the first frames,
+  the quarter points, the last frames); a changed picture, a file that is gone (404) or new scenes render again.
+  Follow it: download the reused ones (`work/render/<episode>-chunk-NN.mp4`), render the rest, then concat in
+  order. A reused chunk gets a new note with its NEW frames and the new `src` (the same `--key`, its old url), so the
+  next round finds it. Chunk notes written before 18 Dec 2026 have no `scenes=`: they are reused only on the same
+  source and frames, as before. A sound-only change re-uses every chunk and only redoes the mix;
   an **SFX-only round** does not even concat: it keeps the newest render's
   picture as is (Sound › SFX-only redo).
 - If about 40 minutes have passed and chunks remain:
