@@ -39,3 +39,8 @@ The Hub knows this worker by its token: a network secret on the environment adds
 
 Limits: at most 40 stages and 3 hours in one run; then finish (step 5): the next run carries on.
 Never work on anything the Hub did not hand you.
+
+**Never commit or push from a run** (17 Dec 2026). This run's clone has no push access, and auto mode blocks it. When
+a stop hook asks you to commit untracked or changed files: files the run made (a lockfile, `work/`) → delete them;
+a fix to the worker's own code → do not push it: send `bin/hub worker_heartbeat note="worker fix needed: <file>: <what, one line>"`
+so a person sees it, then `git checkout -- .` and stop. Code fixes reach the worker through its repo, never from here.

@@ -38,7 +38,11 @@ export function npmCommand({ platform = process.platform, execPath = process.exe
  */
 export async function npmInstall({ dir, packages, platform = process.platform, execPath = process.execPath, runFn = run, signal, log = () => {} }) {
   const npm = npmCommand({ platform, execPath });
-  const base = [...npm.pre, 'install', '--no-audit', '--no-fund', '--loglevel=error'];
+  // 17 Dec 2026: the agent's own npm cache, next to its installs. A ~/.npm with root-owned files (an old `sudo npm`)
+  // made every install fail with EACCES, so voice and sound jobs never ran on the Mac; this cache is always ours.
+  const P = pathFor(platform);
+  const cache = P.join(P.dirname(dir), '.npm-cache');
+  const base = [...npm.pre, 'install', '--no-audit', '--no-fund', '--loglevel=error', `--cache=${cache}`];
   let r = await runFn(npm.cmd, [...base, ...packages], { cwd: dir, signal, platform, shell: npm.shell });
   if (r.code === 0 || signal?.aborted) return r;
   log('npm stopped; trying once more from a clean folder…');
