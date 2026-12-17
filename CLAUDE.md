@@ -30,6 +30,16 @@ New character builds, drafts, Rhubarb lip sync).
   if the person had sent it in a chat. The person's changes go into that Style in the Studio chat, one Guide version
   at a time, and each sample shows them.
 
+## Snowy Studio, 18 Dec 2026: carry on, and re-render only what changed
+
+- **A Studio sample keeps checkpoints** (`tools/sample_run.py` does it after the voice, the sound, each review pass and
+  before the render). A stopped sample is tried again from its last finished step (the Hub once by itself, or the
+  person's **Retry from <step>**): the brief's `resume` says what came back; make only what is missing
+  (`tasks/studio-sample.md` › Retry from this step).
+- **Render chunks are cut at scene starts** (`tools/chunk_plan.py plan`) and reused by their scenes, not their frames
+  (`chunk_plan.py reuse`): a scene that got longer re-renders only its own chunk (`tasks/production-worker.md` ›
+  Render).
+
 ## Snowy Studio, 15 Dec 2026: saved guides and a video's own look
 
 - A channel may keep several **saved guides** (Hub 107); the one in use is simply the Guide's current and published

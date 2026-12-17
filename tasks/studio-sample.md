@@ -125,6 +125,20 @@ of the sample it is about). The brief's `improve.do` says the rest:
   out in the Guide's look; `use: like` = how it should look, never copied)
   and `remember` (also a Guide rule now: keep doing it).
 
+### Retry from this step (18 Dec 2026)
+
+When the brief has `resume`, a run of this sample stopped (the Hub stopped it for no news, or a person pressed
+**Retry from <step>**) and this run carries on from it. `resume.do` says what came back from its checkpoint: the
+script (`script.md`, keep it word for word), the voice and the sound (`voice` and `sound` return at once), the shot
+list (`build/recipe.json`) and, when the stopped run had started the visuals, its Remotion project in `resume.project`
+with its asset and review notes. Make only what is missing: no new script, no new voice, no asset passes for subjects
+already drawn; `npm install` in the project and go on from the shot it was on. Nothing kept (`resume.do` says "as
+new") = make the sample as new from the same idea and options. Say in the summary that it carried on from the
+stopped run (`resume.auto` = the Hub retried it by itself).
+
+Every run keeps its own checkpoint as it goes (`voice`, `sound`, each `review` pass and the start of `render` call
+`checkpoint`, best effort): nothing to do for it, and a failed checkpoint never fails the sample.
+
 ### The floor (9 Dec 2026)
 
 When the brief has `floor`, the person approved a sample as the floor: watch
