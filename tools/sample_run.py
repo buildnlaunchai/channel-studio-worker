@@ -206,6 +206,11 @@ class Runner:
         st["can_3d"] = toolchain.can_3d(claim)
         st["look_depth"] = depth_look.look_of(claim)          # Look: 2.5D Depth (contract 29), default off
         self.save_state(st)
+        # 19 Dec 2026: an improve (or a retry that kept the script) never writes a script: say so at once, so the
+        # person sees Script done and the run go straight on, instead of "Writing the 30 s script".
+        kept = self._script_kept_detail(st)
+        if kept:
+            self.progress("writing_script", part=1, detail=kept)
         return {"w": self.w, "run": run_id, "quality": st["quality"], "quality_words": QUALITY_WORDS.get(st["quality"]),
                 "voice": st["voice_mode"], "sfx": bool(o.get("sfx", True)), "music": bool(o.get("music", True)),
                 "idea": st["idea"], "reuse": bool(st["reuse"]), "can_3d": st["can_3d"],
@@ -233,6 +238,14 @@ class Runner:
                           "characters": self.path("characters.json"), "repertory": self.path("repertory.json"),
                           "script": self.path("script.md"),
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
+
+    def _script_kept_detail(self, st):
+        """19 Dec 2026: the progress line when this run writes no script (an improve, or a retry that kept it), else None."""
+        if st.get("improve") and os.path.isfile(self.path("script.md")):
+            return "Script kept from the sample being improved"
+        if (st.get("resume") or {}).get("script_kept"):
+            return "Script kept from the stopped run"
+        return None
 
     def _people_brief(self):
         """13 Dec 2026: who can play the people of this sample (tasks/studio-sample.md › People)."""
