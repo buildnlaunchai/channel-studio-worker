@@ -154,3 +154,23 @@ class ResumeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScriptKeptTest(unittest.TestCase):
+    """19 Dec 2026: an improve or a retry that kept the script says so at once (Script done), never 'writing'."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_kept_script_is_reported(self):
+        r = sample_run.Runner("x", root=os.path.join(self.root, "work"), run=lambda *a, **k: None, hub=lambda *a: {}, log=lambda m: None)
+        os.makedirs(r.path(), exist_ok=True)
+        self.assertIsNone(r._script_kept_detail({}))
+        self.assertIsNone(r._script_kept_detail({"improve": {"of": "p"}}))        # the parent had no script: one is written
+        write(r.path("script.md"), "L001 NARRATOR: hi")
+        self.assertEqual(r._script_kept_detail({"improve": {"of": "p"}}), "Script kept from the sample being improved")
+        self.assertEqual(r._script_kept_detail({"resume": {"script_kept": True}}), "Script kept from the stopped run")
+        self.assertIsNone(r._script_kept_detail({"resume": {"script_kept": False}}))
