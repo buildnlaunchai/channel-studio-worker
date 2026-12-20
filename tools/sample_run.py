@@ -13,6 +13,7 @@ $W/run.json so every step needs only the sample id.
     python3 tools/sample_run.py render <sample> --project <dir> [--vertical]        # bundle -> your Mac/PC or the cloud
     python3 tools/sample_run.py check <sample>                       # the safety gates and the speech check
     python3 tools/sample_run.py save <sample> --title "…" --summary "…"             # upload, timings, sample_save, finish
+    python3 tools/sample_run.py wordless <sample> [--reason "…"]      # no narrator, no dialogue: make it with No voice
     python3 tools/sample_run.py fail <sample> --error "…" --suggestion "…"          # sample_fail, finish
     python3 tools/sample_run.py stop <sample> --at <step>            # a person cancelled / a newer run took over
 
@@ -166,6 +167,12 @@ class Runner:
               "guide_version": s["guide_version"], "options": o, "quality": o.get("quality") or "draft",
               "voice_mode": (o.get("voice") or {}).get("mode", "cast"), "idea": s.get("idea"), "reuse": s.get("reuse"),
               "render": s.get("render") or claim.get("render") or {}, "started": time.time(), "w": self.w}
+        # 20 Dec 2026: a wordless Guide (no narrator, no dialogue) or the person's wordless note wins over the Voice
+        # option: the sample is made with No voice (and saved as one) instead of failing at the save.
+        if st["voice_mode"] != "none":
+            why = _wordless_reason(claim.get("snapshot"), st["idea"])
+            if why:
+                st.update(voice_asked=st["voice_mode"], voice_mode="none", wordless=why)
         self.save_state(st)
         self.sh(py("reference.py", "snapshot", self.path("claim.json"), "--json", self.path("guide.json")), what="snapshot")
         self.run_fn(py("eleven_tts.py", "voices", "--sync"), capture_output=True, text=True)      # never blocks
@@ -213,6 +220,9 @@ class Runner:
             self.progress("writing_script", part=1, detail=kept)
         return {"w": self.w, "run": run_id, "quality": st["quality"], "quality_words": QUALITY_WORDS.get(st["quality"]),
                 "voice": st["voice_mode"], "sfx": bool(o.get("sfx", True)), "music": bool(o.get("music", True)),
+                **({"wordless": f"Made with No voice ({st['wordless']}), though the Voice option was {st['voice_asked']}: "
+                                "no script lines to voice; tell the story with mime, faces and sound (tasks/studio-sample.md)."}
+                   if st.get("wordless") else {}),
                 "idea": st["idea"], "reuse": bool(st["reuse"]), "can_3d": st["can_3d"],
                 "look_depth": st["look_depth"],
                 **({"depth": "Look: 2.5D Depth is ON: give every recipe shot a `depth` block (tools/depth_look.py check), build every "
@@ -1016,6 +1026,18 @@ class Runner:
                               f"{self.sample} building --detail \"Fixing …\". " + (r.stdout or "")[-600:], report=rep)
         return {"ok": True, "speech": speech, "seconds": rep.get("duration_s")}
 
+    # ---- wordless: the person's note (or the Guide) asks for no voice at all, after start
+    def wordless(self, reason):
+        st = self.state()
+        if st["voice_mode"] == "none":
+            return {"voice": "none", "wordless": st.get("wordless")}
+        why = _wordless_reason((_load(self.path("claim.json")) or {}).get("snapshot"), st.get("idea"))
+        if not why and not (reason or "").strip():
+            raise Exit(NEEDS, "Say why the sample has no voice: --reason \"<the Guide's or the person's words>\".")
+        st.update(voice_asked=st["voice_mode"], voice_mode="none", wordless=why or reason.strip()[:300])
+        self.save_state(st)
+        return {"voice": "none", "wordless": st["wordless"], "voice_asked": st["voice_asked"]}
+
     # ---- save / fail / stop
     def save(self, title, summary, script_text=None):
         st = self.state()
@@ -1031,9 +1053,13 @@ class Runner:
         self.progress("uploading", part=1, detail="Saving")
         rep = _load(self.path("safety.json")) or {}
         qc = rep.get("speech") or ({"narration": "none"} if st["voice_mode"] == "none" else {})
+        if st.get("wordless"):
+            qc = dict(qc, narration="none", wordless=True, wordless_reason=st["wordless"][:300], voice_asked=st.get("voice_asked"))
         if script_text is None:
             p = self.path("script.md")
             script_text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+        if not script_text.strip() and st["voice_mode"] == "none":
+            script_text = "(No spoken lines: a wordless sample.)"
         # 9 Dec 2026: a font the Guide names that could not be loaded never fails the sample: the person is told
         fonts = [f for f in (_load(self.path("build", "fonts.json")) or []) if isinstance(f, dict) and f.get("family") and not f.get("loaded")]
         if fonts:
@@ -1084,6 +1110,15 @@ class Runner:
 def _hub(tool, args):
     import sfx
     return sfx.hub(tool, args)
+
+
+def _wordless_reason(snap, idea):
+    sys.path.insert(0, HERE)
+    import reference
+    try:
+        return reference.wordless_reason(snap if isinstance(snap, dict) else {}, idea if isinstance(idea, str) else None)
+    except Exception:  # noqa: BLE001 - never blocks a sample
+        return None
 
 
 def _load(p):
@@ -1190,6 +1225,9 @@ def main(argv=None, runner=None):
     p.add_argument("sample")
     p.add_argument("--title", required=True)
     p.add_argument("--summary", required=True)
+    p = sub.add_parser("wordless")
+    p.add_argument("sample")
+    p.add_argument("--reason", default="")
     p = sub.add_parser("fail")
     p.add_argument("sample")
     p.add_argument("--error", required=True)
@@ -1219,6 +1257,8 @@ def main(argv=None, runner=None):
             out = r.check()
         elif a.cmd == "save":
             out = r.save(a.title, a.summary)
+        elif a.cmd == "wordless":
+            out = r.wordless(a.reason)
         elif a.cmd == "fail":
             out = r.fail(a.error, a.suggestion)
         else:

@@ -53,6 +53,18 @@ real person's likeness or voice.
 every line has audio and the speech check finds it in the final mix, or the
 sample **fails** with a plain reason and a suggestion.
 
+**A wordless channel is not a silent sample (20 Dec 2026).** When the Guide
+(Style › Voice, or a rule) or the person's note says the videos have no
+narrator AND no dialogue, the Voice option does not matter: make the sample
+with No voice. `start` does it by itself (its brief says `wordless`); when you
+only see it later (the person's note in another language, a rule `start`
+missed), run `python3 tools/sample_run.py wordless $SAMPLE --reason "<their
+words>"` before `voice`. The save then tells the Hub it was made wordless on
+purpose, and the Hub saves it as a No voice sample. **Never fail a sample
+because its Voice option was Cast while the Guide is wordless**, and never add
+a voice the Guide forbids. Music and sound effects still play (a wordless
+sample is never silent).
+
 **Where the time goes:** most of it on the picture. The main subjects (the
 animals, people, objects, the backdrop and the card templates) are what the
 eye judges first; a blob where the reference has a real illustration loses
