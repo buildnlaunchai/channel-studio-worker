@@ -11,6 +11,13 @@ some horizontal shift (1/8 to 6/10 of the width) AND some vertical shift (1/8 to
 same picture, measured against the frame's own contrast (tiled about 0.01 across and 0.2 down; a real frame 0.6 or
 more). The cause: several tabs of ONE browser drawing a 3D space (ytch-render-agent renders a 2.5D Depth bundle with
 one tab per browser since 4 Dec). A tiled chunk is rendered again with one tab (`--concurrency=1`); never shipped.
+
+21 Dec 2026: a clean snow slope (flat white, one soft shade line across it, a regular dashed orange trail) was read
+as tiled (shot L085a). Such a frame is the same along the slope for EVERY horizontal shift, and a soft edge gives a
+vertical error that only grows with the shift, so both errors were small next to its tiny contrast. A real repeat is
+a DIP: the error at the period is far below the error at other shifts (tiled 0.00-0.08 of the median shift's error;
+smooth or one-way frames 0.27 or more) and lower than at a slightly smaller shift (a slope's best shift is simply the
+smallest one searched). Both axes must show such a dip.
 """
 import argparse
 import json
@@ -23,17 +30,26 @@ import numpy as np
 
 SIZE = (160, 90)           # w, h
 ACROSS, DOWN = 0.2, 0.4    # the most error a tiled frame shows for its best shift, across and down (/ contrast)
+DIP = 0.25                 # the most error the best shift shows against the median shift's error (a real period dips)
+BACK = 2                   # the best shift must beat the shift this many px smaller (else it is a slope, not a period)
+
+
+def _err(g, axis, d):
+    return float(np.abs(g[:, :-d] - g[:, d:]).mean() if axis == 1 else np.abs(g[:-d] - g[d:]).mean())
 
 
 def _best(g, axis):
+    """-> (error, shift, dip): the shift (1/8 to 6/10 of the axis) whose picture is closest to the frame's own, and
+    whether that shift is a real period: a dip well below the other shifts and below a slightly smaller shift."""
     h, w = g.shape
     n = w if axis == 1 else h
-    best = (1e9, 0)
-    for d in range(max(2, n // 8), int(n * 0.6)):
-        e = float(np.abs(g[:, :-d] - g[:, d:]).mean() if axis == 1 else np.abs(g[:-d] - g[d:]).mean())
-        if e < best[0]:
-            best = (e, d)
-    return best
+    lo = max(2, n // 8)
+    errs = [_err(g, axis, d) for d in range(lo, int(n * 0.6))]
+    i = int(np.argmin(errs))
+    e, d = errs[i], lo + i
+    before = _err(g, axis, d - BACK) if d - BACK >= 1 else float("inf")
+    dip = e <= DIP * float(np.median(errs)) and e < before
+    return e, d, dip
 
 
 def tiled(gray):
@@ -43,11 +59,11 @@ def tiled(gray):
     contrast = float(np.abs(g - g.mean()).mean())
     if contrast < 2:                        # a flat frame (black, a fade) repeats trivially
         return 0
-    ex, dx = _best(g, 1)
-    if ex / contrast >= ACROSS:
+    ex, dx, dip_x = _best(g, 1)
+    if ex / contrast >= ACROSS or not dip_x:
         return 0
-    ey, dy = _best(g, 0)
-    if ey / contrast >= DOWN:
+    ey, dy, dip_y = _best(g, 0)
+    if ey / contrast >= DOWN or not dip_y:
         return 0
     h, w = gray.shape[:2]
     return (round(dx * w / SIZE[0]), round(dy * h / SIZE[1]))
