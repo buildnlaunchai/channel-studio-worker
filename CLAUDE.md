@@ -526,7 +526,8 @@ Guide; at most say in the summary or stage note which character plays whom.
   "Don't" list is that kit's default, not a ban). The pinned toolchain
   (`tools/toolchain.py`: GSAP, Lottie, three.js with `@remotion/three`) may
   be added; 3D only when a GPU render agent is online
-  (`tools/toolchain.py can-3d`), else 2D/2.5D. Look at your frames
+  (`tools/toolchain.py can-3d`), else 2D/2.5D (a channel whose Space is
+  3D always gets 3D: see Look: 3D). Look at your frames
   (`tools/stills_review.py`) and fix them before rendering.
 - **Motion**: use `pipeline/motion` (`'@motion'` in every kit, themed by the
   kit's `src/motion-theme.ts`) where it fits, write your own component where
@@ -588,6 +589,46 @@ planes. The browser projects a real 3D space, so depth comes from the camera, no
   (`tools/depth_look.py check` checks it); finish with `<DepthFinish />`. `<LitFigure>` still lights a library
   character; people you draw in code may carry their own light and shadow.
 
+## Snowy Studio: Look: 3D (23 Dec 2026)
+
+A channel whose Look options › Space is `3d` (`tools/space_3d.py on --channel <id> --episode work/episode.json`; a
+sample's brief has `space_3d`) gets videos that are **real 3D from the first frame to the last**, whatever the topic.
+In such a video this section wins over the sections on people, rigs, sets and 2.5D Depth.
+
+- **Every shot is a `<Space3D>`** from `'@motion/three'` (`python3 tools/toolchain.py add <project> three`;
+  `pipeline/motion/README.md` › Look: 3D). Only captions, titles and labels are flat, in its `over`. A map, a chart or
+  an insert is a solid too (a model on a table, bars that stand in the place). No `<DepthSpace>`, no painted place, no
+  `<LibraryRig>`: rigs are flat drawings. A cast member with a Character is modelled as a 3D person with the same face,
+  hair, clothes and colours; say so in the summary or stage note.
+- **The kit is an engine, never a look.** It has a camera, light, sky, haze, clouds, smoke, weather, water, ground,
+  joints that walk, and ways to make a solid. It has no ready place, person, vehicle, building or light, on purpose.
+  **Everything you see is designed for THIS video, from its story**, in `src/this-video/`: where and when it happens
+  (the real place, its era, its weather), its light, its people's proportions and clothes, its things, its colours, how
+  its camera behaves. Two videos of one channel differ as much as their stories do. Never carry a place, a person or a
+  prop from an earlier video, the look pack or the floor's project: empty `src/this-video/` before you start (keep how
+  a thing was made, not the thing). Only the channel's own fixed characters stay the same, in `src/this-video/cast3d/`.
+  The Guide's Look still decides the style (materials, palette, how round or sharp things are); inside it, vary.
+- **Write the world first**: `$W/build/world.json` (`place`, `time`, `people`, `things`, `light`, `camera`, `shapes`: one
+  specific sentence each; `palette`: 4 to 8 `#rrggbb`), after reading the earlier worlds (`space_3d.py brief`; the sample's
+  brief lists them). Pick another place, light and people than every one of them.
+- **It is checked.** A sample's `review` and `render`, and `handoff.py finish`, refuse a flat shot and a world too much
+  like an earlier 3D video of ANY channel of the workspace (`space_3d.py compare`: the scenes' code, the place and
+  people, the colours). Change the world itself, never only its colours or the words in `world.json`.
+- **The floor.** `pipeline/motion/src/three/floor/*.jpg` (six scenes, six stories; the code is beside them) is the LEAST a
+  3D video may look like. Open them before you build and put your stills beside them at every review: shapes with real
+  silhouettes, a light with a direction, shadows and air, a full frame, people who stand, walk and look somewhere. Then
+  **beat them**: more detail where the eye rests, better faces and hands, richer places, stronger camera work. A sample
+  the person approves is that channel's new floor (golden.floor), so each video starts higher than the last. The floor
+  is quality only: copying a floor scene is refused like any other.
+- **People** are `<Figure3D>`: give each their own bones (the silhouette), draw every part, write their poses and their own
+  walk; never a slide, never a body floating or sunk in the ground. A speaking face opens its mouth on
+  `lipSyncFor(line, fps, start)`.
+- **Speed.** The person's computer draws it on its GPU; without one the cloud draws the same picture on the CPU, slowly
+  (about 0.9 s a 1080p frame on 4 cores, 23 Dec 2026: about 15 minutes for a 30 s sample, hours for a long video, chunk by
+  chunk as always). 3D is never swapped for 2.5D to save time; for a long video with no computer online say in the
+  stage note that connecting one makes it much faster. Keep one shot under about 1.5 million triangles and 2 or 3
+  lamps besides the sun; use `<Copies>` for many of one thing.
+
 ## Snowy Studio: look packs (speed)
 
 Every run starts in a fresh copy of this repo, so the channel's look (theme, the characters you drew, sets, props,
@@ -624,7 +665,8 @@ sample summary), and never let one hide the story. They are part of the look (th
   `feDisplacementMap` (scale 1.5–3) whose seed changes every 3 frames, on lines and shapes, never on text you must
   read. `film`: grain, a tiny gate weave (≤ 0.5 px), vignette, a slow light leak now and then, slightly faded
   blacks; for VHS add a soft chroma shift and faint scanlines. Never more than 3 flashes in a second.
-- **Space** — `depth` = 2.5D Depth with the real camera (`CLAUDE.md` › Look: 2.5D Depth, the real camera);
+- **Space** — `3d` = the WHOLE video is real 3D (`CLAUDE.md` › Look: 3D; this one is a choice, not a direction);
+  `depth` = 2.5D Depth with the real camera (`CLAUDE.md` › Look: 2.5D Depth, the real camera);
   `flat` = no depth stage (the camera can still pan and push a flat frame).
 - **Camera** — `smooth`: eased moves only. `handheld`: a slow drift (`<DepthSpace handheld={0.3–0.7}>`, or the
   same drift on a flat frame), stronger in tense moments, almost none in calm ones. `auto`: your call per scene.

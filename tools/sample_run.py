@@ -205,6 +205,9 @@ class Runner:
         import depth_look
         st["can_3d"] = toolchain.can_3d(claim)
         st["look_depth"] = depth_look.look_of(claim)          # Look: 2.5D Depth (contract 29), default off
+        import space_3d
+        st["space_3d"] = space_3d.is_on(st["channel"], None, self.hub_fn)      # Look options › Space = 3D, default off
+        world = space_3d.brief([] if st.get("improve") else space_3d.recent(st["channel"], self.sample, hub_fn=self.hub_fn)) if st["space_3d"] else None
         self.save_state(st)
         # 19 Dec 2026: an improve (or a retry that kept the script) never writes a script: say so at once, so the
         # person sees Script done and the run go straight on, instead of "Writing the 30 s script".
@@ -221,6 +224,7 @@ class Runner:
                              "<DepthStage> with <DepthPlane>s still works), light library people with <LitFigure> and finish with "
                              "<DepthFinish> (pipeline/motion/README.md › Look: 2.5D Depth)."}
                    if st["look_depth"] else {}),
+                **({"space_3d": world} if world else {}),
                 "places": self._places(st["channel"], st.get("options")),
                 "people": self._people_brief(),
                 "character_style": (f"Character style v{style.get('version')} is accepted for this channel: every person YOU draw "
@@ -544,10 +548,24 @@ class Runner:
             if not res["ok"]:
                 raise Exit(NEEDS, "The recipe's depth blocks break the Look: 2.5D Depth rules: " + "; ".join(res["problems"]))
 
+    def _space3d(self, project, st, stills=None):
+        """Space = 3D: every scene is 3D and, once there are stills, its world is not an earlier video's (exit 4)."""
+        if not st.get("space_3d"):
+            return
+        import space_3d
+        world = self.path("build", "world.json")
+        if stills and not st.get("improve"):       # an improve keeps its parent's world on purpose
+            g = space_3d.full_check(project, world, stills, st["channel"], self.sample, hub_fn=self.hub_fn)
+        else:
+            g = space_3d.gate(project, _load(world) or {})
+        if not g["ok"]:
+            raise Exit(NEEDS, " ".join(g["problems"]))
+
     def review(self, project, pass_no=1, count=8):
         st = self.state()
         self._asset_gate(st)
         self._depth(project, st)
+        self._space3d(project, st)
         lo, hi = self.window()
         self.progress("building", part=0.6 + 0.15 * (pass_no - 1), detail=f"Looking at the frames (pass {pass_no} of {BEST_PASSES})")
         out = self.path("review", f"pass{pass_no}")
@@ -727,7 +745,7 @@ class Runner:
     # ---- 110 (18 Dec 2026): checkpoints, so a stopped sample carries on from its last finished step
     RESUME_FILES = ("script.md", "speakers.json", "people.json", "people.ready.json", os.path.join("build", "recipe.json"),
                     os.path.join("build", "assets.json"), os.path.join("build", "fonts.json"), os.path.join("build", "shots.json"),
-                    os.path.join("build", "brief.json"), os.path.join("build", "sets.json"))
+                    os.path.join("build", "brief.json"), os.path.join("build", "sets.json"), os.path.join("build", "world.json"))
 
     def checkpoint(self, step, final=False):
         """Keep what this run has finished on the Hub (the sample's source, the same place 071 keeps a finished
@@ -910,6 +928,7 @@ class Runner:
             if getattr(chk, "returncode", 0) != 0:
                 self.log("Shot check (advice, not a gate):\n" + (getattr(chk, "stdout", "") or "")[-1500:])
         self._depth(project, st)
+        self._space3d(project, st, self.path("review", f"pass{last}"))
         lo, hi = self.window()
         self._people_motion(project, lo, hi)
         self.checkpoint("building", final=True)
@@ -1052,6 +1071,11 @@ class Runner:
             if "cancelled" in m or "Another run" in m:
                 raise Exit(STOP, m)
             raise Exit(NEEDS, f"sample_save refused: {m}")
+        if st.get("space_3d") and st.get("project"):       # the next videos make another world than this one
+            import space_3d
+            last = self.path("review", f"pass{max(st.get('reviews') or [1])}")
+            space_3d.keep(st["channel"], title, space_3d.sign(st["project"], _load(self.path("build", "world.json")), space_3d.stills_in(last)),
+                          sample_id=self.sample, hub_fn=self.hub_fn)
         self._keep_source(st)
         total = round(time.time() - st.get("started", time.time()))
         where = "your computer" if st.get("where") == "agent" else ("the cloud (moved)" if st.get("moved") else "the cloud")

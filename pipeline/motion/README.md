@@ -247,6 +247,30 @@ const lights = { key: { x: 300, y: 560, color: '#ffc27a' }, rim: { x: 900, y: 60
 - **Cost**: about 1.4–1.7× a flat render (`samples/depth-look/`: the 10 s DIT
   proof, `render.sh`).
 
+## Look: 3D (`three/`, imported as `'@motion/three'`)
+
+An engine for real 3D shots (three.js; needs `python3 tools/toolchain.py add <project> three`). It is not part of
+`'@motion'`, so 2D projects never load it. 1 unit = 1 metre, y is up, a thing faces +z, everything comes from the frame.
+It has **no ready places, people, things or moods**: the rules are in `CLAUDE.md` › Look: 3D. The quality to beat, and
+how such things are built, is in `three/floor/` (never copied: `tools/space_3d.py` refuses it).
+
+- **The shot** `<Space3D light camera handheld shadow={{ size, at }} sight vignette over>`: `light` is a `Light3` you write
+  (sky colours, sun colour, power, height and direction, fill, haze, stars, exposure). `camera` = keys
+  `[{ f, pos, look, fov, roll }]` (one flowing move), a named move `{ type, target, distance, height, angle, amount, fov }` (the
+  2.5D names), or `(frame) => ({ pos, look, fov })` to follow a thing. `shadow.size` = half the shadowed area: small is sharp.
+  `sight` = how far one sees, in metres. `useWorld()` gives your own parts the frame, light and camera.
+- **Materials** `<Mat color is="matte|cloth|paint|metal|glass|skin|glow" rough opacity glow double />`; any three.js mesh,
+  geometry, `<pointLight>` or `<spotLight>` works inside too.
+- **Make a solid**: `<Loft ribs>` (a skin over ribs: hulls, cars, torsos, faces), `<Turned profile>` (round bodies), `<Wing>`
+  (aerofoils), `<Cut outline holes thick>` (flat outlines with thickness), `<Pipe path drawn>` (pipes, cables, a route that draws
+  itself), `<Lump size rough grain seed>` (rocks, bushes, hair), `<Ball>`, `<Block>`, `<Limb>`, `<Copies list>` with `scatter()`
+  (many of one thing), `<At at turn tilt bank size>`.
+- **Land and air**: `<Terrain id height color grain>` (you write the height and colour functions; `fbm`, `ridge`, `noise2`),
+  `<Water color rough waves>` (also wet asphalt), `<Clouds>`, `<Trail from>` (smoke, dust, vapour), `<Weather kind>`, `<Puffs list>`.
+- **People** `<Figure3D height bones draw acts rest walk seat ground seed>`: joints, balance, walking and running with planted
+  feet, breathing, blinking. You give the bones (shares of the height), draw each part at its joint, and write the poses
+  (`acts`: `{ from, pose }` or `{ from, to, go: [places], gait }`).
+
 ## Layout rules (`layout.ts`, `layout-components.tsx`, hub batch 3)
 
 ```tsx

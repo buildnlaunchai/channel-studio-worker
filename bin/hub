@@ -160,6 +160,9 @@ TOOLS = {
     "character_style_save": "style_id claim_id spec={summary, traits, palette, svg} sheet_url  (the drawn style sheet)",
     "character_style_fail": "style_id claim_id error  (a plain reason)",
     "character_style_get": "channel_id  (the channel's accepted Character style, or null: Claude designs from the story)",
+    # 119 (23 Dec 2026): Look options > Space = 3D (tools/space_3d.py does both)
+    "space3d_recent": "channel_id [sample_id | episode_id]  (the workspace's earlier 3D videos: title, channel, sign; never the one asked about)",
+    "space3d_save": "channel_id title sign={…} sample_id | episode_id  (what this 3D video looks like, kept for the next ones)",
     # 056 (4 Dec 2026): the new Review page
     "stills_check_save": "episode_id shots=[{id, at_s, end_s, why, before_url, after_url}] [note]  (the changed shots before the render: the card waits at Render for the person)",
     "log_step": "episode_id step=set_design|shot_check|stills_review|empty_frames|text_check [details={…}]  (a line on the video page's flow rail; handoff.py does it)",
@@ -271,6 +274,8 @@ WRITE_TOOLS = {
     "character_style_claim", "character_style_save", "character_style_fail",
     # 056
     "stills_check_save", "log_step", "agent_job_create",
+    # 119 (space3d_recent is a read)
+    "space3d_save",
 }
 RETRY_WAITS_S = [2, 4, 8, 15, 30, 60]
 RETRY_HTTP = {502, 503, 504}
