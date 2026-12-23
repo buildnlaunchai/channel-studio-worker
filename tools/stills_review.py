@@ -74,8 +74,12 @@ def parse_window(s):
     return [int(a), int(b or a)]
 
 
-def _gl():
-    return ["--gl=angle"] if sys.platform == "darwin" else []
+def _gl(project=None):
+    if sys.platform == "darwin":
+        return ["--gl=angle"]
+    # Look: 3D: three.js gets no WebGL context from Remotion's default in the cloud; ANGLE on SwiftShader works
+    import toolchain
+    return ["--gl=swangle"] if project and toolchain.uses_3d(project) else []
 
 
 def shoot(project, composition, frames, out, entry=None, props=None, run=subprocess.run, log=print):
@@ -100,7 +104,7 @@ def shoot(project, composition, frames, out, entry=None, props=None, run=subproc
         for f in frames:
             p = os.path.abspath(os.path.join(out, f"still-{f:05d}.png"))
             r = run(["npx", "remotion", "still", site, composition, p, f"--frame={f}", "--image-format=png", "--scale=1",
-                     "--log=verbose", *_gl(), *extra], cwd=project, capture_output=True, text=True)
+                     "--log=verbose", *_gl(project), *extra], cwd=project, capture_output=True, text=True)
             if r.returncode != 0 or not os.path.exists(p):
                 raise SystemExit(f"still {f} failed: {(r.stderr or r.stdout or '')[-500:]}")
             probs = text_scan((r.stdout or "") + "\n" + (r.stderr or ""))

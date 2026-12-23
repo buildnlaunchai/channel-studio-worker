@@ -139,6 +139,12 @@ stopped run (`resume.auto` = the Hub retried it by itself).
 Every run keeps its own checkpoint as it goes (`voice`, `sound`, each `review` pass and the start of `render` call
 `checkpoint`, best effort): nothing to do for it, and a failed checkpoint never fails the sample.
 
+### Space is 3D (23 Dec 2026)
+
+When the brief has `space_3d`, the whole sample is real 3D: follow `CLAUDE.md` › Look: 3D (it applies to samples). Open
+its `floor` pictures (the least it may look like), read `earlier_worlds`, write `$W/build/world.json` for a world of its
+own, and build every shot in `<Space3D>`. `review` and `render` refuse a flat shot or an earlier video's world.
+
 ### The floor (9 Dec 2026)
 
 When the brief has `floor`, the person approved a sample as the floor: watch

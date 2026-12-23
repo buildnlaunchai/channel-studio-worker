@@ -37,6 +37,7 @@ sys.path.insert(0, HERE)
 
 import asset_cache  # noqa: E402
 import render_job as rj  # noqa: E402
+import toolchain  # noqa: E402
 from fetch_url import download_to  # noqa: E402
 
 GONE_AFTER_S = 90          # no sign of the computer this long during a chunk → the cloud takes it
@@ -77,7 +78,8 @@ def chunk_spec(composition, frames, fps=30, quality="final", vertical=False, rem
 def make_bundle(project, composition, frames, out_json, episode_id, fps=30, quality="final", vertical=False, entry=None,
                 webgl=False, hub_fn=None, put_fn=None, bundle_fn=None):
     hub_fn, put_fn = hub_fn or hub, put_fn or asset_cache.put_file
-    spec = chunk_spec(composition, frames, fps, quality, vertical, rj.remotion_version(project) if not bundle_fn else None, webgl,
+    spec = chunk_spec(composition, frames, fps, quality, vertical, rj.remotion_version(project) if not bundle_fn else None,
+                      webgl or bool(os.path.isdir(project) and toolchain.uses_3d(project)),      # Look: 3D needs no flag
                       rj.uses_depth(project) if os.path.isdir(project) else False)
     tgz = os.path.join(os.path.dirname(os.path.abspath(out_json)), "bundle.tgz")
     (bundle_fn or rj.make_bundle)(project, tgz, spec, None, entry)

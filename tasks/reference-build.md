@@ -79,6 +79,10 @@ exactly what to change) and `review.comments` on a feedback round.
   video (the channel's own pack stays the channel's look), and say in the stage note which look it used. `look` null
   = the channel's Guide, as always.
 
+- **Look: 3D** (`CLAUDE.md` › Look: 3D): when `python3 tools/space_3d.py on --channel <channel_id> --episode
+  work/episode.json` says on, every shot is real 3D. Before the shot list: `space_3d.py brief --channel <channel_id> --episode
+  <the card's id>`, then `$W/build/world.json`; a long video may visit several places, all its own. `handoff.py finish` checks it.
+
 - **Look options** (`CLAUDE.md` › Look options): this channel's Texture, Space, Camera, Movement and Extras from `bin/hub has_work` → `look_options`, used as direction.
 
 ## Quick Start videos (Snowy Studio)

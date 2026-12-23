@@ -123,7 +123,7 @@ def check(project):
     return {"ok": not problems, "problems": problems, "dependencies": deps}
 
 
-IMPORT_3D = re.compile(r"""from\s+['"](three|@react-three/fiber|@remotion/three)(/[^'"]*)?['"]|require\(\s*['"](three|@remotion/three)""")
+IMPORT_3D = re.compile(r"""from\s+['"](three|@react-three/fiber|@remotion/three|@motion/three)(/[^'"]*)?['"]|require\(\s*['"](three|@remotion/three)""")
 
 
 def uses_3d(project):

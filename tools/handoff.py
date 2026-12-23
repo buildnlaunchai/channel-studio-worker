@@ -371,6 +371,23 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
                           "--project <dir>), then run handoff.py finish again. If this run cannot fix it, fail the stage "
                           "with this message (bin/hub finish_stage ok=false, with a retry suggestion)."}
 
+    # Look: 3D: a channel (or this video's own look) with Space = 3D hands off only a video whose every scene is 3D and
+    # whose world is not an earlier video's (space_3d.py; a feedback round is the same video, so it is not compared with itself)
+    space_sig = None
+    if source and not sfx_only and os.path.isdir(source):
+        import space_3d
+        channel = (episode.get("channel") or {}).get("id") or card.get("channel_id")
+        if space_3d.is_on(channel, episode, hub_fn):
+            b = build_dir_of(source, build_dir) or os.path.join(source, "build")
+            world, stills = os.path.join(b, "world.json"), os.path.join(b, "stills")
+            g = space_3d.full_check(source, world, stills, channel, episode_id=eid, hub_fn=hub_fn)
+            if not g["ok"]:
+                return {"ok": False, "fix_first": True, "message": "Not handed off yet (Look: 3D): " + " ".join(g["problems"]),
+                        "do": "CLAUDE.md › Look: 3D: every shot in <Space3D>, this video's own place, people and light in "
+                              "src/this-video/ and build/world.json; shoot the stills again, then run handoff.py finish again. If this "
+                              "run cannot fix it, fail the stage with this message (bin/hub finish_stage ok=false, with a retry suggestion)."}
+            space_sig = (channel, space_3d.sign(source, space_3d._json(world), space_3d.stills_in(stills)))
+
     # 4 Dec 2026: set design, the brief and the shot check (stills, empty frames, text) before every hand-off that
     # draws pictures (an SFX-only round and a legacy card without a plan are left out)
     bdir = build_dir_of(source, build_dir)
@@ -460,6 +477,8 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
         final += (f" SFX from earlier runs: {len(restored.get('restored', []))} restored from the Hub, "
                   f"{len(restored.get('rebuilt', []))} rebuilt from their source sounds.")
     hub_fn("finish_stage", {"episode_id": eid, "run_id": run_id, "ok": True, "note": final[:2000]})
+    if space_sig:                       # the next videos make another world than this one
+        space_3d.keep(space_sig[0], card.get("title"), space_sig[1], episode_id=eid, hub_fn=hub_fn)
     return {"ok": True, "message": final, "note": body,
             "artifacts": [{k: a[k] for k in ("part", "name", "url")} | {"bytes": len(a["data"])} for a in arts]}
 

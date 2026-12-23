@@ -67,6 +67,7 @@ hand):
 | `three` + `@react-three/fiber` + `@remotion/three` | real 3D: a camera move through a set, lit objects, particles in space |
 | every `@remotion/*` at the kit's Remotion version | transitions, paths, shapes, noise, … |
 
+- **A channel whose Space is 3D** always gets real 3D, GPU or not (`CLAUDE.md` › Look: 3D). For every other channel:
 - **3D only when a GPU renders it.** `python3 tools/toolchain.py can-3d
   --claim $W/claim.json` says yes only when a render agent (a person's Mac
   or PC, with its GPU) is online. Otherwise — in the cloud — prefer **2D and

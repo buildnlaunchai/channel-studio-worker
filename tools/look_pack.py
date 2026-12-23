@@ -148,7 +148,7 @@ def _mode_for(channel_id, hub_fn):
         opts = (hw.get("look_options") or {}).get(str(channel_id))
         if isinstance(opts, dict):
             mode += "|" + ",".join(f"{k}={opts[k]}" for k in ("texture", "camera", "movement") if opts.get(k)) \
-                + "|" + "+".join(sorted(opts.get("extras") or []))
+                + "|" + "+".join(sorted(opts.get("extras") or [])) + ("|space=3d" if opts.get("space") == "3d" else "")
         return mode
     except Exception:  # noqa: BLE001
         return ""
