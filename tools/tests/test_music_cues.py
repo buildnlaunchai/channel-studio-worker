@@ -246,7 +246,10 @@ class Loops(unittest.TestCase):
         music = mc.plan_cues({"scenes": [sc(1, 0, 200, "eerie"), sc(2, 200, 400, "warm tender reveal")]})
         loops = {"T1": {"source": "library", "here": True, "sound_id": "a", "credits": 0}, "T2": {"source": "elevenlabs", "credits": 1800, "credits_measured": True, "sound_id": "b"}}
         n = mc.notes(music, loops)
-        self.assertEqual(n[0], "Music: 0:00–3:20 suspense (70 bpm, low) · the channel's loop")
+        # 13 Dec 2026 (Variety): a track's tempo moves a little with its story, around the mood's 70 bpm
+        tempo = music["tracks"][0]["tempo"]
+        self.assertTrue(62 <= tempo <= 78, tempo)
+        self.assertEqual(n[0], f"Music: 0:00–3:20 suspense ({tempo} bpm, low) · the channel's loop")
         self.assertIn("new ElevenLabs loop, 1800 credits", n[1])
         cl = mc.cue_list(music, loops)
         self.assertEqual([t["source"] for t in cl["tracks"]], ["library", "elevenlabs"])

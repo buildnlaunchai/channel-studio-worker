@@ -378,6 +378,14 @@ def _stable(g, digits=6):
     return float(f"{g:.{digits - 1}e}") if g else 0.0
 
 
+def write_float_wav(path, x):
+    """A 32-bit float WAV with no time in it. soundfile (libsndfile) adds a PEAK chunk that holds the time of
+    writing, so the same sound written a second later was a different file; a rebuilt SFX (tools/sfx.py
+    restore) must be byte-identical to the one the chapter made. scipy writes only fmt, fact and data."""
+    from scipy.io import wavfile
+    wavfile.write(path, SR, np.ascontiguousarray(x, dtype=np.float32))
+
+
 def process(src, out, reverb=0.1, lowpass="auto", level=-20.0, length_s=None, kind=None, muffled=False):
     """Clean one sound. Hub batch 3: a one-shot plays its natural tail (never cut mid-sound); a bed (kind
     ambience) loops with crossfades to cover length_s; every sound eases in and out; harshness is softened
@@ -470,7 +478,7 @@ def process(src, out, reverb=0.1, lowpass="auto", level=-20.0, length_s=None, ki
         x *= 10 ** (-(lim - 6.0) / 20)
     apply_fades(x, fi, fo)                                  # the limiter never undoes the fades
     done.append(f"normalized to {level:g} dBFS RMS, limited to -3 dBFS (peak {db(np.abs(x).max()):.1f} dBFS)")
-    sf.write(out, x.astype(np.float32), SR, subtype="FLOAT")
+    write_float_wav(out, x)
     return {"file": out, "duration_s": round(len(x) / SR, 3), "steps": done, "hf_share_before": round(share, 3),
             "start_s": round(float(used[0]) / SR, 3), "end_s": round(float(used[1]) / SR, 3), "cut": rule, "kind": kind,
             "fade_in_ms": round(fi * 1000 / SR, 1), "fade_out_ms": round(fo * 1000 / SR, 1), "loops": loops,

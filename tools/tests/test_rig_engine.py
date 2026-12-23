@@ -235,6 +235,10 @@ class JointCapTest(unittest.TestCase):
         rig, _ = load(cdir)
         build = json.load(open(os.path.join(os.path.dirname(cdir), "build.json")))
         for part, joint, end in autorig.CAP_ENDS:
+            # shin-back comes only from parts sheet B (7 Dec 2026); Rico's sheet has none, and round_ends skips a part
+            # the rig does not have
+            if part not in build["parts"]:
+                continue
             with self.subTest(f"{part} {joint}"):
                 a = piece_alpha(cdir, part)
                 jx, jy = build["parts"][part]["joints"][joint]

@@ -1538,12 +1538,15 @@ export const weightShift = (frame: number, fps: number, seed: number): number =>
 };
 
 export type TalkGesture = { pose: string; from: number; to: number; amount: number };
-const talkGestureCache = new WeakMap<object, Map<string, TalkGesture[]>>();
+// by the rig AND the plan: one talk plan is shared by everyone in a scene, and each rig has its own gestures
+// (23 Dec 2026: keyed by the plan alone, a rig got the gestures of the rig drawn before it, and drawing a pose it does
+// not have threw "Cannot read properties of undefined (reading 'views')")
+const talkGestureCache = new WeakMap<object, WeakMap<object, Map<string, TalkGesture[]>>>();
 
 /** A talking character's gestures: every phrase cut into beats of 1.4-3.2 s, each a gesture of the rig's own (or a
  *  rest, now and then), never the same one twice in a row; led a few frames ahead of the words, overlapping the next. */
 export const talkGestures = (rig: CutoutRig, view: string, plan: TalkPlan, fps: number, seed: number): TalkGesture[] => {
-    const hit = talkGestureCache.get(plan)?.get(`${fps}-${seed}-${view}`);
+    const hit = talkGestureCache.get(rig)?.get(plan)?.get(`${fps}-${seed}-${view}`);
     if (hit) return hit;
     const pool = TALK_GESTURES.filter((g) => rig.poses && rig.poses[g] && (rig.poses[g].views[view] || Object.keys(rig.poses[g].views).length));
     const out: TalkGesture[] = [];
@@ -1568,8 +1571,10 @@ export const talkGestures = (rig: CutoutRig, view: string, plan: TalkPlan, fps: 
             n++;
         }
     }
-    let m = talkGestureCache.get(plan);
-    if (!m) talkGestureCache.set(plan, (m = new Map()));
+    let byPlan = talkGestureCache.get(rig);
+    if (!byPlan) talkGestureCache.set(rig, (byPlan = new WeakMap()));
+    let m = byPlan.get(plan);
+    if (!m) byPlan.set(plan, (m = new Map()));
     m.set(`${fps}-${seed}-${view}`, out);
     return out;
 };
