@@ -54,6 +54,32 @@ class TileTest(unittest.TestCase):
     def test_a_flat_frame_is_not_tiled(self):
         self.assertEqual(tc.tiled(np.zeros((360, 640))), 0)
 
+    def snow_slope(self, shade, seed=0):
+        # 21 Dec 2026, shot L085a: a clean snow slope, one soft shade line across it, a regular dashed orange trail
+        import cv2
+        yy = np.mgrid[0:360, 0:640][0].astype(np.float32)
+        f = 240 - shade / (1 + np.exp(-(yy - 180) / 6))
+        for x0 in range(-30, 640, 72):
+            cv2.line(f, (x0, 250), (x0 + 40, 252), 200, 3)
+        return f + np.random.default_rng(seed).normal(0, 1.0, f.shape)
+
+    def test_a_snow_slope_with_a_dashed_trail_is_not_tiled(self):
+        for shade in (10, 20, 30):
+            self.assertEqual(tc.tiled(self.snow_slope(shade)), 0, f"shade {shade}")
+
+    def test_smooth_ramps_are_not_tiled(self):
+        yy, xx = np.mgrid[0:270, 0:480].astype(np.float32)
+        for a, b in ((5, 40), (40, 5), (20, 20)):
+            self.assertEqual(tc.tiled(200 + a * xx / 480 + b * yy / 270), 0, f"ramp {a}/{b}")
+
+    def test_a_tiled_snow_slope_is_still_found(self):
+        # the same low-contrast picture really drawn as a repeated grid is still caught
+        import cv2
+        small = cv2.resize(self.snow_slope(20).astype(np.float32), (320, 180))
+        dx, dy = tc.tiled(np.tile(small, (2, 2)))
+        self.assertAlmostEqual(dx, 320, delta=8)
+        self.assertAlmostEqual(dy, 180, delta=8)
+
 
 if __name__ == "__main__":
     unittest.main()
