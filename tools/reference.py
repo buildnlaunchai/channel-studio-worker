@@ -151,6 +151,36 @@ def rules_for(snap):
     return out
 
 
+# 20 Dec 2026: a wordless channel (no narrator AND no dialogue). The Guide's Style › Voice or a rule says so; a sample
+# whose Voice option is still "Guide cast" is then made with No voice instead of failing at the save.
+_WORDLESS = re.compile(r"\bwordless\b|\bsilent (film|movie|video|cartoon|comedy)\b|\bno (spoken )?words\b|\bwithout (any )?words\b"
+                       r"|\bno speech\b|\bnever speaks?\b", re.I)
+_NO_NARRATOR = re.compile(r"\b(no|without|never( add)?( a)?|zero)\s+(narration|narrator|voice[- ]?over|vo)\b", re.I)
+_NO_DIALOGUE = re.compile(r"\b(no|without|never( any)?|zero)\s+(dialogue|dialog|spoken lines|speech|talking)\b"
+                          r"|\b(no|without)\s+(narration|narrator)\s+(and|or|,)\s+(no\s+)?(dialogue|dialog)\b", re.I)
+
+
+def wordless_text(text):
+    """True when a text says the video has no voice at all: 'wordless', or both no narrator and no dialogue."""
+    t = text if isinstance(text, str) else ""
+    return bool(_WORDLESS.search(t) or (_NO_NARRATOR.search(t) and _NO_DIALOGUE.search(t)))
+
+
+def wordless_reason(snap, idea=None):
+    """Why this sample has no voice at all, or None: the Guide's Style › Voice, one of its rules, or the person's note
+    (the sample's idea). A Guide whose cast speaks is never wordless by a rule about the narrator alone."""
+    style = (snap or {}).get("style") or {}
+    for k, v in style.items():
+        if re.search(r"voice|narrat|dialog", k, re.I) and wordless_text(v):
+            return f"the Guide's {k}: no narrator, no dialogue"
+    for r in rules_for(snap or {}):
+        if wordless_text(r["text"]):
+            return "a Guide rule: no narrator, no dialogue"
+    if wordless_text(idea if isinstance(idea, str) else ""):
+        return "your note: no narrator, no dialogue"
+    return None
+
+
 _OFF = re.compile(r"^\s*(no|off|false|none|never|without)\b", re.I)
 _ON = re.compile(r"^\s*(yes|on|true|always|burned|burnt|word|every)\b", re.I)
 
