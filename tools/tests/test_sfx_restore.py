@@ -65,7 +65,8 @@ class Machine:
     def finish(self, fake, restore_fn=None):
         return handoff.finish(EPISODE, "run-2", "Animation: chapter 3 of 3 and the SFX.", self.src,
                               [os.path.join(self.src, "shots-*.json")], self.cues_path, self.sfx_dir, None,
-                              hub_fn=fake.hub, put_fn=fake.put, head_fn=fake.head, restore_fn=restore_fn)
+                              hub_fn=fake.hub, put_fn=fake.put, head_fn=fake.head, restore_fn=restore_fn,
+                              craft=False)   # these tests are about the SFX; the craft gate has its own tests
 
 
 class Store:

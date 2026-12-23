@@ -1497,7 +1497,8 @@ def build_library(folder, lib=None):
                         warnings.append(f"face {pid}: no mouth found (it keeps its own drawing while talking)")
                     entry["fill"] = layer["fill"]
                     entry.update(regions)
-                    entry["bbox"] = {r: bbox(regions[r]) for r in FACE_REGIONS}
+                    # rounded like a part's box, so the file is the same on every machine (the last float digit is not)
+                    entry["bbox"] = {r: ([round(v, 1) for v in b] if (b := bbox(regions[r])) else None) for r in FACE_REGIONS}
                     if not regions["blink_ok"] and pid not in face_cfg["blink"].get("skip", []) and pid != face_cfg["blink"]["face"]:
                         warnings.append(f"face {pid}: a brow and an eye are one stroke, so it does not blink")
                 else:

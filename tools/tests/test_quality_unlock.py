@@ -28,6 +28,8 @@ def read(p):
 
 
 class Prompts(unittest.TestCase):
+    @unittest.skipUnless(os.path.isdir(os.path.join(REPO, "kits", "debtland")),
+                         "Caparison's own channel kits are left out of the Snowy Studio worker (make_worker_repo.py)")
     def test_every_kit_guide_is_a_starting_point(self):
         guides = glob.glob(os.path.join(REPO, "kits", "*", "GUIDE.md"))
         self.assertGreaterEqual(len(guides), 8)
@@ -56,8 +58,11 @@ class Prompts(unittest.TestCase):
     def test_sample_prompt_is_mostly_art_and_story(self):
         t = read("tasks/studio-sample.md")
         self.assertIn("tools/sample_run.py", t)
-        self.assertIn("Art direction", t)
-        self.assertLess(len(t.split()), 2200, "the sample prompt should stay short: the plumbing lives in tools/sample_run.py")
+        # 8 Dec 2026 (Snowy Studio, reference first): this file is the whole job, so it carries the art direction
+        # itself (the Guide's Style is the brief, the reference at full size, the floor) instead of pointing to
+        # docs/ART_DIRECTION.md; it still stays short, with the plumbing in tools/sample_run.py
+        self.assertIn("The Guide's Style is your brief", t)
+        self.assertLess(len(t.split()), 3500, "the sample prompt should stay short: the plumbing lives in tools/sample_run.py")
         for plumbing in ("--fail-json", "--cues-out", "render-here --bundle", "sample_timings.py collect"):
             self.assertNotIn(plumbing, t)
 

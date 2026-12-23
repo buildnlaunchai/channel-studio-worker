@@ -22,6 +22,8 @@ class Folder(unittest.TestCase):
         self.assertEqual(ls.folder_of("Café Crème"), "cafe-creme")
         self.assertEqual(ls.folder_of("???"), "")
 
+    @unittest.skipUnless(os.path.isdir(os.path.join(ROOT, "kits", "debtland")),
+                         "Caparison's own channel kits are left out of the Snowy Studio worker (make_worker_repo.py)")
     def test_every_kit_in_the_readme_table_is_found(self):
         for name, folder in [("Debtland", "debtland"), ("Lost Jobs", "lost-jobs"), ("Then vs Now", "then-vs-now"),
                              ("Scam Anatomy", "scam-anatomy"), ("Second Chance Stories", "second-chance-stories")]:

@@ -350,7 +350,10 @@ class QcOnARender(unittest.TestCase):
             res = ref.run_qc(both, {**SNAP, "style": {"Subtitles": "no"}, "rules": []}, audio, recipe=None)
             self.assertIn("render.frozen", res["failed"])
             self.assertIn("render.photosensitivity", res["passed"])
-            self.assertEqual(res["skipped"], ["render.tiled", "render.empty_frames", "render.text_on_word", "audio.speech_present"])
+            # 4 Dec 2026: run_qc measures tiled and empty frames itself (tools/tile_check.py, tools/frame_check.py)
+            self.assertIn("render.tiled", res["passed"])
+            self.assertIn("render.empty_frames", res["failed"])            # 5 s of one plain colour
+            self.assertEqual(res["skipped"], ["render.text_on_word", "audio.speech_present"])
 
 
 class SpeechGate(unittest.TestCase):
