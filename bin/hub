@@ -119,6 +119,9 @@ TOOLS = {
     "save_variant_draft": "ref_id name summary look motion world sound good_for palette guide frames=[...] [kit_preset] [test_render_url]",
     "resolve_review_comment": "comment_id status=done|not_done [reply] (reply required for not_done)",
     "save_publish_kit": "episode_id yt_title yt_title_alts=[...] yt_description yt_tags=[...] yt_chapters thumbnail_text (best as @kit.json)",
+    "get_publish_kit_regen": "regen_id   (111: Publish kit › Regenerate: the request, the video's kit now, channel, DNA, earlier requests)",
+    "publish_kit_regen_status": "regen_id status=working|failed [error] [session_url]",
+    "save_publish_kit_regen": "regen_id yt_title yt_title_alts=[...] yt_description yt_tags=[...] yt_chapters thumbnail_text  (only the fields the request asks for are used; best as @file.json)",
     "list_pending_sounds": "[limit=20]",
     "save_sound_index": "sound_id name tags=[...] description duration_s loudness_lufs extra={...} embedding=[512 numbers] embedding_model (use @file.json)",
     "sound_failed": "sound_id error",
@@ -239,6 +242,7 @@ WRITE_TOOLS = {
     "log_asset", "start_run", "finish_run", "style_ref_status", "save_variant_draft",
     "resolve_review_comment", "save_publish_kit", "save_sound_index", "sound_failed",
     "dna_draft_status", "save_dna_draft", "add_freesound_sound", "log_sound_use", "freesound_fetch",
+    "publish_kit_regen_status", "save_publish_kit_regen",   # 111
     "save_plan", "save_plan_check", "save_qc_report", "add_review_note",
     "craft_ref_status", "save_technique_drafts", "log_technique_use", "save_scorecard",
     "log_music_use", "log_sound_needs", "add_elevenlabs_sound",

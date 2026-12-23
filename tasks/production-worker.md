@@ -1857,9 +1857,19 @@ needed) and put the stills contact sheet (`kind=frame`) URL in `--note`.
 - Animation sources: the newest `Animation source:` note is the joined,
   whole composition (chapter notes are only for resuming Animation).
 - **Publish kit** (last step of Render), saved with
-  `bin/hub save_publish_kit @work/kit.json`:
-  - `yt_title`: under 70 characters; plus `yt_title_alts`: 2 alternatives.
-  - `yt_description`: a one-line hook, a short summary (2–4 sentences),
+  `bin/hub save_publish_kit @work/kit.json`. **Read the `youtube-seo` skill
+  (`.claude/skills/youtube-seo/SKILL.md`) first**: the title and thumbnail
+  text decide whether anyone clicks. Find the angle (who, the most
+  surprising fact, the stakes, the open question), write at least 10 titles
+  across at least 4 patterns, score them and keep the best; never a list of
+  topics ("X, a Y, and Z"), never a promise the video does not keep early.
+  A person can press Regenerate later (`tasks/publish-kit.md`), but the
+  first kit should not need it.
+  - `yt_title`: under 60 characters when possible (70 at most), the words
+    that carry the click first; plus `yt_title_alts`: 2 alternatives, each a
+    **different angle** (they are used for YouTube's title test).
+  - `yt_description`: the first two lines are the hook with the main search
+    phrase (they show in search), a short summary (2–4 sentences),
     the chapters, then **Sources:** with the links the script used.
   - **No music credits in the description.** The Hub adds the `Music:`
     credit block for the music logged with `log_music_use` (it shows as
@@ -1875,7 +1885,9 @@ needed) and put the stills contact sheet (`kind=frame`) URL in `--note`.
     beat), `0:00 Title`, first at 0:00, at least three, each at least 10
     seconds long, times from the final cut.
   - `yt_tags`: 10–20 tags, 500 characters in total at most.
-  - `thumbnail_text`: 2–5 words, matching the thumbnail.
+  - `thumbnail_text`: 2–4 words (5 at most), matching the thumbnail, that
+    **add** to the title (the emotion, the number or the twist), never
+    repeat it.
   - Finance, health, legal or political channels add a disclaimer line at the
     end of the description, e.g. "For education and entertainment. Not
     financial advice." (use medical / legal / political as the topic needs).
@@ -2132,9 +2144,9 @@ never get Shorts of their own.
 - **QC:** as for a long video (both measures), plus: under 60 s, captions
   and text inside the Shorts safe area (bottom 20 % and right 12 % clear),
   no black bars.
-- **Publish kit** for a Short:
-  - `yt_title`: at most 100 characters; may end with `#shorts`.
-    `yt_title_alts`: 1–2 alternatives.
+- **Publish kit** for a Short (the `youtube-seo` skill applies):
+  - `yt_title`: at most 100 characters (the hook in the first 40); may end
+    with `#shorts`. `yt_title_alts`: 1–2 alternatives, each a different angle.
   - `yt_description`: one or two lines, then the full video's link when
     `main_video.youtube_url` is known (`Full video: <link>`); otherwise the
     line `Add the full video's link`. The same disclaimer rules as a long
