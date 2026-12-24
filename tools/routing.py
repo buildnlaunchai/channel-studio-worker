@@ -47,6 +47,8 @@ def route(payload):
         return {"task": "tasks/admin-style-draft.md", "kind": "admin_style_draft", "id": word.split()[1]}
     if re.fullmatch(rf"dusky_plan {UUID}", word):  # Dusky Studio (117): a story and edit plan
         return {"task": "tasks/dusky-plan.md", "kind": "dusky_plan", "id": word.split()[1]}
+    if re.fullmatch(rf"dusky_style {UUID}", word):  # Dusky Studio (126): a style's reference videos and chat
+        return {"task": "tasks/dusky-style.md", "kind": "dusky_style", "id": word.split()[1]}
     if word.startswith("look_pack ") and len(word.split()) == 2 and len(word.split()[1]) == 36:  # Snowy Studio (033)
         return {"task": "tasks/look-pack.md", "kind": "look_pack", "id": word.split()[1]}
     m = RX.match((payload or "").strip())

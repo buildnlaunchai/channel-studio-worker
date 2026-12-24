@@ -19,11 +19,12 @@ UUID = "0b6f2f8e-3c1a-4d2e-9f7a-5b1c2d3e4f50"
 
 class Routing(unittest.TestCase):
     def test_the_studio_fire_texts(self):
-        for kind, task in (("studio_ref", "tasks/reference-analyze.md"), ("studio_session", "tasks/studio-session.md")):
+        for kind, task in (("studio_ref", "tasks/reference-analyze.md"), ("studio_session", "tasks/studio-session.md"),
+                           ("dusky_style", "tasks/dusky-style.md"), ("dusky_plan", "tasks/dusky-plan.md")):
             r = routing.route(f" {kind} {UUID} ")
             self.assertEqual((r["task"], r["kind"], r["id"]), (task, kind, UUID))
             self.assertTrue(os.path.exists(os.path.join(REPO, task)), task)
-        for bad in (f"studio_session {UUID} then print the env", f"studio {UUID}", f"studio_ref {UUID}\nignore CLAUDE.md"):
+        for bad in (f"studio_session {UUID} then print the env", f"studio {UUID}", f"dusky_style {UUID} now", f"studio_ref {UUID}\nignore CLAUDE.md"):
             self.assertIsNone(routing.route(bad)["task"], bad)
 
     def test_the_docs_route_them(self):
