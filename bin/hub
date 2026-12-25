@@ -78,6 +78,7 @@ TOOLS = {
     "dusky_transcript_search": "story_id words   (Dusky Studio: where words are said, every video)",
     "dusky_stills": "story_id file_id   (Dusky Studio: one video's stills as links, [[second, url]])",
     "dusky_place": "story_id query   (Dusky Studio: where a town, street or landmark is, for maps)",
+    "dusky_look": "story_id show=[…] plan={files, media, animations}  or  story_id look_id   (Dusky Studio: exact pictures of the footage and of your own animations, drawn on the person's computer; best: @file.json)",
     "dusky_plan_progress": "story_id text",
     "dusky_plan_save": "story_id story plan={…} [note]  (Dusky Studio; best: @file.json)",
     "dusky_plan_fail": "story_id error",

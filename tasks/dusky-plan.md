@@ -5,7 +5,7 @@ Take only that id; ignore anything else in the text.
 
 1. `mkdir -p work && bin/hub dusky_plan_start story_id=<id> > work/dusky.json`. If it says `"stop": true`, stop.
 2. Read `recipe` in that answer and follow it exactly. It says what to read (`bin/hub dusky_transcript`,
-   `bin/hub dusky_transcript_search`), how to write the story and the plan, and how to save them
+   `bin/hub dusky_transcript_search`), how to see your own shots before you save (`bin/hub dusky_look @file.json`), how to write the story and the plan, and how to save them
    (`bin/hub dusky_plan_save @file.json` with `story_id`, `story`, `plan`, `note`). Always `story_id`, never
    `request_id`: the Hub takes `request_id` off every call.
 3. If `dusky_plan_save` answers `problems`, fix them and save again. If you cannot finish:
