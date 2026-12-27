@@ -162,6 +162,25 @@ Upload each (`bin/hub upload_url file_name=ref-<REF>-<its name>.jpg
 channel_id=<channel> kind=frame`, PUT; `log_asset` is not needed) and put the
 public URLs in `bible.frames`, crops first (at most 40).
 
+## 2c. A Guide of three lists (27 Dec 2026)
+
+Only when the claim's `guide.lists.on` is true. This reference's own entry in `guide.references` may have `want`: the
+person's words for what to take from it ("only the camera and the night mood"). Look hardest at that.
+
+Write `analysis.list_items` too: `[{"topic": "camera", "text": "…", "pictures": ["https://…"]}]`, 1 to 30 items.
+
+- With `want`: **only** what it asks for, nothing else from the video. Without it: what makes this video good, at most
+  12 items.
+- One idea an item, in plain words, with the numbers that matter (seconds, hex, px, percent). The technique, never the
+  content (no names, logos, characters, footage).
+- `topic`: look, people, motion, camera, light, text, pacing, voice, story, sound or other. `pictures`: at most 4 of
+  your uploaded frames that show it.
+
+The bible is still written (samples open its frames). The Hub makes the items a draft of **Inspiration**: it can never
+touch a Must or another reference's items, and nothing changes until the person saves it. So `summary` ends with "Look
+at the list in the **Guide** tab and press Save. Nothing has changed yet." instead of "I wrote this into your Guide's
+Style."
+
 ## 3. Save (and talk to the person)
 
 Ask once more right before saving — a cancel may have come while you wrote:

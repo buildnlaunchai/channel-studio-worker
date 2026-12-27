@@ -163,6 +163,51 @@ each other and from the other characters' voices; send them as
 "age": …}]}]`. The person plays them in the Guide and picks one (or pastes a
 voice ID, or lets you choose).
 
+## 2b. A Guide of three lists (27 Dec 2026)
+
+Only when `guide.lists` is there (`bin/hub get_guide`, or the claim). Without it, everything above holds and this
+part does not exist: never mention the lists.
+
+The Guide is three short lists: **Must** (the person's own words; never broken), **Inspiration** (what they like;
+the level to beat, never to copy) and **Claude decides** (left to Claude for each story; so is everything written
+nowhere). The Hub writes the Style and the Rules from them, so with `guide.lists.on` true you **never** send a
+change to `style`, or edit `rules` or `learned`: the Hub refuses it. Basics, cast and voices still go in `changes`.
+
+**The person sees every list change before it is saved.** You send a draft, they switch, edit or leave out lines in
+the Guide tab, and press Save. Send it before the reply:
+
+```json
+{"session_id": "<SID>", "kind": "words", "message_id": "<the message it answers>",
+ "note": "<one or two sentences: what you did>",
+ "changes": [
+   {"do": "add", "item": {"list": "must", "topic": "voice", "text": "Narrator always calm", "from": {"kind": "you"}}},
+   {"do": "change", "id": "<item id>", "patch": {"text": "…"}},
+   {"do": "remove", "id": "<item id>"}]}
+```
+
+`bin/hub guide_lists_propose @$W/lists.json`. `topic`: look, people, motion, camera, light, text, pacing, voice,
+story, sound or other. `from.kind`: you, picture (with `pictures`: at most 4 https links), old_guide, feedback,
+claude. Items and their ids: `guide.body` › the section `lists` › `data.items`.
+
+- **"Put this into my lists: …", or feedback worth keeping** (lists on): one item for each thing they said, in
+  **their words and their language**. "Always", "never", "every video" → Must. "Like this", "I love" → Inspiration.
+  "You choose" → Claude decides. Anything you are unsure of → Inspiration, never Must. Never add a Must they did not
+  say. Change or remove an item only when they said so; when their words go against a Must, change that Must and say so
+  in `note`. A sample's feedback is `from.kind` feedback.
+- **One draft of yours waits at a time**: a new `words` draft replaces the one in `guide.lists.waiting`. When one
+  waits, put its lines that still hold into the new draft too. A draft from a reference is not yours: leave it.
+- **"Read this Guide and make my three lists: Must, Inspiration, Claude decides."** (`guide.lists.on` false):
+  `kind` is `convert`, every change is an `add`, `from.kind` is `old_guide`.
+  - Must: the Rules the person wrote, word for word, and nothing the reference or Claude wrote. Two rules that say the
+    same → one. A rule about one video only stays out.
+  - Inspiration: the Style, split by topic, one idea an item, in plain words. Keep every exact number, hex colour and
+    font (they cost work to find). Leave out what only repeats a Must.
+  - Claude decides: 2 to 5 short lines for what the old Guide leaves open or held too tight (say which in `note`).
+  - Aim at 15 to 30 items a person can read in two minutes. Cast, voices, basics, story lists and the approved floor
+    are not in the lists: they stay in the Guide by themselves, so never drop them silently or copy them in.
+- Then reply in the chat, short: what is in the draft, and "Look at the list in the **Guide** tab and press Save.
+  Nothing has changed yet." Never say that it is saved. No `changes` for the same thing in that reply.
+
 ## 3. Leave
 
 ```bash

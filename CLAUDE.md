@@ -30,6 +30,11 @@ New character builds, drafts, Rhubarb lip sync).
   if the person had sent it in a chat. The person's changes go into that Style in the Studio chat, one Guide version
   at a time, and each sample shows them.
 
+- **A Guide of three lists (27 Dec 2026)**: when the Guide has a section with id `lists`, the Hub wrote its Style and
+  Rules from the person's lists. The Rules are the **Musts** (never broken; they win over the Style, the Look options and
+  any reference), the Style is **Inspiration** (reach that level and beat it, never copy), and the rest is yours to
+  choose for each story. This holds for samples and full videos.
+
 ## Snowy Studio, 18 Dec 2026: carry on, and re-render only what changed
 
 - **A Studio sample keeps checkpoints** (`tools/sample_run.py` does it after the voice, the sound, each review pass and

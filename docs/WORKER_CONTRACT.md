@@ -1494,6 +1494,14 @@ Change `source`: `chat` (your reply), `reference` (an analysis, or a
 person's takes), `production` (a voice you made), `manual`, `import`,
 `undo` (people).
 
+**A Guide of three lists (Hub 135, 27 Dec 2026; only where an admin opened it).** `get_guide` then has
+`lists: {on, waiting: [draft]}` and each reference its `want`. The section `{id: "lists", kind: "custom", data: {v: 1,
+items: [{id, list: must | inspiration | claude, topic, text, from, pictures?}]}}` is the source; the Hub writes
+`style` and `rules` from it, so ops on them (or on `lists`) are refused while it is on. `guide_lists_propose
+{session_id, kind: words | convert, changes: [{do: add | change | remove, item | id, patch}], note?, message_id?}` →
+`{draft_id, status}`: a draft only the person can save. An analysis for such a Guide has `list_items: [{topic, text,
+pictures?}]` (1–30): the Hub makes them a draft of Inspiration that touches only that reference's own items.
+
 **Apply changes automatically** (per channel, on by default): your
 proposed changes are applied at once (the chip shows Undo); off, they wait
 for a person's Apply or Reject.
