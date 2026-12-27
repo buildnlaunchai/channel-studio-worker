@@ -564,6 +564,31 @@ def validate_analysis(a):
     if not isinstance(rc, str) or not 1 <= len(rc.strip()) <= 4000:
         p.append("recipe: a short recipe text, 1–4000 characters")
     p += bible_problems(a.get("bible"))
+    p += list_item_problems(a.get("list_items"))
+    return p
+
+
+LIST_TOPICS = ("look", "people", "motion", "camera", "light", "text", "pacing", "voice", "story", "sound", "other")
+
+
+def list_item_problems(items):
+    """27 Dec 2026 (Hub 135): what this reference gives to a Guide of three lists. Only for such a Guide."""
+    if items is None:
+        return []
+    if not isinstance(items, list) or not 1 <= len(items) <= 30:
+        return ["list_items: 1 to 30 {topic, text, pictures?}"]
+    p = []
+    for i, x in enumerate(items):
+        if not isinstance(x, dict):
+            p.append(f"list_items[{i}]: {{topic, text, pictures?}}")
+            continue
+        if x.get("topic") not in LIST_TOPICS:
+            p.append(f"list_items[{i}].topic: one of {', '.join(LIST_TOPICS)}")
+        if not isinstance(x.get("text"), str) or not 1 <= len(x["text"].strip()) <= 4000:
+            p.append(f"list_items[{i}].text: 1-4000 characters")
+        pics = x.get("pictures")
+        if pics is not None and not (isinstance(pics, list) and len(pics) <= 4 and all(isinstance(u, str) and u.startswith("https://") for u in pics)):
+            p.append(f"list_items[{i}].pictures: at most 4 https links")
     return p
 
 

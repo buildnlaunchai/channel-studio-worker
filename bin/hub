@@ -183,6 +183,7 @@ TOOLS = {
     "studio_heartbeat": "session_id",
     "studio_progress": "session_id step=reading|looking|checking_guide|searching_voices|writing_reply [percent=0-100] [detail=…]  (a heartbeat with a step; stop: true → the chat ended; best: tools/progress.py)",
     "studio_reply": "session_id body [answers=[…]] [changes=[{summary, ops}]] [voice_suggestions=[…]] [question={text, options}]  (best: @file.json)",
+    "guide_lists_propose": "session_id kind=words|convert changes=[{do: add|change|remove, item|id, patch}] [note=…] [message_id=…]  (a Guide of three lists: a draft the person checks and saves; tasks/studio-session.md 2b; best: @file.json)",
     "studio_session_end": "session_id reason=idle|limit|error [error=…]",
     "guide_snapshot": "episode_id  (a reference video's pinned Guide; also get_episode.guide)",
     "cast_set_voice": "channel_id character_key voice_id source=user|suggested|auto [name]",
@@ -255,6 +256,7 @@ WRITE_TOOLS = {
     # contract 21 (studio_wait, studio_heartbeat, get_guide and guide_snapshot are reads;
     # contract 22's reference_progress and studio_progress are safe to repeat: no request_id)
     "reference_claim", "reference_save_analysis", "studio_session_claim", "studio_reply", "studio_session_end",
+    "guide_lists_propose",   # 135
     "cast_set_voice", "set_speakers", "save_scene_plan", "save_sample", "save_recipe",
     # contract 23 (sample_progress is safe to repeat, like reference_progress; get_studio_sample is a read)
     "sample_claim", "sample_save", "sample_fail",

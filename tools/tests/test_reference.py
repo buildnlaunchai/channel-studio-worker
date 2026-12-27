@@ -266,6 +266,13 @@ class Shapes(unittest.TestCase):
         self.assertIn('look.palette[0]: a hex colour like "#1A2B3C"', p)
         self.assertIn("recipe: a short recipe text, 1–4000 characters", p)
 
+    def test_list_items(self):
+        ok = {**ANALYSIS, "list_items": [{"topic": "camera", "text": "Slow night drone", "pictures": ["https://x.dev/1.jpg"]}]}
+        self.assertEqual(ref.validate_analysis(ok), [])
+        self.assertIn("list_items: 1 to 30 {topic, text, pictures?}", ref.validate_analysis({**ANALYSIS, "list_items": []}))
+        p = ref.validate_analysis({**ANALYSIS, "list_items": [{"topic": "vibe", "text": " ", "pictures": ["x"]}, 3]})
+        self.assertEqual([x.split(":")[0] for x in p], ["list_items[0].topic", "list_items[0].text", "list_items[0].pictures", "list_items[1]"])
+
     def test_analysis_from_the_measuring_report(self):
         report = {"duration_s": 12.0, "cuts": [2.0, 4.0, 9.0], "shot_count": 4, "avg_shot_s": 3.0, "median_shot_s": 2.5,
                   "camera_moves": {"static": 2, "push_in": 1, "pan": 0}, "cuts_per_minute": 15, "overall_palette": ["#aabbcc", "nope", "#112233"],

@@ -36,6 +36,11 @@ like this":
    them zoomed in.)
 3. **Rules and lessons** (`snapshot.rules`, `snapshot.learned`) are the
    person's own words: they win over the Style.
+   **A Guide of three lists (27 Dec 2026)** (`snapshot.guide.sections` has one with id `lists`): the Rules are the person's
+   **Musts**: check every one before you save, and a Must wins over the Style, the Look options and the reference. The
+   Style is **Inspiration**: reach that level and beat it, never copy it; leave a line of it when the story needs
+   something better, and say so in the summary. What is in **Claude decides**, or written nowhere, is yours: choose the
+   best for this story, not the usual.
 4. **The Guide is the floor, not the ceiling.** Never below the reference's
    level, and always try to beat it: a better shot, a clearer diagram, a
    richer subject, a stronger moment. The Style tells you how it looks; the
