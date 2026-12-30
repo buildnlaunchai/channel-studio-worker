@@ -53,7 +53,8 @@ def hub(tool, args):
 
 # ── the switch ───────────────────────────────────────────────────────────────
 def is_on(channel_id, episode=None, hub_fn=None):
-    """Did the channel choose 3D? A video that took a library style's look follows that look's Space. An older Hub, or
+    """Did the channel choose 3D? A video that took a library style's look, or a
+    sample that tries one (its claim), follows that look's Space. An older Hub, or
     one that does not answer, is off: a channel that never chose 3D never changes."""
     look = (episode or {}).get("look") if isinstance(episode, dict) else None
     space = ((look or {}).get("look_options") or {}).get("space") if isinstance(look, dict) else None

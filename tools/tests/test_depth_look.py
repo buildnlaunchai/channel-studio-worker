@@ -281,6 +281,38 @@ class SampleRunGate(unittest.TestCase):
         r._depth(proj, r.state())
         self.assertFalse(os.path.exists(os.path.join(proj, "src", "depth-look.ts")), "OFF writes nothing into the project")
 
+    def test_a_ready_style_on_trial_is_followed_not_the_channel(self):
+        # Hub 141: the claim's look options (the style's) win, the channel's Character style and earlier worlds stay out
+        from test_quality_unlock import FakeTools
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        w = sample_run.wdir("s1", root)
+        os.makedirs(w, exist_ok=True)
+        asked = []
+
+        def run(space, trial):
+            def hub(tool, args):
+                asked.append(tool)
+                if tool == "start_run":
+                    return "run-1"
+                if tool == "sample_claim":
+                    return {"sample": {"claim_id": "c1", "channel_id": "ch1", "guide_version": 3, "idea": "x",
+                                       "options": {"voice": {"mode": "cast"}, "sfx": False, "music": True, "quality": "draft"}},
+                            "look": {"depth": False, "look_options": {"space": space}}, "snapshot": {"cast": []}, "trial": trial}
+                return {"ok": True}
+            return sample_run.Runner("s1", root=root, run=FakeTools(w, None), hub=hub, log=lambda m: None).start()
+        whole = run("3d", {"style": "Ink", "take": "whole"})
+        self.assertIn("space_3d", whole)
+        self.assertEqual(whole["trial"]["style"], "Ink")
+        self.assertEqual(whole["trial"]["look_options"], {"space": "3d"})
+        self.assertIn("captions, pacing and sound", whole["trial"]["do"])
+        self.assertNotIn("character_style_get", asked)
+        look = run("flat", {"style": "Ink", "take": "look"})
+        self.assertNotIn("space_3d", look)
+        self.assertIn("ONLY its drawing", look["trial"]["do"])
+        self.assertNotIn("trial", run("flat", None))
+        self.assertIn("character_style_get", asked)
+
     def test_on_the_brief_says_so_and_the_render_needs_the_stage(self):
         r, root = self.runner(True)
         brief = r.start()

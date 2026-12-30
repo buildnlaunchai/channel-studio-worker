@@ -175,6 +175,14 @@ captions, sound) and better where you can. It is a minimum, never a
 template: a different topic gets its own story, sets, shots and layout;
 never copy its script, shots or captions.
 
+### Trying a ready style (30 Dec 2026)
+
+When the brief has `trial`, the person tries a library style on this channel and will compare this sample with the
+channel's own. Follow `trial.do`. `claim.json` already holds the Guide as it would be with the style, `floor` is the
+**style's** approved sample, and `trial.look_options` (Texture, Space, Camera, Movement, Extras) win over the channel's
+from `has_work`. The Musts, cast, voices and story are the channel's own. When a Must cannot be kept together with the
+style, keep the Must and say so in the summary.
+
 ## 2. The script
 
 `python3 tools/sample_run.py step $SAMPLE writing_script`
