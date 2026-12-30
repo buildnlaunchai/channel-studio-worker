@@ -174,6 +174,10 @@ class Runner:
             if why:
                 st.update(voice_asked=st["voice_mode"], voice_mode="none", wordless=why)
         self.save_state(st)
+        # 31 Dec 2026: the person's story can be of any length: the whole of it in a file, never only in what is printed
+        if st["idea"]:
+            with open(self.path("idea.md"), "w", encoding="utf-8") as fh:
+                fh.write(st["idea"] + "\n")
         self.sh(py("reference.py", "snapshot", self.path("claim.json"), "--json", self.path("guide.json")), what="snapshot")
         self.run_fn(py("eleven_tts.py", "voices", "--sync"), capture_output=True, text=True)      # never blocks
         cast = self.run_fn(py("characters.py", "fetch", st["channel"], "--guide", self.path("claim.json"),
@@ -230,7 +234,7 @@ class Runner:
                 **({"wordless": f"Made with No voice ({st['wordless']}), though the Voice option was {st['voice_asked']}: "
                                 "no script lines to voice; tell the story with mime, faces and sound (tasks/studio-sample.md)."}
                    if st.get("wordless") else {}),
-                "idea": st["idea"], "reuse": bool(st["reuse"]), "can_3d": st["can_3d"],
+                **self._idea_brief(st["idea"]), "reuse": bool(st["reuse"]), "can_3d": st["can_3d"],
                 "look_depth": st["look_depth"],
                 **({"depth": "Look: 2.5D Depth is ON: give every recipe shot a `depth` block (tools/depth_look.py check), build every "
                              "scene in a real 3D space with <DepthSpace> (CLAUDE.md › Look: 2.5D Depth, the real camera: a real camera "
@@ -257,6 +261,14 @@ class Runner:
                           "characters": self.path("characters.json"), "repertory": self.path("repertory.json"),
                           "script": self.path("script.md"),
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
+
+    def _idea_brief(self, idea):
+        """The idea as it is; a long one (a whole story) by its first words and the file that has all of it."""
+        if not idea or len(idea) <= 600:
+            return {"idea": idea}
+        return {"idea": idea[:300].rstrip() + " …",
+                "story": f"The person wrote a whole story ({len(idea)} characters). Read ALL of {self.path('idea.md')} before the script, "
+                         "in parts when it is long, and follow its details (tasks/studio-sample.md › The person's own story)."}
 
     def _trial_brief(self, trial, claim):
         """Hub 141: the channel tries a ready style: what comes from the style and what stays the channel's own."""
