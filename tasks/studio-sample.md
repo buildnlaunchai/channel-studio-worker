@@ -187,6 +187,19 @@ style, keep the Must and say so in the summary.
 
 `python3 tools/sample_run.py step $SAMPLE writing_script`
 
+**The person's own story (31 Dec 2026).** The `idea` has no length limit: it can
+be one line or a whole story with its people, places, shots and lines. When the
+brief has `story`, read ALL of `$W/idea.md` first (in parts when it is long:
+`wc -c`, then `sed -n`). It is the person's brief for this sample: what they say
+about people, places, looks, order, lines and mood is followed as written, and
+wins over your own choices (the safety rules and the Guide's Rules still hold).
+A sample is still ~30 s: tell the part they ask for, else the opening of their
+story up to its first strong moment, and never squeeze the whole story into 30
+seconds. The words can be in any language; the script stays in the Guide's
+language. `--title` is a short name for it (3-8 words, at most 120 characters),
+never the story itself. In `--summary` say which part you made, and name
+anything of theirs you left out and why.
+
 `reuse` set → its `script` and `title` as they are. Else the person's `idea`,
 else a topic this channel would make. Write the first ~30 s the way the
 Style's `Script` says videos open (its pattern, never the reference's words),

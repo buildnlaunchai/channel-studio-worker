@@ -1589,7 +1589,12 @@ studio_session_end session_id reason=idle|limit   (error: reason=error error="�
     entry (always applied); **3 per character** is the norm. The character
     must already be in the cast (add it in `changes` of an earlier reply).
   - `question`: `{text, options: [≤ 8 short texts]}` — the person taps one
-    (it comes back as their next message).
+    (it comes back as their next message). 31 Dec 2026: with `kind`
+    `mistake`, `conflict` or `check`, and `part`, `best`, `why`, `help`, `shows`,
+    the app draws a card (`tasks/studio-session.md` › The question kinds).
+    The Hub checks only `text` and `options` and keeps the rest as it is
+    (nulls are dropped). The `ops` of a `conflict` or a `check` are saved by the
+    app when the person approves, never by the worker again.
   - Answer: `{message_id, change_ids, applied, answered}`.
 - **`studio_session_end`** `reason=idle` is refused while messages wait
   (`… waiting; answer them first`).

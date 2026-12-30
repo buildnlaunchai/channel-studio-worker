@@ -176,7 +176,10 @@ def wordless_reason(snap, idea=None):
     for r in rules_for(snap or {}):
         if wordless_text(r["text"]):
             return "a Guide rule: no narrator, no dialogue"
-    if wordless_text(idea if isinstance(idea, str) else ""):
+    note = idea if isinstance(idea, str) else ""
+    # 31 Dec 2026: the note can be a whole story now ("he never speaks" is then about the story): a long one turns the
+    # voice off only when it says plainly: no narrator and no dialogue
+    if wordless_text(note) if len(note) <= 300 else (_NO_NARRATOR.search(note) and _NO_DIALOGUE.search(note)):
         return "your note: no narrator, no dialogue"
     return None
 

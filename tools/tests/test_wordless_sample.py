@@ -35,6 +35,26 @@ class WordlessText(unittest.TestCase):
         self.assertIn("note", reference.wordless_reason({}, "No narrator and no dialogue, just the story."))
         self.assertIsNone(reference.wordless_reason({"style": {"Voice": "A calm narrator."}}, "A fishing trip."))
 
+    def test_a_long_story_about_a_silent_man_keeps_its_voice(self):
+        story = "The keeper climbs the tower in the rain and never speaks of it. " * 200
+        self.assertIsNone(reference.wordless_reason({}, story))
+        self.assertIn("note", reference.wordless_reason({}, story + "No narrator and no dialogue, please."))
+
+
+class LongStory(unittest.TestCase):
+    def test_a_long_story_reaches_claude_whole(self):
+        r, _ = runner({"style": {"Voice": "A calm narrator."}}, voice={"mode": "cast"}, idea="Rain on the tower. " * 3000)
+        brief = r.start()
+        with open(r.path("idea.md"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read().strip(), ("Rain on the tower. " * 3000).strip())
+        self.assertLess(len(brief["idea"]), 400)
+        self.assertIn("idea.md", brief["story"])
+
+    def test_a_short_idea_is_in_the_brief(self):
+        brief = runner({"style": {}}, voice={"mode": "cast"}, idea="A fishing trip")[0].start()
+        self.assertEqual(brief["idea"], "A fishing trip")
+        self.assertNotIn("story", brief)
+
 
 def runner(snapshot, voice=None, idea=None):
     root = tempfile.mkdtemp()
