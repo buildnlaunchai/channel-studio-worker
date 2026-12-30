@@ -189,9 +189,11 @@ class Runner:
             with open(self.path("repertory.json"), "w", encoding="utf-8") as fh:
                 json.dump({"supporting_repertory": False, "repertory": []}, fh)
         # 052: the channel's accepted Character style (every person Claude draws follows it); none = design from the story
+        # Hub 141 (30 Dec 2026): a sample that tries a ready style is drawn in that style, so not in the channel's own.
         style = None
+        trial = claim.get("trial") if isinstance(claim.get("trial"), dict) else None
         try:
-            style = self.hub_fn("character_style_get", {"channel_id": st["channel"]})
+            style = None if trial else self.hub_fn("character_style_get", {"channel_id": st["channel"]})
         except Exception as e:  # noqa: BLE001 - an older Hub: no style
             self.log(f"character_style_get: {e}")
         with open(self.path("character_style.json"), "w", encoding="utf-8") as fh:
@@ -204,6 +206,8 @@ class Runner:
             fl = self._floor(self.path("claim.json"))       # 072: the approved sample to beat (an improve starts from its parent)
             if fl:
                 st["floor"] = fl
+        if trial:
+            st["trial"] = trial
         # 110 (18 Dec 2026): Retry from this step: what the stopped run had finished comes back (its checkpoint)
         res = o.get("resume") if isinstance(o.get("resume"), dict) else None
         if res:
@@ -213,8 +217,8 @@ class Runner:
         st["can_3d"] = toolchain.can_3d(claim)
         st["look_depth"] = depth_look.look_of(claim)          # Look: 2.5D Depth (contract 29), default off
         import space_3d
-        st["space_3d"] = space_3d.is_on(st["channel"], None, self.hub_fn)      # Look options › Space = 3D, default off
-        world = space_3d.brief([] if st.get("improve") else space_3d.recent(st["channel"], self.sample, hub_fn=self.hub_fn)) if st["space_3d"] else None
+        st["space_3d"] = space_3d.is_on(st["channel"], claim, self.hub_fn)      # Look options › Space = 3D (a trial: the style's), default off
+        world = space_3d.brief([] if st.get("improve") or trial else space_3d.recent(st["channel"], self.sample, hub_fn=self.hub_fn)) if st["space_3d"] else None
         self.save_state(st)
         # 19 Dec 2026: an improve (or a retry that kept the script) never writes a script: say so at once, so the
         # person sees Script done and the run go straight on, instead of "Writing the 30 s script".
@@ -244,6 +248,7 @@ class Runner:
                                     "No Character style for this channel: design the people from the Guide's Look and the story."),
                 **({"improve": st["improve"]} if st.get("improve") else {}),
                 **({"floor": st["floor"]} if st.get("floor") else {}),
+                **({"trial": self._trial_brief(trial, claim)} if trial else {}),
                 **({"resume": st["resume"]} if st.get("resume") else {}),
                 "review_passes": 1 if (st.get("improve") or (st.get("resume") or {}).get("reviewed")) else (BEST_PASSES if st["quality"] == "best" else FAST_PASSES),
                 "checks": "The Guide's Style is the brief (tasks/studio-sample.md). Look at your stills next to the reference "
@@ -252,6 +257,19 @@ class Runner:
                           "characters": self.path("characters.json"), "repertory": self.path("repertory.json"),
                           "script": self.path("script.md"),
                           "recipe": self.path("build", "recipe.json"), "sfx_cues": self.path("sfx", "cues.json")}}
+
+    def _trial_brief(self, trial, claim):
+        """Hub 141: the channel tries a ready style: what comes from the style and what stays the channel's own."""
+        whole = trial.get("take") == "whole"
+        return {"style": trial.get("style"), "take": trial.get("take"), "look_options": (claim.get("look") or {}).get("look_options"),
+                "do": (f"The person tries the ready style \"{trial.get('style')}\" on this channel and will put this sample next to the "
+                       "channel's own. The Guide in claim.json already holds the style's words. The floor is the STYLE's approved sample, "
+                       "not this channel's: " + ("match its drawing, light, camera, captions, pacing and sound, and beat them. " if whole else
+                       "take ONLY its drawing: line, colours, texture, fonts and light. Camera, movement, pacing, captions and sound come "
+                       "from this channel's Guide, not from the floor. ") +
+                       "Never its story, its characters or its people: the cast, voices, Musts and story are this channel's, the cast "
+                       "redrawn in the style. Use look_options here, not the channel's from has_work. With `reuse`, keep that script word for word, so "
+                       "the person compares the same story.")}
 
     def _script_kept_detail(self, st):
         """19 Dec 2026: the progress line when this run writes no script (an improve, or a retry that kept it), else None."""

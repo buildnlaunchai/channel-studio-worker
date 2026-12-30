@@ -1810,6 +1810,11 @@ sample_save sample_id claim_id r2_key duration_s script title summary [r2_url]
 sample_fail sample_id claim_id error="<plain English>"
 ```
 
+**A ready style on trial** (Hub 141, 30 Dec 2026): `sample_claim` then also returns `trial: {style, take}` (take `whole`
+or `look`). `snapshot` is the Guide as it would be with the style (no Guide version holds it), `snapshot.golden.floor` is
+the style's own approved sample, `look.look_options` are the ones to use, and `sample.reuse.script` is the story to tell
+again word for word. The cast, voices, Musts and story are the channel's own. Without `trial` nothing changes.
+
 - **`sample_claim`** (write): sent → making, with a new `claim_id`.
   Refused (stop, no other Hub call): `A person cancelled this sample, so
   there is nothing to do; stop.`, `This sample is already ready|failed;
