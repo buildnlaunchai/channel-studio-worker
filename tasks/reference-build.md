@@ -118,6 +118,8 @@ Everything below still applies; the note decides these four things (it wins over
 
 ## Script
 
+- The card's story is the story: `CLAUDE.md` › the person's story is the story (known characters, what to leave out,
+  when to stop and ask).
 - A **multi-speaker script with speaker tags from the cast only**: one
   spoken line per id, `L001 NAME: …` (or `L001 [key] …`), in the channel's
   voice (basics, style, rules) and its length (basics "Length"; else 8–10
