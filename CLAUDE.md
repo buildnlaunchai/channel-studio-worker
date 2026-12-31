@@ -220,8 +220,9 @@ the stills again, then render.
 - **The craft gate**: `tools/handoff.py finish` hands off only with `build/brief.json`, `build/sets.json` and
   `build/shots.json` + `build/stills/` passing their checks (exit 3 = do it now, never a failed stage). A graphics video
   has sets too: its backgrounds (a paper desk, a wall of clippings, a map table: what the Guide's Look asks).
-- **Review comments** (6 Dec 2026: six kinds; "Change this shot" carries text, timing, people, moments, facts, chart
-  numbers and the person's files: read the words, `tasks/production-worker.md` › Six kinds) carry a kind, a scope, Remember, a mark (a point or a box; `prep` draws it on the reviewed frame:
+- **Review comments** (1 Jan 2027: no kind buttons, the app guesses the kind and the words win; every reference is compared with the new
+  shot, `tools/ref_compare.py`; a picture loses its background only when asked; "Change this shot" carries text, timing, people, moments, facts, chart
+  numbers and the person's files: read the words, `tasks/production-worker.md` › No kind buttons) carry a kind, a scope, Remember, a mark (a point or a box; `prep` draws it on the reviewed frame:
   `<out>/marks/c<N>.png`, look at it before changing the shot) and files ("Use this" with the rights tick, "Make it look like
   this" = reference only): `tools/review_media.py prep`, then `tasks/production-worker.md` › Revision rounds.
   5 Dec 2026: a "Use this" picture may carry the person's **place** on the frame (`place` {x, y, w, rot, flip}: centre

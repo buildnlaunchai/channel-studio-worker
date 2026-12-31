@@ -42,6 +42,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ref_compare  # noqa: E402
 
 TS = r"(\d+:\d{2}(?::\d{2})?)"
 HEAD = re.compile(r"^\s*(\d+)\.\s+\[" + TS + r"(?:-" + TS + r")?\]\s+([a-z]+)(?:\s+\(Claude\))?:\s?(.*)$")
@@ -310,6 +311,9 @@ def prep(parsed, out, get=None):
                 problems.append(f"comment {c['n']}: {f.get('name') or f['url']} could not be downloaded ({e})")
                 continue
             f["local"] = raw
+            pic = ref_compare.look(raw, os.path.join(refs, f"c{c['n']}-{i}-look.png"), clip=f.get("clip"))
+            if pic:                                     # 1 Jan 2027: a clip as 8 moments, to look at
+                f["look"] = pic
             if f["role"] != "use":
                 f["use_in_video"] = False
                 continue
@@ -352,7 +356,9 @@ def main(argv=None):
     if a.json:
         with open(a.json, "w") as fh:
             json.dump(res, fh, indent=1, ensure_ascii=False)
-    print(json.dumps({k: res[k] for k in ("ok", "made", "pending", "problems", "marked_frames", "mark_warnings")}
+    res["references"] = [{"comment": c["n"], "look": f.get("look") or f["local"]} for c in res["comments"] for f in c["files"]
+                         if f.get("local") and f.get("role") != "use"]
+    print(json.dumps({k: res[k] for k in ("ok", "made", "pending", "problems", "marked_frames", "mark_warnings", "references")}
                      | {"comments": len(res["comments"])}, indent=1))
     return 0 if res["ok"] else 1
 

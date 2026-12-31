@@ -477,6 +477,7 @@ def main(argv=None):
     s.add_argument("--entry")
     s.add_argument("--out", required=True)
     s.add_argument("--pass", dest="pass_no", type=int, default=1)
+    s.add_argument("--also", help="more frames to shoot, comma separated (the moments of a person's notes)")
     s.add_argument("--props")
     c = sub.add_parser("check")
     c.add_argument("folder")
@@ -538,6 +539,8 @@ def main(argv=None):
         if a.cmd == "frames":
             print(json.dumps({"frames": frames}))
             return 0
+        if a.also:
+            frames = sorted({*frames, *(int(x) for x in a.also.split(",") if x.strip())})
         out = os.path.abspath(a.out)
         shoot(os.path.abspath(a.project), a.composition, frames, out, a.entry, json.loads(a.props) if a.props else None)
         sheet(_stills(out), os.path.join(out, "sheet.png"))

@@ -138,9 +138,13 @@ of the sample it is about). The brief's `improve.do` says the rest:
 - 9 Dec 2026, a review like a video's: a note may have `kind` (shot, text,
   sound, character, other), `box` (the spot the person marked, 0-1 of the
   frame), `frame` (the parent's frame at that time with the box in yellow:
-  look at it first), `file` (`use: use` = put `file.local` in the shot, cut
-  out in the Guide's look; `use: like` = how it should look, never copied)
-  and `remember` (also a Guide rule now: keep doing it).
+  look at it first), `files` and `remember` (also a Guide rule now: keep
+  doing it).
+- 1 Jan 2027: `kind` is the app's guess; **the words win**. Each of `files`
+  has a `look` to open: `like` = a reference the shot must plainly resemble
+  (rebuild it, never paste it), `use` = the file (`made`) is in the shot.
+- `review` answers `compare` (reference | before | now): open it first and
+  fill in its lines in `passN.md`. Hardly any difference = not done.
 
 ### Retry from this step (18 Dec 2026)
 

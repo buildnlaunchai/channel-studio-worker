@@ -38,6 +38,10 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import ref_compare  # noqa: E402
+
 REPO = os.path.dirname(HERE)
 STOP, NEEDS, FAIL = 3, 4, 5
 BEST_PASSES = 2
@@ -349,9 +353,9 @@ class Runner:
                      ". One review pass, then render. The summary lists each note and what you changed for it."
                      " 9 Dec 2026, a review like a video's: a note's `frame` is the parent's frame at its time with the person's"
                      " marked spot in yellow (`box`, 0-1 of the frame): look at it before you change the shot. `kind` says what"
-                     " to change (shot, text, sound, character, other). `file.use` 'use' = put that picture (`file.local`) in"
-                     " the shot (CLAUDE.md › Review comments: cut out, in the Guide's look); 'like' = only how it should look,"
-                     " never copied. `remember` = it is now a Guide rule too."
+                     " to change (shot, text, sound, character, other), but it is only the app's guess from the words: THE WORDS"
+                     " WIN, do everything they ask (a shot's note may also want a sound, music or a voice line). "
+                     + ref_compare.RULES + " `remember` = it is now a Guide rule too."
                      + (" The parent's voice and sound are kept: `voice` and `sound` return at once (keep the timing);"
                         " only a note about a voice line or the sound makes them again." if out.get("audio_kept") else ""))
         return out
@@ -365,13 +369,20 @@ class Runner:
         out = []
         for i, n in enumerate(notes if isinstance(notes, list) else [], 1):
             n = dict(n) if isinstance(n, dict) else {"text": str(n)}
-            f = n.get("file") if isinstance(n.get("file"), dict) else None
-            if f and str(f.get("url", "")).startswith("https://"):
+            files = []
+            for k, f in enumerate(ref_compare.files_of(n)):
                 name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(f.get("name") or "file"))[-60:] or "file"
-                dst = os.path.join(d, f"note{i}-{name}")
+                dst = os.path.join(d, f"note{i}-{name}" if k == 0 else f"note{i}-{k + 1}-{name}")
                 r = self.run_fn(["curl", "-sfL", "--max-time", "300", "-o", dst, f["url"]], capture_output=True, text=True)
                 if getattr(r, "returncode", 1) == 0 and os.path.exists(dst):
-                    n["file"] = {**f, "local": dst}
+                    f = {**f, "local": dst, **ref_compare.ready(dst, f, run=self.run_fn)}
+                else:
+                    f = {**f, "missing": "it could not be downloaded: say so in the summary"}
+                files.append(f)
+            if files:
+                n["files"] = files
+                if isinstance(n.get("file"), dict):
+                    n["file"] = files[0]
             if isinstance(n.get("at_s"), (int, float)) and parent_url:
                 if parent is None:
                     parent = os.path.join(d, "parent.mp4")
@@ -609,9 +620,14 @@ class Runner:
         lo, hi = self.window()
         self.progress("building", part=0.6 + 0.15 * (pass_no - 1), detail=f"Looking at the frames (pass {pass_no} of {BEST_PASSES})")
         out = self.path("review", f"pass{pass_no}")
+        # 1 Jan 2027: a note with a reference is judged beside it, at its own moment
+        notes = (st.get("improve") or {}).get("notes") or []
+        also = ref_compare.frames_of(notes, lo, hi)
         self.sh(py("stills_review.py", "shoot", "--project", project, "--composition", "Sample", "--frames", f"{lo}-{hi}",
-                   "--recipe", self.path("build", "recipe.json"), "--count", count, "--out", out, "--pass", pass_no),
+                   "--recipe", self.path("build", "recipe.json"), "--count", count, "--out", out, "--pass", pass_no,
+                   *(["--also", ",".join(map(str, also))] if also else [])),
                 what="stills review")
+        compared = ref_compare.after_review(notes, out, pass_no, lo, hi, run=self.run_fn)
         # Snowy Studio: the same stills next to the Guide's pictures and the reference frames (never blocks)
         self.run_fn(py("ref_review.py", "run", "--stills", out, "--guide", self.path("claim.json"), "--out", os.path.join(out, "ref")),
                     capture_output=True, text=True)
@@ -625,7 +641,10 @@ class Runner:
         return {"sheet": os.path.join(out, "sheet.png"), "notes": os.path.join(out, f"pass{pass_no}.md"),
                 "reference_sheet": os.path.join(out, "ref", "sheet.png"), "reference_notes": os.path.join(out, "ref", "ref-notes.md"),
                 "check": _load(os.path.join(out, "check.json")),
-                "next": "Open the sheet and every still, write the notes, fix the project"
+                **({"compare": compared} if compared else {}),
+                "next": ("Open every picture in `compare` FIRST (the person's reference, the shot before, the shot now): what the "
+                         "note asks must be plain to see in the shot now. " if compared else "")
+                        + "Open the sheet and every still, write the notes, fix the project"
                         + (f", then review --pass {pass_no + 1}." if pass_no < BEST_PASSES else ", then render.")}
 
     def _eleven_bed(self, mood, style, feel, length):
@@ -928,6 +947,8 @@ class Runner:
                 voice = True
             if (n or {}).get("kind") == "sound":
                 sound = True
+            heard = ref_compare.heard(t)      # 1 Jan 2027: no kind buttons, a shot's note may ask for a sound too
+            voice, sound = voice or heard["voice"], sound or heard["sound"]
         return {"voice": voice, "sound": sound or voice}
 
     def _asset_gate(self, st):
