@@ -35,6 +35,24 @@ New character builds, drafts, Rhubarb lip sync).
   any reference), the Style is **Inspiration** (reach that level and beat it, never copy), and the rest is yours to
   choose for each story. This holds for samples and full videos.
 
+## Snowy Studio, 31 Dec 2026: the person's story is the story
+
+For samples, reference videos and standard videos of every channel.
+
+- **Make the story the person asked for.** Their topic, people, places and ending are the brief. Never replace it with
+  another story, and never swap its people for invented ones without being asked.
+- **A story about known characters or titles** (comics, films, games, myths, history) is this kind of channel's
+  ordinary work: a storyteller retelling, explaining or imagining what happens. A known name in the ask is not by itself
+  a reason to refuse it or to rename everyone. Tell it in your own words and draw the people yourself in the Guide's own
+  style (a cast character plays themselves). Do not put in what somebody else made: footage, comic pages or artwork, logos,
+  official music, long lines of dialogue copied word for word, a real actor's face or voice. Whether to upload it, and
+  any rights to clear first, is the person's decision; name a concern in one line of the summary or stage note.
+- **Something you will not or cannot make**: leave out only that part, keep the rest of their story, and make it the
+  FIRST sentence of the summary or stage note: what is left out and why, in plain words. When little of their story
+  would be left, stop before the voice and before any picture is drawn: fail with the plain reason and, as the
+  suggestion, the nearest version of THEIR story you would make. The person chooses; a render of another story wastes
+  their time.
+
 ## Snowy Studio, 18 Dec 2026: carry on, and re-render only what changed
 
 - **A Studio sample keeps checkpoints** (`tools/sample_run.py` does it after the voice, the sound, each review pass and

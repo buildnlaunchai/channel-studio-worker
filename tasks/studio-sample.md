@@ -197,8 +197,13 @@ A sample is still ~30 s: tell the part they ask for, else the opening of their
 story up to its first strong moment, and never squeeze the whole story into 30
 seconds. The words can be in any language; the script stays in the Guide's
 language. `--title` is a short name for it (3-8 words, at most 120 characters),
-never the story itself. In `--summary` say which part you made, and name
-anything of theirs you left out and why.
+never the story itself. In `--summary` say which part you made; anything of
+theirs you left out, and why, is its first sentence (the chat shows it beside
+the sample). Never make another story in place of theirs: `CLAUDE.md` › the
+person's story is the story says what to do with known characters, and when to
+stop before the voice (`python3 tools/sample_run.py fail $SAMPLE --error "<what
+you will not make, and why>" --suggestion "<the nearest version of their story
+you would make>"`).
 
 `reuse` set → its `script` and `title` as they are. Else the person's `idea`,
 else a topic this channel would make. Write the first ~30 s the way the
