@@ -380,7 +380,7 @@ def finish(episode, run_id, note, source=None, shots=(), sfx_cues=None, sfx_dir=
         if space_3d.is_on(channel, episode, hub_fn):
             b = build_dir_of(source, build_dir) or os.path.join(source, "build")
             world, stills = os.path.join(b, "world.json"), os.path.join(b, "stills")
-            g = space_3d.full_check(source, world, stills, channel, episode_id=eid, hub_fn=hub_fn)
+            g = space_3d.full_check(source, world, stills, channel, episode_id=eid, hub_fn=hub_fn, lens=rnd == 0)
             if not g["ok"]:
                 return {"ok": False, "fix_first": True, "message": "Not handed off yet (Look: 3D): " + " ".join(g["problems"]),
                         "do": "CLAUDE.md › Look: 3D: every shot in <Space3D>, this video's own place, people and light in "

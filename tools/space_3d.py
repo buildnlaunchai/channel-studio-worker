@@ -87,7 +87,8 @@ def _read(p):
     return re.sub(r"/\*.*?\*/", " ", re.sub(r"(?m)(^|\s)//.*$", " ", t), flags=re.S)
 
 
-def gate(project, world=None):
+def gate(project, world=None, lens=False):
+    """lens: every shot must say its lens (a new video; not a feedback round or an improve of one from before 2 Jan 2027)."""
     files = scene_files(project)
     text = {f: _read(f) for f in files}
     problems = []
@@ -98,6 +99,10 @@ def gate(project, world=None):
         if flat:
             problems.append(f"{os.path.basename(f)}: {', '.join(f'<{u}>' for u in flat)} is flat or 2.5D. With 3D every shot of the "
                             "video is 3D: make the place and the people as solids inside <Space3D>.")
+    bare = [os.path.basename(f) for f, t in text.items() if len(re.findall(r"<\s*Space3D\b", t)) > len(re.findall(r"\blens\s*=", t))] if lens else []
+    if bare:
+        problems.append(f"{', '.join(bare)}: a <Space3D> without `lens`. Say what is sharp, e.g. lens={{{{ focus: subject }}}}, or lens={{null}} "
+                        "when everything must be sharp on purpose (a map, a wide view).")
     if world is not None:
         miss = [k for k in FIELDS if len(str((world or {}).get(k) or "").split()) < 3]
         if miss:
@@ -253,10 +258,10 @@ def _json(p):
         return None
 
 
-def full_check(project, world_file, stills_dir, channel_id, sample_id=None, episode_id=None, hub_fn=None):
+def full_check(project, world_file, stills_dir, channel_id, sample_id=None, episode_id=None, hub_fn=None, lens=False):
     """gate + compare, as a sample's review and a video's hand-off use it."""
     world = _json(world_file) or {}
-    g = gate(project, world)
+    g = gate(project, world, lens)
     if not g["ok"]:
         return g
     res = compare(sign(project, world, stills_in(stills_dir)), (recent(channel_id, sample_id, episode_id, hub_fn) or []) + floor_worlds())
@@ -285,9 +290,9 @@ def main(argv=None):
     elif a.cmd == "brief":
         out = brief(recent(a.channel, a.sample, a.episode))
     elif a.cmd == "gate":
-        out = gate(a.project, _json(a.world) or {} if a.world else None)
+        out = gate(a.project, _json(a.world) or {} if a.world else None, lens=True)
     elif a.cmd == "compare":
-        out = full_check(a.project, a.world, a.stills, a.channel, a.sample, a.episode)
+        out = full_check(a.project, a.world, a.stills, a.channel, a.sample, a.episode, lens=True)
     else:
         out = {"kept": keep(a.channel, a.title, sign(a.project, _json(a.world), stills_in(a.stills)), a.sample, a.episode)}
     print(json.dumps(out, indent=1))

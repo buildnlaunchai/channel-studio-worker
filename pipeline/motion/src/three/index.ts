@@ -4,6 +4,7 @@
 // vehicle, building or mood. Those are designed for each video, so no two videos look alike (tools/space_3d.py checks).
 export * from './math3';
 export * from './world';
+export * from './lens';
 export * from './puffs';
 export * from './land';
 export * from './shapes';

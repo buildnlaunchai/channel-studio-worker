@@ -164,7 +164,8 @@ Every run keeps its own checkpoint as it goes (`voice`, `sound`, each `review` p
 
 When the brief has `space_3d`, the whole sample is real 3D: follow `CLAUDE.md` › Look: 3D (it applies to samples). Open
 its `floor` pictures (the least it may look like), read `earlier_worlds`, write `$W/build/world.json` for a world of its
-own, and build every shot in `<Space3D>`. `review` and `render` refuse a flat shot or an earlier video's world.
+own, and build every shot in `<Space3D>` with its `lens`. `review` and `render` refuse a flat shot, a missing lens or an
+earlier video's world.
 
 ### The floor (9 Dec 2026)
 

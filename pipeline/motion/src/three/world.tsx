@@ -6,7 +6,8 @@ import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
 import { ThreeCanvas } from '@remotion/three';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { camAtKeys, camOfMove, handheld3, type Cam, type CamKey, type Move3, type V3 } from './math3';
+import { camAtKeys, camOfMove, handheld3, type Cam, type CamKey, type Lens3, type Move3, type V3 } from './math3';
+import { LensPass } from './lens';
 
 /** The light of one shot: YOURS, chosen for this story's place, hour and weather. There are no ready moods on purpose. */
 export type Light3 = {
@@ -103,12 +104,14 @@ export type Space3DProps = {
     near?: number; far?: number;
     /** Dark corners, 0..1. */
     vignette?: number;
+    /** The lens: what is sharp, how blurred the rest is, how bright things glow. Every shot says it; `null` = all sharp, on purpose. */
+    lens?: Lens3 | null;
     /** Flat text and captions over the picture ('@motion' text). */
     over?: React.ReactNode;
     children?: React.ReactNode;
 };
 /** One 3D shot. */
-export const Space3D: React.FC<Space3DProps> = ({ light, camera, handheld = 0, shadow = {}, sight = 5000, near = 0.1, far = 30000, vignette = 0.35, over, children }) => {
+export const Space3D: React.FC<Space3DProps> = ({ light, camera, handheld = 0, shadow = {}, sight = 5000, near = 0.1, far = 30000, vignette = 0.35, lens = null, over, children }) => {
     const frame = useCurrentFrame();
     const { fps, width, height, durationInFrames } = useVideoConfig();
     const key = JSON.stringify(light);
@@ -123,7 +126,7 @@ export const Space3D: React.FC<Space3DProps> = ({ light, camera, handheld = 0, s
     return (
         <AbsoluteFill style={{ background: still.mood.horizon }}>
             <ThreeCanvas width={width} height={height} shadows="percentage" gl={{ antialias: true, preserveDrawingBuffer: true, logarithmicDepthBuffer: false }}>
-                <Rig cam={cam} world={world} near={near} far={far} shadowSize={shadow.size ?? 40} shadowAt={shadow.at ?? cam.look} shadowMap={shadow.map ?? 2048}>{children}</Rig>
+                <Rig cam={cam} world={world} near={near} far={far} shadowSize={shadow.size ?? 40} shadowAt={shadow.at ?? cam.look} shadowMap={shadow.map ?? 2048}>{children}{lens && <LensPass lens={lens} />}</Rig>
             </ThreeCanvas>
             {vignette > 0 && <AbsoluteFill style={{ background: `radial-gradient(ellipse at 50% 48%, transparent 55%, rgba(6,10,20,${vignette}) 118%)` }} />}
             {over ? <AbsoluteFill>{over}</AbsoluteFill> : null}
