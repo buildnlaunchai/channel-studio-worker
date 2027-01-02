@@ -1,8 +1,8 @@
 import React from 'react';
 import { useCurrentFrame } from 'remotion';
-import { At, Ball, Block, Copies, Cut, Figure3D, Limb, Loft, Pipe, Puffs, Space3D, Water, Weather, rnd, type Draw, type Light3, type V3 } from '@motion/three';
+import { At, BackLight, Ball, Block, Copies, Cut, Figure3D, Limb, Loft, Pipe, Puffs, Space3D, Water, Weather, rnd, type Draw, type Light3, type V3 } from '@motion/three';
 // Chicago 1929, 2 a.m., rain: ink blue and sodium yellow. People are tall, narrow, sharp-shouldered, faces under brims.
-const light: Light3 = { top: '#0b1220', horizon: '#2a3d50', ground: '#141b24', sun: '#8fb4d8', sunPower: 1.1, elevation: 48, azimuth: 150, fill: 1.5, haze: 0.8, exposure: 1.3 };
+const light: Light3 = { top: '#0b1220', horizon: '#2a3d50', ground: '#141b24', sun: '#8fb4d8', sunPower: 3.4, elevation: 27, azimuth: 172, fill: 0.95, haze: 0.9, exposure: 1.3 };
 const Up: React.FC<{ children: React.ReactNode }> = ({ children }) => <group rotation={[-Math.PI / 2, 0, 0]}>{children}</group>;   // a Loft's z becomes up
 const gent = (coat: string, hat: string, skin: string): Draw => ({
     torso: (l) => <><Up><Loft color={coat} is="cloth" ribs={[{ z: l * 1.02, w: 0.16, h: 0.15 }, { z: l * 0.93, w: 0.5, h: 0.2, box: 0.5 }, { z: l * 0.55, w: 0.42, h: 0.25, box: 0.3 }, { z: 0, w: 0.33, h: 0.22 }, { z: -0.06, w: 0.35, h: 0.24 }]} /></Up>
@@ -28,8 +28,8 @@ const Old = () => <group><Loft color="#16202b" ribs={[{ z: 1.9, w: 0.7, h: 0.75,
     <Block at={[0, 1.3, -0.5]} size={[1.53, 0.42, 1.6]} color="#c9a75a" is="glass" /><Block at={[0, 1.32, 0.66]} size={[1.2, 0.4, 0.06]} color="#c9a75a" is="glass" />
     {[1, -1].map((s) => <group key={s}>{[1.5, -1.3].map((z) => <group key={z} position={[s * 0.78, 0.4, z]}><mesh rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.4, 0.4, 0.15, 32]} /><meshStandardMaterial color="#0b0c0e" /></mesh><mesh rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.26, 0.26, 0.17, 24]} /><meshStandardMaterial color="#c9a75a" metalness={0.5} roughness={0.4} /></mesh><Pipe path={[[0, -0.05, 0.62], [0, 0.42, 0.35], [0, 0.48, -0.1], [0, 0.1, -0.62]]} r={0.09} color="#0e151c" is="paint" /></group>)}
         <Ball size={[0.17, 0.17, 0.12]} at={[s * 0.42, 0.98, 2.0]} color="#ffe6ae" is="glow" glow={5} /></group>)}<Block at={[0, 0.5, 1.92]} size={[0.62, 0.72, 0.06]} color="#a9adb2" is="metal" /><spotLight position={[0, 1, 2.1]} angle={0.5} penumbra={0.8} intensity={150} distance={24} color="#ffdf9a" /></group>;
-export const NoirShot = () => { const f = useCurrentFrame();
-    return <Space3D light={light} sight={75} shadow={{ size: 14, at: [0, 0, 0] }} handheld={0.15} vignette={0.6} camera={[{ f: 0, pos: [-1.6, 0.9, 5.4], look: [0.3, 1.5, -3], fov: 40 }, { f: 90, pos: [-1.1, 1.0, 4.4], look: [0.2, 1.5, -3], fov: 38 }]}>
+export const NoirShot = () => { const f = useCurrentFrame(), man: V3 = [-0.25 + f * 0.0033, 1.3, -4.5 + f * 0.0317];
+    return <Space3D lens={{ focus: man, blur: 0.016, sharp: 0.12, glow: 0.3 }} light={light} sight={75} shadow={{ size: 14, at: [0, 0, 0] }} handheld={0.15} vignette={0.6} camera={[{ f: 0, pos: [-1.6, 0.9, 5.4], look: [0.3, 1.5, -3], fov: 40 }, { f: 90, pos: [-1.1, 1.0, 4.4], look: [0.2, 1.5, -3], fov: 38 }]}>
         <Water color="#10171f" rough={0.2} waves={0.35} size={[200, 200]} />
         <Block at={[-7.6, 0, -20]} size={[6, 0.14, 90]} color="#2c333c" is="paint" /><Block at={[9, 0, -20]} size={[6, 0.14, 90]} color="#2c333c" is="paint" />
         {[0, 1, 2, 3, 4].map((i) => <React.Fragment key={i}><At at={[-10.4, 0, 2 - i * 13]} turn={90}><Front seed={i * 7 + 1} w={12.4} fl={4 + ((i * 5) % 4)} c={['#3a3037', '#2e3541', '#40352f'][i % 3]} /></At><At at={[11.6, 0, 2 - i * 13]} turn={-90}><Front seed={i * 11 + 4} w={12.4} fl={5 + ((i * 3) % 4)} c={['#2f3743', '#3d3230', '#343039'][i % 3]} /></At></React.Fragment>)}
@@ -38,4 +38,5 @@ export const NoirShot = () => { const f = useCurrentFrame();
         <Figure3D height={1.92} bones={bones} draw={gent('#39414d', '#262b33', '#c69474')} at={[-0.3, 0, -5.2]} walk={{ stride: 0.95, arms: 0.55, twist: 0.6 }} acts={[{ from: -20, to: 100, go: [[0.1, 0, -1.4]] }]} seed={3} />
         <Figure3D height={1.86} bones={{ ...bones, shoulders: 0.27 }} draw={gent('#4b3b30', '#2c211b', '#a8775a')} at={[-4.1, 0.14, -4.6]} turn={62} rest={{ armL: { shoulder: 18, out: 14, elbow: 70 }, armR: { shoulder: 34, out: 4, elbow: 112 }, legR: { hip: 16, knee: 38 }, lean: -4 }} seed={8} />
         <Puffs color="#c8d4de" list={Array.from({ length: 26 }, (_, i) => { const a = ((f + i * 11) % 110) / 110; return { at: [-2.8 + rnd(i) * 0.6 + a * 0.8, a * 3.2, -9 + rnd(i + 9)] as V3, size: 0.4 + a * 1.3, alpha: 0.3 * (1 - a) * Math.min(1, a * 6), seed: rnd(i + 3) }; })} />
+        <BackLight at={man} color="#a9cdf5" power={34} /><pointLight position={[man[0] + 0.9, 1.9, man[2] + 1.7]} intensity={2.2} distance={3.4} color="#ffc37a" />
         <Weather kind="rain" amount={0.8} box={16} wind={1.4} /></Space3D>; };

@@ -644,11 +644,19 @@ In such a video this section wins over the sections on people, rigs, sets and 2.
   **beat them**: more detail where the eye rests, better faces and hands, richer places, stronger camera work. A sample
   the person approves is that channel's new floor (golden.floor), so each video starts higher than the last. The floor
   is quality only: copying a floor scene is refused like any other.
+- **The lens and the light** (2 Jan 2027). Every `<Space3D>` says its `lens`: `lens={{ focus: subject }}` keeps the subject
+  sharp, blurs what is nearer and farther and lets bright things glow; give a moving subject's own place, so the focus
+  follows it. `lens={null}` = all sharp, on purpose (a map, a wide view, the Moon). A new video is refused without it
+  (`space_3d.py gate`). Look at a still of every shot before you render and answer three questions; each "no" is the next
+  thing to fix, unless the story wants it so: (1) does the light come from the side or from behind the subject (the sun's
+  `azimuth`, or a `<BackLight at={subject}>`), so its edge stands off the background? (2) is something close to the lens
+  and out of focus (leaves, a post, a shoulder), at the edge of the frame, never over a face? (3) does the camera already
+  move in the first frame? The light, the blur and what stands in front are this shot's own: never the same set-up in every shot.
 - **People** are `<Figure3D>`: give each their own bones (the silhouette), draw every part, write their poses and their own
   walk; never a slide, never a body floating or sunk in the ground. A speaking face opens its mouth on
   `lipSyncFor(line, fps, start)`.
 - **Speed.** The person's computer draws it on its GPU; without one the cloud draws the same picture on the CPU, slowly
-  (about 0.9 s a 1080p frame on 4 cores, 23 Dec 2026: about 15 minutes for a 30 s sample, hours for a long video, chunk by
+  (about 0.9 s a 1080p frame on 4 cores, 23 Dec 2026, and about half as much again with a lens, measured on one scene 2 Jan 2027: about 15 to 22 minutes for a 30 s sample, hours for a long video, chunk by
   chunk as always). 3D is never swapped for 2.5D to save time; for a long video with no computer online say in the
   stage note that connecting one makes it much faster. Keep one shot under about 1.5 million triangles and 2 or 3
   lamps besides the sun; use `<Copies>` for many of one thing.

@@ -5,6 +5,16 @@ export type V3 = [number, number, number];
 /** One camera key: where it is (`pos`) and what it looks at (`look`) at frame `f`. */
 export type CamKey = { f: number; pos: V3; look: V3; fov?: number; roll?: number };
 export type Cam = { pos: V3; look: V3; fov: number; roll: number };
+/** The lens of one shot. `focus` = what is sharp: a place ([x, y, z], follow a moving thing with it) or a distance in metres
+ * (default: where the camera looks). `blur` = how strong (a share of the picture's height, default 0.012; about 0.006 to 0.02).
+ * `sharp` = how deep the sharp zone is (default 0.1 = a tenth of the distance to each side). `glow` = how much bright things glow (0..1, default 0.2). */
+export type Lens3 = { focus?: V3 | number; blur?: number; sharp?: number; glow?: number };
+/** How far in front of the camera the focus lies, along the way it looks. */
+export const focusOf = (lens: Lens3, cam: Cam): number => {
+    if (typeof lens.focus === 'number') return Math.max(0.05, lens.focus);
+    const at = lens.focus ?? cam.look, way = cam.look.map((v, i) => v - cam.pos[i]), long = Math.hypot(...way) || 1;
+    return Math.max(0.05, way.reduce((s, v, i) => s + (v / long) * (at[i] - cam.pos[i]), 0));
+};
 
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;

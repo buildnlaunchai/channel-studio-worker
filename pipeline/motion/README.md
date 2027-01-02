@@ -259,6 +259,11 @@ how such things are built, is in `three/floor/` (never copied: `tools/space_3d.p
   `[{ f, pos, look, fov, roll }]` (one flowing move), a named move `{ type, target, distance, height, angle, amount, fov }` (the
   2.5D names), or `(frame) => ({ pos, look, fov })` to follow a thing. `shadow.size` = half the shadowed area: small is sharp.
   `sight` = how far one sees, in metres. `useWorld()` gives your own parts the frame, light and camera.
+- **The lens** `lens={{ focus, blur, sharp, glow }}`: `focus` = a place (`[x, y, z]`, follow a moving subject with it) or metres from
+  the camera (default: where it looks); `blur` 0.006 to 0.02; `sharp` = how deep the sharp zone is (0.1 = a tenth of the distance
+  to each side); `glow` 0..1. `null` = all sharp. Through a lens haze and see-through things mix as real light does, so the
+  haze looks thinner and a light beam stronger: check a still, then set `sight` and the alphas.
+- **Light from behind** `<BackLight at={subject} color power side up far>`: stays on the far side of the subject as the camera moves.
 - **Materials** `<Mat color is="matte|cloth|paint|metal|glass|skin|glow" rough opacity glow double />`; any three.js mesh,
   geometry, `<pointLight>` or `<spotLight>` works inside too.
 - **Make a solid**: `<Loft ribs>` (a skin over ribs: hulls, cars, torsos, faces), `<Turned profile>` (round bodies), `<Wing>`

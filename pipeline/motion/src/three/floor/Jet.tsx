@@ -15,7 +15,7 @@ const Jet = () => <group>
     <Turned color="#38332f" is="metal" profile={[[-9, 0.8], [-9.8, 0.66]]} /></group>;
 const wood = scatter({ count: 260, inner: 90, outer: 430, seed: 5, height: h, clump: 0.42, size: [0.7, 1.6], keep: (x, z) => Math.abs(x) > 34 || z < -300, color: (r) => (r > 0.5 ? '#50685f' : '#43594f') });
 export const JetShot = () => { const f = useCurrentFrame(), z = (x: number) => interpolate(x, [0, 90], [-62, 10], { extrapolateRight: 'clamp', easing: (t) => 1 - (1 - t) ** 2.2 });
-    return <Space3D light={light} sight={3600} shadow={{ size: 36, at: [0, 0, 0] }} camera={[{ f: 0, pos: [22, 2.6, 28], look: [0, 2, -40], fov: 38 }, { f: 90, pos: [17, 2.1, 24], look: [-3, 2.2, 4], fov: 42 }]}>
+    return <Space3D lens={{ focus: [0, 2, z(f)], blur: 0.006, sharp: 0.35, glow: 0.15 }} light={light} sight={3600} shadow={{ size: 36, at: [0, 0, 0] }} camera={[{ f: 0, pos: [22, 2.6, 28], look: [0, 2, -40], fov: 38 }, { f: 90, pos: [17, 2.1, 24], look: [-3, 2.2, 4], fov: 42 }]}>
         <Terrain id="montana" height={h} size={15000} grain={0.5} color={(x, zz, y, s) => (s + fbm(x / 60, zz / 60, 3) * 0.6 > 0.95 ? '#7c8694' : fbm(x / 40, zz / 9, 8) > 0.34 ? '#dcd8cc' : '#f1f5f9')} />
         <Copies list={wood}><coneGeometry args={[2, 9, 14, 6]} /><meshStandardMaterial roughness={1} /></Copies>
         <Clouds count={14} area={5200} clear={1500} height={760} size={240} heap={0.35} seed={9} />

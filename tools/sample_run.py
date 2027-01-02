@@ -606,9 +606,9 @@ class Runner:
         import space_3d
         world = self.path("build", "world.json")
         if stills and not st.get("improve"):       # an improve keeps its parent's world on purpose
-            g = space_3d.full_check(project, world, stills, st["channel"], self.sample, hub_fn=self.hub_fn)
+            g = space_3d.full_check(project, world, stills, st["channel"], self.sample, hub_fn=self.hub_fn, lens=True)
         else:
-            g = space_3d.gate(project, _load(world) or {})
+            g = space_3d.gate(project, _load(world) or {}, lens=not st.get("improve"))
         if not g["ok"]:
             raise Exit(NEEDS, " ".join(g["problems"]))
 

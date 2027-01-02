@@ -1,5 +1,5 @@
 // Look: 3D maths. Run: deno test --no-check pipeline/motion/src/three/math3_test.ts
-import { alongPath, camAtKeys, camOfMove, clamp, fbm, gaitPose, handheld3, legDrop, MOVES3, noise2, ridge, rnd, type V3 } from './math3.ts';
+import { alongPath, camAtKeys, camOfMove, clamp, fbm, focusOf, gaitPose, handheld3, legDrop, MOVES3, noise2, ridge, rnd, type V3 } from './math3.ts';
 
 const ok = (c: unknown, m: string) => { if (!c) throw new Error(m); };
 const near = (a: number, b: number, e = 1e-6) => Math.abs(a - b) <= e;
@@ -59,4 +59,12 @@ Deno.test('a path: start, end, and the way it faces', () => {
     ok(alongPath(p, 0).at[2] === 0 && near(alongPath(p, 15).at[0], 5) && alongPath(p, 99).at[0] === 10, 'places');
     ok(near(alongPath(p, 5).turn, 0) && near(alongPath(p, 15).turn, Math.PI / 2) && alongPath(p, 0).length === 20, 'turns');
     ok(clamp(4) === 1, 'clamp');
+});
+
+Deno.test('the lens focuses on a place, a distance or where the camera looks', () => {
+    const cam = { pos: [0, 0, 10] as V3, look: [0, 0, 4] as V3, fov: 40, roll: 0 };
+    ok(near(focusOf({}, cam), 6), 'where it looks');
+    ok(near(focusOf({ focus: [3, 0, 2] }, cam), 8), 'the depth of a place beside the axis');
+    ok(near(focusOf({ focus: 2.5 }, cam), 2.5), 'metres');
+    ok(focusOf({ focus: [0, 0, 20] }, cam) > 0, 'never behind the camera');
 });

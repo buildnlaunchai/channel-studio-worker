@@ -508,7 +508,7 @@ python3 tools/backgrounds.py fetch <channel_id> --out work/<ep>/locations.json -
 `python3 tools/space_3d.py on --channel <channel_id> --episode work/episode.json` says on when the channel's (or this
 video's own) Space is 3D. On: the whole video is real 3D (`CLAUDE.md` › Look: 3D, which wins over the backgrounds, rigs,
 sets and 2.5D rules here). Plan: `space_3d.py brief` first (the earlier worlds), a place, light and people of this
-video's own, no `depth` blocks. Animation: `$W/build/world.json`, every shot in `<Space3D>`; `handoff.py finish` checks both.
+video's own, no `depth` blocks. Animation: `$W/build/world.json`, every shot in `<Space3D>` with its `lens`; `handoff.py finish` checks them.
 
 ### Look: 2.5D Depth (contract 29, a per-channel switch)
 

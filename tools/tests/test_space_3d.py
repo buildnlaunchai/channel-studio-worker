@@ -66,6 +66,18 @@ class GateTest(unittest.TestCase):
         self.assertIn("B.tsx: <DepthSpace>, <LibraryRig>", bad["problems"][0])
         self.assertIn("no scene", s.gate(project({"A.tsx": "// <Space3D> later\n<div/>"}), WORLD)["problems"][0])
 
+    def test_a_new_video_says_its_lens(self):
+        bare, two = {"A.tsx": "<Space3D light={l}/>"}, {"A.tsx": "<Space3D lens={null}/><Space3D light={l}/>"}
+        for files in (bare, two):
+            g = s.gate(project(files), WORLD, lens=True)
+            self.assertFalse(g["ok"])
+            self.assertIn("A.tsx: a <Space3D> without `lens`", g["problems"][0])
+            self.assertIn("lens={{ focus: subject }}", g["problems"][0])
+            self.assertTrue(s.gate(project(files), WORLD)["ok"])      # a feedback round of an older video
+        self.assertTrue(s.gate(project({"A.tsx": "<Space3D lens={{ focus: at }}/><Space3D lens={null}/>"}), WORLD, lens=True)["ok"])
+        for name in SCENES:
+            self.assertEqual(len(re.findall(r"<Space3D\b", src(name))), len(re.findall(r"\blens=", src(name))), name)
+
     def test_the_world_is_written(self):
         g = s.gate(project({"A.tsx": "<Space3D/>"}), {**WORLD, "place": "", "palette": ["#fff"]})
         self.assertEqual(len(g["problems"]), 2)
@@ -152,6 +164,7 @@ class SampleTest(unittest.TestCase):
         p = project({"A.tsx": src("Jet")})
         r, st = self.runner(improve={"of": "s0"})
         r._space3d(p, st, r.path("review"))
+        r._space3d(project({"A.tsx": "<Space3D/>"}), st)        # nor is an older one sent back for its lens
         r, st = self.runner()
         with self.assertRaises(sample_run.Exit):
             r._space3d(p, st, r.path("review"))
